@@ -15,6 +15,10 @@ const (
 	appsPrio  = "5100"
 	dnsPrio   = "5099" // before Tailscale's rules (5210 and up)
 	dnsMark   = "0x5c0/0xfff"
+	// probeMark is set by App VPN's own public IP check: it may use the
+	// tunnel (table dnsTable) though root is not a selected app.
+	probeMark    = 0x5c2
+	probeMarkStr = "0x5c2/0xfff"
 )
 
 // localNetworks never go through the tunnel: home network, Docker,
@@ -28,6 +32,7 @@ func applyRouting(uids []int) error {
 		b.run("ip", "route", "replace", "throw", n, "table", appsTable)
 	}
 	b.run("ip", "rule", "add", "fwmark", dnsMark, "lookup", dnsTable, "priority", dnsPrio)
+	b.run("ip", "rule", "add", "fwmark", probeMarkStr, "lookup", dnsTable, "priority", dnsPrio)
 	for _, uid := range uids {
 		r := strconv.Itoa(uid) + "-" + strconv.Itoa(uid)
 		for _, proto := range []string{"udp", "tcp"} {

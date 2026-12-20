@@ -46,31 +46,55 @@ func Probe(ctx context.Context) ProbeResult {
 	var p ProbeResult
 	_, err := net.DefaultResolver.LookupHost(ctx, "api.nordvpn.com")
 	p.DNS = err == nil
-
 	dialer := &net.Dialer{Timeout: 8 * time.Second}
+	p.IP, p.Country = publicIP(ctx, dialer)
+	if conn, err := dialer.DialContext(ctx, "tcp6", ipv6Target); err == nil {
+		p.IPv6 = true
+		conn.Close()
+	}
+	return p
+}
+
+// publicIP asks what IPv4 address the internet sees through dialer.
+func publicIP(ctx context.Context, dialer *net.Dialer) (ip, country string) {
 	client := &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
 			return dialer.DialContext(ctx, "tcp4", addr)
 		},
 	}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, nordAPI+"/helpers/ips/insights", nil)
-	if err == nil {
-		if resp, err := client.Do(req); err == nil {
-			var ins struct {
-				IP      string `json:"ip"`
-				Country string `json:"country"`
-			}
-			if json.NewDecoder(resp.Body).Decode(&ins) == nil {
-				p.IP, p.Country = ins.IP, ins.Country
-			}
-			resp.Body.Close()
+	if err != nil {
+		return "", ""
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", ""
+	}
+	defer resp.Body.Close()
+	var ins struct {
+		IP      string `json:"ip"`
+		Country string `json:"country"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&ins) != nil {
+		return "", ""
+	}
+	return ins.IP, ins.Country
+}
+
+// tunnelIP is the public IP of the tunnel, checked by App VPN itself: its
+// sockets carry probeMark, which the routing sends through the tunnel.
+func tunnelIP(ctx context.Context) string {
+	dialer := &net.Dialer{Timeout: 8 * time.Second, Control: func(_, _ string, c syscall.RawConn) error {
+		var serr error
+		if err := c.Control(func(fd uintptr) {
+			serr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_MARK, probeMark)
+		}); err != nil {
+			return err
 		}
-	}
-	if conn, err := dialer.DialContext(ctx, "tcp6", ipv6Target); err == nil {
-		p.IPv6 = true
-		conn.Close()
-	}
-	return p
+		return serr
+	}}
+	ip, _ := publicIP(ctx, dialer)
+	return ip
 }
 
 // probeAs runs "appvpn -probe" as the app's user, so its traffic follows the

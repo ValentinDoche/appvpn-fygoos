@@ -15,7 +15,8 @@ import (
 //   - APPVPN_KILL: kill switch, the apps reach only lo, the tunnel and local
 //     networks; the tunnel's encrypted packets are let out.
 //   - APPVPN_KILL6: IPv6 block, local prefixes allowed.
-//   - APPVPN_ONLY, APPVPN_FWD: the tunnel is reserved to the selected apps.
+//   - APPVPN_ONLY, APPVPN_FWD: the tunnel is reserved to the selected apps
+//     (and to App VPN's own IP check, marked probeMark).
 type firewallChain struct{ cmd, table, parent, name string }
 
 var chains = []firewallChain{
@@ -50,6 +51,7 @@ func applyFirewall(fr firewallRules) error {
 	ipt("-t", "nat", "-A", "APPVPN_NAT", "-o", tunnelIf, "-j", "MASQUERADE")
 	ipt("-A", "APPVPN_KILL", "-m", "mark", "--mark", encryptedMarkStr, "-j", "RETURN")
 	ipt("-A", "APPVPN_ONLY", "!", "-o", tunnelIf, "-j", "RETURN")
+	ipt("-A", "APPVPN_ONLY", "-m", "mark", "--mark", probeMarkStr, "-j", "RETURN")
 	ipt("-A", "APPVPN_FWD", "-o", tunnelIf, "-j", "REJECT")
 
 	local6 := append(append([]string{}, localNetworks6...), localPrefixes6()...)

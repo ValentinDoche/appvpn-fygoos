@@ -100,6 +100,7 @@ func (m *Manager) SetApp(name string, on bool) error {
 	}
 	m.leak = nil
 	m.applyRulesLocked()
+	m.retest()
 	return nil
 }
 
@@ -117,8 +118,22 @@ func (m *Manager) SetOptions(killSwitch, blockIPv6 *bool) error {
 	if err := m.saveLocked(cfg); err != nil {
 		return err
 	}
+	m.leak = nil
 	m.applyRulesLocked()
+	m.retest()
 	return nil
+}
+
+// retest runs the leak test again in the background, once the rules changed.
+func (m *Manager) retest() {
+	if m.ctx == nil {
+		return // not started (tests)
+	}
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		m.LeakTest(m.ctx)
+	}()
 }
 
 // Countries lists the current provider's locations (none for a file).
