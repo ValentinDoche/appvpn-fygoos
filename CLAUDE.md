@@ -13,11 +13,11 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 - `appname=appvpn`, `display_name=App VPN`, own versioning `x.y.z-r`, `maintainer=ValentinD`.
 - `run-as: root` (tunnel, ip rules, iptables). Refused in the official store for a long-running service; fine for manual install.
-- Default port 47490. Desktop entry for admins only.
+- No port, no External access, no Window/New tab choice (unlike the common base): socket only, `cmd/main` passes `-settings /dev/null`, empty `wizard/install` and `wizard/config`. Desktop entry for admins only. `upgrade_callback` removes the `settings` of 0.1.0-1.
 
 ## Differences from the common base
 
-- **Changes only from the FygoOS window**: POSTs need the socket (`gateway.FromSocket`), `X-Requested-With: appvpn`, and not `X-Trim-Isadmin: false`. The port (localhost, or LAN with External access) is read-only.
+- **Changes only from the FygoOS window**: POSTs need the socket (`gateway.FromSocket`), `X-Requested-With: appvpn`, and not `X-Trim-Isadmin: false`.
 - **Secrets**: `config.json` in `TRIM_PKGVAR`, mode 0600, folder 0700. No shared folder (a token must not be visible in Files).
 - No upstream binary: `build.sh` compiles `src/` only.
 

@@ -1,4 +1,2 @@
 #!/bin/bash
-. "$(dirname "$0")/common"
-write_settings
 exit 0

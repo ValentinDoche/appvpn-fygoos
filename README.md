@@ -32,9 +32,9 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 
 App VPN runs as root: it creates the tunnel and the firewall rules. Apps that run as root cannot be selected.
 
-## Port and external access
+## Access
 
-The port (default 47490) always answers on the NAS itself and shows App VPN's status (`/app/appvpn/api/state`). External access also opens it to your network. Changes are only accepted from the FygoOS window, from an admin.
+App VPN opens only in its FygoOS window, for admins. It has no port and no external access: it runs as root and controls the NAS's network.
 
 ## Updates
 

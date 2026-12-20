@@ -7,8 +7,9 @@ start() {
   [ -x "$bin" ] || fail "Unsupported architecture: $(uname -m)."
   mkdir -p "${TRIM_PKGVAR}"
   chmod 700 "${TRIM_PKGVAR}"
+  # No port: App VPN only opens in the FygoOS window (socket).
   nohup "$bin" -socket "${TRIM_APPDEST}/app.sock" -prefix "$PREFIX" \
-    -settings "${SETTINGS}" -state "${TRIM_PKGVAR}" >> "${LOG_FILE}" 2>&1 &
+    -settings /dev/null -state "${TRIM_PKGVAR}" >> "${LOG_FILE}" 2>&1 &
   echo $! > "${PID_FILE}"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     [ -S "${TRIM_APPDEST}/app.sock" ] && return 0

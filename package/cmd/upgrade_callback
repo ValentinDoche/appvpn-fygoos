@@ -1,5 +1,4 @@
 #!/bin/bash
-# A new package brings the default desktop entry: restore the user's choice.
-. "$(dirname "$0")/common"
-[ -f "${SETTINGS}" ] && write_entry
+# Versions up to 0.1.0-1 had a port: remove its settings.
+rm -f "${TRIM_PKGVAR}/settings"
 exit 0
