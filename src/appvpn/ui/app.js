@@ -214,7 +214,7 @@
     var apps = state.apps.map(function (a) {
       return "<div><b class=\"grow\">" + esc(a.title) + "</b>" + (a.selected
         ? '<span class="chip ok">' + icon("tick", 12, 2.6) + "Protected</span>"
-        : '<span class="chip off">' + icon("dash", 12, 2.6) + "Not using VPN</span>") + "</div>";
+        : '<span class="chip off">' + icon("dash", 12, 2.6) + (a.docker ? "Docker, not supported" : "Not using VPN") + "</span>") + "</div>";
     }).join("") || '<p class="muted">No app can use the VPN yet.</p>';
     var appsCard = '<section class="card"><div class="row"><div class="lbl">Apps</div><a class="link" href="#apps">Manage apps</a></div>' +
       '<div class="applist">' + apps + "</div></section>";
@@ -314,12 +314,14 @@
     var used = state.apps.filter(function (a) { return a.selected; }).length;
     var leakIP = state.status.state === "connected" && state.status.publicIP;
     var rows = state.apps.map(function (a) {
-      return "<tr><th scope=\"row\">" + esc(a.title) + '</th><td class="muted">' + esc(a.user) + "</td><td>" +
-        (a.selected ? '<span class="chip ok">Protected</span>' : '<span class="chip off">Not using VPN</span>') + "</td>" +
-        '<td class="num">' + esc(a.selected && leakIP ? leakIP : a.running ? "" : "Stopped") + "</td>" +
+      var chip = a.selected ? '<span class="chip ok">Protected</span>'
+        : a.docker ? '<span class="chip off" title="Its traffic goes through Docker, not through its user.">Docker, not supported</span>'
+        : '<span class="chip off">Not using VPN</span>';
+      return "<tr><th scope=\"row\">" + esc(a.title) + '</th><td class="muted">' + esc(a.docker ? "Docker" : a.user) + "</td><td>" + chip + "</td>" +
+        '<td class="num">' + esc(a.docker ? "" : a.selected && leakIP ? leakIP : a.running ? "" : "Stopped") + "</td>" +
         '<td style="text-align:right"><button type="button" class="switch" role="switch" aria-checked="' + a.selected +
         '" aria-label="' + esc(a.title) + ' uses the VPN" data-action="app" data-name="' + esc(a.name) + '"' +
-        (state.canEdit ? "" : " disabled") + "></button></td></tr>";
+        (state.canEdit && (!a.docker || a.selected) ? "" : " disabled") + "></button></td></tr>";
     }).join("");
     var table = state.apps.length ? '<section class="card table"><table><thead><tr>' +
       '<th scope="col" style="width:26%">App</th><th scope="col" style="width:22%">Runs as</th><th scope="col" style="width:20%">Status</th>' +

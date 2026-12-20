@@ -40,5 +40,6 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 ## Known limits
 
 - Port forwarding not implemented. OpenVPN not implemented.
+- Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
 - Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP.
 - Network rules can't be tested in CI (root): test on nas01 with the torrent IP-leak magnet.

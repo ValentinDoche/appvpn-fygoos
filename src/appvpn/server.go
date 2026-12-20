@@ -156,6 +156,8 @@ func actionMessage(err error) string {
 		return "This provider is not supported yet."
 	case errors.Is(err, ErrUnknownApp):
 		return "This app is not installed."
+	case errors.Is(err, ErrDockerApp):
+		return "Apps that run in Docker cannot use the VPN yet."
 	case errors.Is(err, ErrBadLocation):
 		return "Unknown location."
 	default:

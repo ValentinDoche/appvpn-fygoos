@@ -13,6 +13,7 @@ import (
 var (
 	ErrBadLocation = errors.New("bad location")
 	ErrUnknownApp  = errors.New("unknown app")
+	ErrDockerApp   = errors.New("Docker apps cannot use the VPN")
 )
 
 // SignIn checks the credentials, saves them and connects.
@@ -86,12 +87,17 @@ func (m *Manager) Reconnect() {
 
 // SetApp turns the VPN on or off for an installed app.
 func (m *Manager) SetApp(name string, on bool) error {
-	found := false
+	var app *App
 	for _, a := range listApps(m.opts.AppsDir, m.opts.AppName) {
-		found = found || a.Name == name
+		if a.Name == name {
+			app = &a
+		}
 	}
-	if !found && on {
+	switch {
+	case on && app == nil:
 		return fmt.Errorf("%s: %w", name, ErrUnknownApp)
+	case on && app.Docker:
+		return fmt.Errorf("%s: %w", name, ErrDockerApp)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

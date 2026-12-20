@@ -23,6 +23,9 @@ type App struct {
 	UID     int    `json:"-"`
 	GID     int    `json:"-"`
 	Running bool   `json:"running"`
+	// Docker: the app runs in a container. Its traffic goes through Docker,
+	// not its package user, so it cannot use the VPN.
+	Docker bool `json:"docker"`
 }
 
 // listApps reads the apps folder (/var/apps): each app's user owns its var
@@ -52,10 +55,18 @@ func listApps(dir, self string) []App {
 			}
 		}
 		app.Title = appTitle(filepath.Join(dir, name), name)
+		app.Docker = usesDocker(filepath.Join(dir, name))
 		apps = append(apps, app)
 	}
 	sort.Slice(apps, func(i, j int) bool { return strings.ToLower(apps[i].Title) < strings.ToLower(apps[j].Title) })
 	return apps
+}
+
+// usesDocker reports whether the package declares a Docker project
+// (config/resource "docker-project").
+func usesDocker(appDir string) bool {
+	data, err := os.ReadFile(filepath.Join(appDir, "config", "resource"))
+	return err == nil && strings.Contains(string(data), `"docker-project"`)
 }
 
 // i18nFiles are tried in order to translate ${section.key} values.

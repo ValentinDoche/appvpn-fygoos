@@ -127,6 +127,23 @@ func TestOurOwnAppIsNotListed(t *testing.T) {
 	}
 }
 
+func TestDockerAppsAreMarked(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if usesDocker(dir) {
+		t.Error("no resource file: not Docker")
+	}
+	resource := `{"docker-project":{"projects":[{"name":"x","path":"docker"}]}}`
+	if err := os.WriteFile(filepath.Join(dir, "config", "resource"), []byte(resource), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !usesDocker(dir) {
+		t.Error("docker-project: Docker")
+	}
+}
+
 func TestAppTitlesAreTranslatedFromI18n(t *testing.T) {
 	dir := t.TempDir()
 	write := func(path, text string) {

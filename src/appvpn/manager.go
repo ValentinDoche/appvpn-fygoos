@@ -122,7 +122,7 @@ func (m *Manager) Stop() {
 func (m *Manager) selectedApps(cfg Config) []App {
 	var res []App
 	for _, a := range listApps(m.opts.AppsDir, m.opts.AppName) {
-		if cfg.hasApp(a.Name) {
+		if cfg.hasApp(a.Name) && !a.Docker {
 			res = append(res, a)
 		}
 	}

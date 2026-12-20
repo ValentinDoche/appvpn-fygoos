@@ -42,8 +42,17 @@ func (m *Manager) View(canEdit bool) View {
 	for _, a := range apps {
 		v.Apps = append(v.Apps, AppView{App: a, Selected: m.cfg.hasApp(a.Name)})
 	}
-	// Protected apps first, each group in title order (listApps' order).
-	sort.SliceStable(v.Apps, func(i, j int) bool { return v.Apps[i].Selected && !v.Apps[j].Selected })
+	// Protected apps first, Docker apps (not supported) last.
+	rank := func(a AppView) int {
+		switch {
+		case a.Selected:
+			return 0
+		case a.Docker:
+			return 2
+		}
+		return 1
+	}
+	sort.SliceStable(v.Apps, func(i, j int) bool { return rank(v.Apps[i]) < rank(v.Apps[j]) })
 	for _, s := range m.speed.samples {
 		v.Speed = append(v.Speed, [2]int64{int64(s.Down), int64(s.Up)})
 	}
