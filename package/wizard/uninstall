@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "stepTitle": "Uninstall App VPN",
+    "items": [
+      {
+        "type": "radio",
+        "field": "wizard_delete_data",
+        "label": "VPN sign-in and settings",
+        "helpText": "Your access token or WireGuard file, location and apps.",
+        "initValue": "false",
+        "options": [
+          {
+            "label": "Keep them for a future reinstall",
+            "value": "false"
+          },
+          {
+            "label": "Delete them (cannot be undone)",
+            "value": "true"
+          }
+        ]
+      }
+    ]
+  }
+]

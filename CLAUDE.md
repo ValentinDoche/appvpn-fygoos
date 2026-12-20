@@ -18,7 +18,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 ## Differences from the common base
 
 - **Changes only from the FygoOS window**: POSTs need the socket (`gateway.FromSocket`), `X-Requested-With: appvpn`, and not `X-Trim-Isadmin: false`.
-- **Secrets**: `config.json` in `TRIM_PKGVAR`, mode 0600, folder 0700. No shared folder (a token must not be visible in Files).
+- **Secrets**: `config.json` in `TRIM_PKGVAR`, mode 0600, folder 0700. No shared folder (a token must not be visible in Files). `wizard/uninstall` asks to keep or delete them (`wizard_delete_data`).
 - No upstream binary: `build.sh` compiles `src/` only.
 
 ## Network design (validated on nas01, see `../../docs/vpn-fygoos-etude.md`)

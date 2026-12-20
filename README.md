@@ -38,7 +38,7 @@ App VPN opens only in its FygoOS window, for admins. It has no port and no exter
 
 ## Updates
 
-New versions come as new packages. Your sign-in, location and apps are kept.
+New versions come as new packages. Your sign-in, location and apps are kept. When you uninstall, you choose whether to keep them or delete them.
 
 ## Build
 
