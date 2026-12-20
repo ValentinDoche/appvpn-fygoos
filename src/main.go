@@ -1,0 +1,55 @@
+//go:build linux
+
+// Command appvpn serves App VPN: the FygoOS window (Unix socket) and the
+// port from the package settings, both through gateway-fygoos.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+
+	gateway "github.com/ValentinDoche/gateway-fygoos"
+
+	"appvpn-fygoos/appvpn"
+)
+
+func main() {
+	socket := flag.String("socket", "app.sock", "Unix socket for the FygoOS gateway")
+	prefix := flag.String("prefix", "/app/appvpn", "gateway path prefix")
+	settings := flag.String("settings", "settings", "port settings (port_access=, port=)")
+	state := flag.String("state", ".", "folder for config.json")
+	apps := flag.String("apps", "/var/apps", "installed FygoOS apps")
+	name := flag.String("appname", "appvpn", "our own appname, left out of the app list")
+	cleanup := flag.Bool("cleanup", false, "remove the tunnel and the firewall rules, then exit")
+	probe := flag.Bool("probe", false, "print what the internet sees from this user (JSON), then exit")
+	flag.Parse()
+
+	switch {
+	case *probe:
+		if err := json.NewEncoder(os.Stdout).Encode(appvpn.Probe(context.Background())); err != nil {
+			os.Exit(1)
+		}
+		return
+	case *cleanup:
+		appvpn.Cleanup()
+		return
+	}
+
+	m, err := appvpn.New(appvpn.Options{StateDir: *state, AppsDir: *apps, AppName: *name})
+	if err != nil {
+		log.Printf("settings reset: %v", err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	m.Start(ctx)
+	err = gateway.Serve(ctx, appvpn.Handler(m, *prefix, gateway.FromSocket), *socket, *settings)
+	m.Stop()
+	if err != nil {
+		log.Fatal(err)
+	}
+}
