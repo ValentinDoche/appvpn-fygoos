@@ -1,0 +1,139 @@
+//go:build linux
+
+package appvpn
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"syscall"
+	"time"
+)
+
+const (
+	probeTimeout = 40 * time.Second
+	ipv6Target   = "api64.ipify.org:443"
+)
+
+// ProbeResult is what the internet sees from one user.
+type ProbeResult struct {
+	IP      string `json:"ip"`
+	Country string `json:"country"`
+	DNS     bool   `json:"dns"`  // lookups work
+	IPv6    bool   `json:"ipv6"` // IPv6 reaches the internet
+}
+
+// LeakResult is the last leak test, run as one of the selected apps' users.
+type LeakResult struct {
+	At      time.Time `json:"at"`
+	App     string    `json:"app"`
+	IP      string    `json:"ip"`
+	Country string    `json:"country,omitempty"`
+	DNS     bool      `json:"dns"`
+	IPv6    bool      `json:"ipv6"`
+	HomeIP  bool      `json:"homeIP"` // the app shows the NAS's own IP
+	NoLeak  bool      `json:"noLeak"`
+	Error   string    `json:"error,omitempty"`
+}
+
+// Probe checks the public IPv4, DNS and IPv6 from the current user. The
+// "appvpn -probe" command prints it, run as an app's user.
+func Probe(ctx context.Context) ProbeResult {
+	var p ProbeResult
+	_, err := net.DefaultResolver.LookupHost(ctx, "api.nordvpn.com")
+	p.DNS = err == nil
+
+	dialer := &net.Dialer{Timeout: 8 * time.Second}
+	client := &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+			return dialer.DialContext(ctx, "tcp4", addr)
+		},
+	}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, nordAPI+"/helpers/ips/insights", nil)
+	if err == nil {
+		if resp, err := client.Do(req); err == nil {
+			var ins struct {
+				IP      string `json:"ip"`
+				Country string `json:"country"`
+			}
+			if json.NewDecoder(resp.Body).Decode(&ins) == nil {
+				p.IP, p.Country = ins.IP, ins.Country
+			}
+			resp.Body.Close()
+		}
+	}
+	if conn, err := dialer.DialContext(ctx, "tcp6", ipv6Target); err == nil {
+		p.IPv6 = true
+		conn.Close()
+	}
+	return p
+}
+
+// probeAs runs "appvpn -probe" as the app's user, so its traffic follows the
+// app's rules.
+func probeAs(ctx context.Context, app App) (ProbeResult, error) {
+	var p ProbeResult
+	self, err := os.Executable()
+	if err != nil {
+		return p, err
+	}
+	cmd := exec.CommandContext(ctx, self, "-probe")
+	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	cmd.Dir = "/"
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{
+		Uid: uint32(app.UID), Gid: uint32(app.GID), Groups: []uint32{},
+	}}
+	out, err := cmd.Output()
+	if err != nil {
+		return p, fmt.Errorf("probe as %s: %w", app.User, err)
+	}
+	if err := json.Unmarshal(out, &p); err != nil {
+		return p, fmt.Errorf("probe as %s: %w", app.User, err)
+	}
+	return p, nil
+}
+
+// LeakTest compares what a selected app shows with the NAS's own IP.
+func (m *Manager) LeakTest(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	m.mu.Lock()
+	cfg, connected := m.cfg, m.status.State == StateConnected
+	m.mu.Unlock()
+
+	res := LeakResult{At: time.Now()}
+	var app *App
+	for _, a := range m.selectedApps(cfg) {
+		if app == nil || (a.Running && !app.Running) {
+			a := a
+			app = &a
+		}
+	}
+	if app == nil {
+		res.Error = "No app uses the VPN."
+		m.setLeak(res)
+		return
+	}
+	res.App = app.Title
+	home := Probe(ctx) // root: the NAS's normal route
+	p, err := probeAs(ctx, *app)
+	if err != nil {
+		res.Error = "The test could not run."
+		m.setLeak(res)
+		return
+	}
+	res.IP, res.Country, res.DNS, res.IPv6 = p.IP, p.Country, p.DNS, p.IPv6
+	res.HomeIP = p.IP != "" && p.IP == home.IP
+	res.NoLeak = !res.HomeIP && !(res.IPv6 && cfg.BlockIPv6) && (p.IP != "" || !connected)
+	m.setLeak(res)
+}
+
+func (m *Manager) setLeak(r LeakResult) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.leak = &r
+}

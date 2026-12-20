@@ -1,0 +1,235 @@
+//go:build linux
+
+// Package appvpn sends the internet traffic of chosen FygoOS apps through a
+// VPN: tunnel, per-app routing, kill switch, IPv6 block, leak test, and the
+// HTTP API behind the App VPN window.
+package appvpn
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"net/netip"
+	"sync"
+	"time"
+)
+
+const (
+	connectTimeout = time.Minute
+	retryDelay     = time.Minute
+)
+
+// Connection states shown in the UI.
+const (
+	StateDisconnected = "disconnected"
+	StateConnecting   = "connecting"
+	StateConnected    = "connected"
+	StateError        = "error"
+)
+
+// Options configure a Manager.
+type Options struct {
+	StateDir string // where config.json lives
+	AppsDir  string // installed FygoOS apps, normally /var/apps
+	AppName  string // our own appname, left out of the app list
+}
+
+// Status is the tunnel's state.
+type Status struct {
+	State     string    `json:"state"`
+	Error     string    `json:"error,omitempty"`
+	Server    string    `json:"server,omitempty"`
+	Country   string    `json:"country,omitempty"`
+	City      string    `json:"city,omitempty"`
+	DNS       string    `json:"dns,omitempty"`
+	Since     time.Time `json:"since,omitzero"`
+	Handshake time.Time `json:"handshake,omitzero"`
+}
+
+// Manager owns the config, the tunnel and the network rules.
+type Manager struct {
+	opts      Options
+	providers map[string]Provider
+
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+	netMu  sync.Mutex // one tunnel change at a time
+
+	mu      sync.Mutex
+	cfg     Config
+	status  Status
+	uids    []int
+	leak    *LeakResult
+	speed   speedMeter
+	gen     int    // connection attempt, to drop stale results
+	avoid   string // server that just failed
+	retryAt time.Time
+}
+
+// New loads the saved config. A broken config file is reported and replaced
+// by the defaults (signed out).
+func New(opts Options) (*Manager, error) {
+	client := &http.Client{Timeout: 20 * time.Second}
+	m := &Manager{
+		opts: opts,
+		providers: map[string]Provider{
+			ProviderNordVPN:   newNordVPN(client),
+			ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
+		},
+		status: Status{State: StateDisconnected},
+	}
+	cfg, err := loadConfig(opts.StateDir)
+	m.cfg = cfg
+	return m, err
+}
+
+// Start removes leftovers of a crash, blocks the apps (kill switch) and
+// connects if the user is signed in.
+func (m *Manager) Start(ctx context.Context) {
+	m.ctx, m.cancel = context.WithCancel(ctx)
+	m.netMu.Lock()
+	Cleanup()
+	m.netMu.Unlock()
+	m.mu.Lock()
+	m.applyRulesLocked()
+	signedIn := m.cfg.signedIn()
+	m.mu.Unlock()
+	if signedIn {
+		m.connect()
+	}
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		m.monitor(m.ctx)
+	}()
+}
+
+// Stop waits for background work, then removes the tunnel and all rules.
+func (m *Manager) Stop() {
+	m.cancel()
+	m.wg.Wait()
+	m.netMu.Lock()
+	defer m.netMu.Unlock()
+	Cleanup()
+}
+
+// selectedApps returns the installed apps that use the VPN.
+func (m *Manager) selectedApps(cfg Config) []App {
+	var res []App
+	for _, a := range listApps(m.opts.AppsDir, m.opts.AppName) {
+		if cfg.hasApp(a.Name) {
+			res = append(res, a)
+		}
+	}
+	return res
+}
+
+// applyRulesLocked sets the routing and firewall rules for the selected
+// apps; with mu held. The tunnel may be down: the kill switch then blocks.
+func (m *Manager) applyRulesLocked() {
+	var uids []int
+	for _, a := range m.selectedApps(m.cfg) {
+		uids = append(uids, a.UID)
+	}
+	m.uids = uids
+	m.netMu.Lock()
+	defer m.netMu.Unlock()
+	if !m.cfg.signedIn() {
+		removeFirewall()
+		removeRouting()
+		return
+	}
+	dns, err := netip.ParseAddr(m.status.DNS)
+	if err != nil {
+		dns = netip.MustParseAddr(nordDNS)
+	}
+	if err := applyRouting(uids); err != nil {
+		log.Print(err)
+	}
+	if err := applyFirewall(firewallRules{uids: uids, dns: dns, killSwitch: m.cfg.KillSwitch, blockIPv6: m.cfg.BlockIPv6}); err != nil {
+		log.Print(err)
+	}
+}
+
+// connect (re)starts the tunnel in the background.
+func (m *Manager) connect() {
+	m.mu.Lock()
+	if !m.cfg.signedIn() {
+		m.mu.Unlock()
+		return
+	}
+	m.gen++
+	gen, cfg, avoid := m.gen, m.cfg, m.avoid
+	m.status = Status{State: StateConnecting}
+	m.leak = nil
+	m.mu.Unlock()
+
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		ctx, cancel := context.WithTimeout(m.ctx, connectTimeout)
+		defer cancel()
+		tc, err := m.bringUp(ctx, cfg, avoid)
+		m.mu.Lock()
+		if gen != m.gen {
+			m.mu.Unlock()
+			return
+		}
+		if err != nil {
+			log.Printf("connect: %v", err)
+			m.status = Status{State: StateError, Error: userMessage(err)}
+			m.retryAt = time.Now().Add(retryDelay)
+			m.netMu.Lock()
+			tunnelDown()
+			m.netMu.Unlock()
+			m.applyRulesLocked()
+			m.mu.Unlock()
+			return
+		}
+		m.status = Status{State: StateConnected, Server: tc.Server, Country: tc.Country, City: tc.City,
+			DNS: tc.DNS.String(), Since: time.Now()}
+		m.avoid = ""
+		m.speed.reset(time.Now())
+		m.applyRulesLocked()
+		m.mu.Unlock()
+		m.LeakTest(ctx)
+	}()
+}
+
+func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string) (TunnelConfig, error) {
+	p, ok := m.providers[cfg.Provider]
+	if !ok {
+		return TunnelConfig{}, ErrUnknownProvider
+	}
+	tc, err := p.Tunnel(ctx, cfg.credentials(), cfg.location(), avoid)
+	if err != nil {
+		return tc, err
+	}
+	m.netMu.Lock()
+	defer m.netMu.Unlock()
+	if err := tunnelUp(tc); err != nil {
+		return tc, fmt.Errorf("tunnel: %w", err)
+	}
+	log.Printf("connected to %s (%s)", tc.Server, tc.Endpoint)
+	return tc, nil
+}
+
+// userMessage turns an error into a sentence for the UI.
+func userMessage(err error) string {
+	switch {
+	case errors.Is(err, ErrBadCredentials):
+		return "The provider refused your sign-in. Disconnect and sign in again."
+	case errors.Is(err, ErrProviderDown):
+		return "Cannot reach the provider. Retrying in a minute."
+	case errors.Is(err, ErrNoServer):
+		return "No server available there. Pick another location."
+	case errors.Is(err, ErrInvalidWireGuard):
+		return "The WireGuard file can't be used. Disconnect and choose another one."
+	default:
+		return "The tunnel could not start. Retrying in a minute."
+	}
+}
