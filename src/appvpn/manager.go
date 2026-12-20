@@ -45,6 +45,7 @@ type Status struct {
 	Country   string    `json:"country,omitempty"`
 	City      string    `json:"city,omitempty"`
 	DNS       string    `json:"dns,omitempty"`
+	PublicIP  string    `json:"publicIP,omitempty"`
 	Since     time.Time `json:"since,omitzero"`
 	Handshake time.Time `json:"handshake,omitzero"`
 }
@@ -173,7 +174,7 @@ func (m *Manager) connect() {
 		defer m.wg.Done()
 		ctx, cancel := context.WithTimeout(m.ctx, connectTimeout)
 		defer cancel()
-		tc, err := m.bringUp(ctx, cfg, avoid)
+		tc, err := m.bringUp(ctx, cfg, avoid, gen)
 		m.mu.Lock()
 		if gen != m.gen {
 			m.mu.Unlock()
@@ -196,11 +197,22 @@ func (m *Manager) connect() {
 		m.speed.reset(time.Now())
 		m.applyRulesLocked()
 		m.mu.Unlock()
+		if ip := tunnelIP(ctx); ip != "" {
+			m.mu.Lock()
+			if gen == m.gen {
+				m.status.PublicIP = ip
+			}
+			m.mu.Unlock()
+		}
 		m.LeakTest(ctx)
 	}()
 }
 
-func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string) (TunnelConfig, error) {
+// errStale: a newer connection attempt started; this one must not touch
+// the tunnel.
+var errStale = errors.New("superseded by a newer connection")
+
+func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string, gen int) (TunnelConfig, error) {
 	p, ok := m.providers[cfg.Provider]
 	if !ok {
 		return TunnelConfig{}, ErrUnknownProvider
@@ -209,7 +221,15 @@ func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string) (Tunnel
 	if err != nil {
 		return tc, err
 	}
+	// Locks in the usual order (mu, then netMu): a newer attempt cannot
+	// slip in between the check and the tunnel change.
+	m.mu.Lock()
+	if gen != m.gen {
+		m.mu.Unlock()
+		return tc, errStale
+	}
 	m.netMu.Lock()
+	m.mu.Unlock()
 	defer m.netMu.Unlock()
 	if err := tunnelUp(tc); err != nil {
 		return tc, fmt.Errorf("tunnel: %w", err)

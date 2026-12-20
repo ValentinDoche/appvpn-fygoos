@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	gateway "github.com/ValentinDoche/gateway-fygoos"
@@ -38,6 +39,16 @@ func main() {
 	case *cleanup:
 		appvpn.Cleanup()
 		return
+	}
+
+	// One server at a time: two would fight over the tunnel and the rules.
+	lock, err := os.OpenFile(filepath.Join(*state, "server.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		log.Fatalf("another App VPN server is running: %v", err)
 	}
 
 	m, err := appvpn.New(appvpn.Options{StateDir: *state, AppsDir: *apps, AppName: *name})
