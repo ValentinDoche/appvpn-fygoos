@@ -15,13 +15,15 @@ import (
 )
 
 const (
-	nordAPI        = "https://api.nordvpn.com/v1"
-	nordWireGuard  = "wireguard_udp"
-	nordPort       = 51820
-	nordDNS        = "103.86.96.100"
-	nordAddress    = "10.5.0.2/32" // the same for every NordLynx user
-	countriesTTL   = 6 * time.Hour
-	maxNordServers = 2000
+	nordAPI       = "https://api.nordvpn.com/v1"
+	nordWireGuard = "wireguard_udp"
+	nordPort      = 51820
+	nordDNS       = "103.86.96.100"
+	nordAddress   = "10.5.0.2/32" // the same for every NordLynx user
+	countriesTTL  = 6 * time.Hour
+	// Recommendations are NordVPN's own ranking of working servers. The full
+	// server list also has idle servers (load 0) that never answer.
+	recommendations = 10
 )
 
 // nordVPN signs in with an access token (Nord Account › NordVPN › Set up
@@ -45,6 +47,7 @@ type nordCountry struct {
 	Code    string `json:"code"`
 	Servers int    `json:"serverCount"`
 	Cities  []struct {
+		ID      int    `json:"id"`
 		Name    string `json:"name"`
 		Servers int    `json:"serverCount"`
 	} `json:"cities"`
@@ -170,54 +173,60 @@ func (n *nordVPN) Countries(ctx context.Context) ([]Country, error) {
 	return res, nil
 }
 
-// servers lists WireGuard servers in a country, or the recommended ones.
-func (n *nordVPN) servers(ctx context.Context, code string) ([]nordServer, error) {
+// servers returns NordVPN's recommended WireGuard servers, best first, in
+// the location (anywhere when empty).
+func (n *nordVPN) servers(ctx context.Context, loc Location) ([]nordServer, error) {
 	q := url.Values{}
 	q.Set("filters[servers_technologies][identifier]", nordWireGuard)
-	var list []nordServer
-	if code == "" {
-		q.Set("limit", "5")
-		err := n.get(ctx, "/servers/recommendations", q, "", &list)
-		return list, err
-	}
-	countries, err := n.nordCountries(ctx)
-	if err != nil {
-		return nil, err
-	}
-	id := 0
-	for _, c := range countries {
-		if strings.EqualFold(c.Code, code) {
-			id = c.ID
+	q.Set("limit", strconv.Itoa(recommendations))
+	if loc.Country != "" {
+		countryID, cityID, err := n.locationIDs(ctx, loc)
+		if err != nil {
+			return nil, err
+		}
+		if cityID != 0 {
+			q.Set("filters[country_city_id]", strconv.Itoa(cityID))
+		} else {
+			q.Set("filters[country_id]", strconv.Itoa(countryID))
 		}
 	}
-	if id == 0 {
-		return nil, fmt.Errorf("country %s: %w", code, ErrNoServer)
-	}
-	q.Set("filters[country_id]", strconv.Itoa(id))
-	q.Set("limit", strconv.Itoa(maxNordServers))
-	err = n.get(ctx, "/servers", q, "", &list)
+	var list []nordServer
+	err := n.get(ctx, "/servers/recommendations", q, "", &list)
 	return list, err
 }
 
-// pick returns the least loaded online server in the city (any if empty).
-func pickNordServer(list []nordServer, city, avoid string) (nordServer, error) {
-	var best *nordServer
-	for i := range list {
-		s := &list[i]
+// locationIDs finds NordVPN's ids for a country code and city name.
+func (n *nordVPN) locationIDs(ctx context.Context, loc Location) (country, city int, err error) {
+	countries, err := n.nordCountries(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, c := range countries {
+		if !strings.EqualFold(c.Code, loc.Country) {
+			continue
+		}
+		if loc.City == "" {
+			return c.ID, 0, nil
+		}
+		for _, ci := range c.Cities {
+			if strings.EqualFold(ci.Name, loc.City) {
+				return c.ID, ci.ID, nil
+			}
+		}
+		return 0, 0, fmt.Errorf("city %s: %w", loc.City, ErrNoServer)
+	}
+	return 0, 0, fmt.Errorf("country %s: %w", loc.Country, ErrNoServer)
+}
+
+// pickNordServer returns the first usable server, in NordVPN's order.
+func pickNordServer(list []nordServer, avoid string) (nordServer, error) {
+	for _, s := range list {
 		if s.Hostname == avoid || s.publicKey() == "" || (s.Status != "" && s.Status != "online") {
 			continue
 		}
-		if _, c := s.place(); city != "" && !strings.EqualFold(c, city) {
-			continue
-		}
-		if best == nil || s.Load < best.Load {
-			best = s
-		}
+		return s, nil
 	}
-	if best == nil {
-		return nordServer{}, ErrNoServer
-	}
-	return *best, nil
+	return nordServer{}, ErrNoServer
 }
 
 func (n *nordVPN) Tunnel(ctx context.Context, c Credentials, loc Location, avoid string) (TunnelConfig, error) {
@@ -225,11 +234,11 @@ func (n *nordVPN) Tunnel(ctx context.Context, c Credentials, loc Location, avoid
 	if err != nil {
 		return TunnelConfig{}, err
 	}
-	list, err := n.servers(ctx, loc.Country)
+	list, err := n.servers(ctx, loc)
 	if err != nil {
 		return TunnelConfig{}, err
 	}
-	s, err := pickNordServer(list, loc.City, avoid)
+	s, err := pickNordServer(list, avoid)
 	if err != nil {
 		return TunnelConfig{}, err
 	}

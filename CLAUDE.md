@@ -33,7 +33,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 ## Providers
 
-- NordVPN: token → `/v1/users/services/credentials` (NordLynx key); servers from `/v1/servers?filters[country_id]=…` (least loaded online, city filter) or `/v1/servers/recommendations`; address `10.5.0.2/32`, DNS `103.86.96.100`. No port forwarding.
+- NordVPN: token → `/v1/users/services/credentials` (NordLynx key); servers only from `/v1/servers/recommendations` (`filters[country_id]` or `filters[country_city_id]`, ids from `/v1/servers/countries`), first online one in NordVPN's order. Never the least loaded of `/v1/servers`: idle servers (load 0) never answer the handshake (seen on nas01). Address `10.5.0.2/32`, DNS `103.86.96.100`. No port forwarding.
 - WireGuard file: `[Interface]` PrivateKey, Address (IPv4), DNS; one `[Peer]` with PublicKey, PresharedKey, Endpoint. AllowedIPs ignored.
 - UI lists ProtonVPN, Surfshark, ExpressVPN, PIA, IPVanish, CyberGhost, OpenVPN file as "Coming soon".
 
