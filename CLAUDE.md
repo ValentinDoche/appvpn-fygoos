@@ -29,7 +29,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - Chains `APPVPN_MARK`, `APPVPN_DNS`, `APPVPN_NAT`, `APPVPN_KILL`, `APPVPN_ONLY` (tunnel reserved to selected UIDs), `APPVPN_FWD`, `APPVPN_KILL6` (IPv6 block, local prefixes detected at runtime).
 - Tailscale uses marks `0x80000/0xff0000` and rules 5210-5270: keep ours distinct and below 5210.
 - Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID at each apply and every 30 s.
-- Stop (`cmd/main stop`, SIGTERM) removes everything; `appvpn -cleanup` does the same (used if the server had to be killed, and on uninstall).
+- Stop (`cmd/main stop`, SIGTERM) removes everything; `appvpn -cleanup` does the same (used if the server had to be killed, and on uninstall). Checked on nas01 (0.1.0-2): uninstalling while connected left the apps working without the VPN.
 
 ## Providers
 
