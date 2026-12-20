@@ -2,6 +2,8 @@
 
 package appvpn
 
+import "sort"
+
 // AppView is an app in the UI.
 type AppView struct {
 	App
@@ -40,6 +42,8 @@ func (m *Manager) View(canEdit bool) View {
 	for _, a := range apps {
 		v.Apps = append(v.Apps, AppView{App: a, Selected: m.cfg.hasApp(a.Name)})
 	}
+	// Protected apps first, each group in title order (listApps' order).
+	sort.SliceStable(v.Apps, func(i, j int) bool { return v.Apps[i].Selected && !v.Apps[j].Selected })
 	for _, s := range m.speed.samples {
 		v.Speed = append(v.Speed, [2]int64{int64(s.Down), int64(s.Up)})
 	}
