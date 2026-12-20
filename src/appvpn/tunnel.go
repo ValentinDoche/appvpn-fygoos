@@ -1,0 +1,56 @@
+//go:build linux
+
+package appvpn
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+const (
+	tunnelIf  = "appvpn0"
+	tunnelMTU = "1420"
+	// encryptedMark is set on the tunnel's own encrypted packets: they keep
+	// the app's socket owner, and the kill switch must let them out.
+	encryptedMark    = 0x5c1
+	encryptedMarkStr = "0x5c1/0xfff"
+)
+
+// tunnelUp creates the WireGuard interface, configures it and routes the
+// apps' tables through it.
+func tunnelUp(tc TunnelConfig) error {
+	tunnelDown()
+	if err := run("ip", "link", "add", tunnelIf, "type", "wireguard"); err != nil {
+		return err
+	}
+	if err := wgSet(tunnelIf, tc.PrivateKey, tc.PeerKey, tc.PresharedKey, tc.Endpoint, encryptedMark); err != nil {
+		return err
+	}
+	var b batch
+	b.run("ip", "addr", "add", tc.Address.String(), "dev", tunnelIf)
+	b.run("ip", "link", "set", tunnelIf, "mtu", tunnelMTU, "up")
+	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", appsTable)
+	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", dnsTable)
+	return b.err()
+}
+
+func tunnelDown() {
+	remove("ip", "route", "del", "default", "table", appsTable)
+	remove("ip", "route", "del", "default", "table", dnsTable)
+	remove("ip", "link", "del", tunnelIf)
+}
+
+// tunnelCounter reads rx_bytes or tx_bytes of the tunnel (0 when down).
+func tunnelCounter(name string) uint64 {
+	data, err := os.ReadFile(filepath.Join("/sys/class/net", tunnelIf, "statistics", name))
+	if err != nil {
+		return 0
+	}
+	v, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return v
+}
