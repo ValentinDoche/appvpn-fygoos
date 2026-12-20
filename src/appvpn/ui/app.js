@@ -197,13 +197,13 @@
     var right = '<span class="muted">' + providerName() + " · WireGuard</span>" +
       '<button type="button" class="btn" data-action="signout" style="min-width:128px"' + (state.canEdit ? "" : " disabled") + ">Disconnect</button>";
 
-    var connection = '<section class="card"><div class="lbl">Connection</div><div class="place">' + esc(place) + "</div><dl>" +
+    var action = state.provider === "nordvpn" ? '<a class="link" href="#location">Change location</a>'
+      : '<button type="button" class="link" data-action="reconnect"' + (state.canEdit ? "" : " disabled") + ">Reconnect</button>";
+    var connection = '<section class="card"><div class="row"><div class="lbl">Connection</div>' + action + '</div><div class="place">' + esc(place) + "</div><dl>" +
       "<dt>IP</dt><dd class=\"num\">" + esc(on && st.publicIP ? st.publicIP : "—") + "</dd>" +
       "<dt>Server</dt><dd>" + esc(on ? st.server : "—") + "</dd>" +
       "<dt>Connected for</dt><dd>" + (on ? ago(st.since) : "—") + "</dd>" +
-      "<dt>Port forwarding</dt><dd>" + pf + "</dd></dl>" +
-      '<div class="grow"></div><div>' + (state.provider === "nordvpn" ? '<a class="btn" href="#location">Change location</a>' :
-      '<button type="button" class="btn" data-action="reconnect"' + (state.canEdit ? "" : " disabled") + ">Reconnect</button>") + "</div></section>";
+      "<dt>Port forwarding</dt><dd>" + pf + "</dd></dl></section>";
 
     var sp = state.speed, last = sp.length ? sp[sp.length - 1] : [0, 0];
     var speed = '<section class="card"><div class="lbl">Speed</div><div class="speeds">' +
@@ -234,10 +234,10 @@
         "<dt>IPv6</dt><dd>" + (leak.ipv6 ? "Open" : "Blocked") + "</dd>" +
         "<dt>Kill switch</dt><dd>" + (state.killSwitch ? "On" : "Off") + "</dd></dl>";
     }
-    var leakCard = '<section class="card"><div class="row"><div class="lbl">Leak test</div><span class="muted small">' +
-      (leak ? "Checked " + ago(leak.at) + " ago" : "") + "</span></div>" + verdict + rows +
-      '<div class="grow"></div><div><button type="button" class="btn" data-action="leaktest"' +
-      (state.canEdit && !ui.busy ? "" : " disabled") + ">" + (ui.busy ? "Testing…" : "Run test again") + "</button></div></section>";
+    var leakCard = '<section class="card"><div class="row"><div class="lbl">Leak test</div><span class="small">' +
+      (leak ? '<span class="muted">' + ago(leak.at) + " ago · </span>" : "") +
+      '<button type="button" class="link" data-action="leaktest"' + (state.canEdit && !ui.busy ? "" : " disabled") + ">" +
+      (ui.busy ? "Testing…" : "Run again") + "</button></span></div>" + verdict + rows + "</section>";
 
     return header("Overview", right) + '<div class="content fit">' + readOnly() + problem() +
       '<div class="grid2">' + connection + speed + appsCard + leakCard + "</div></div>";
