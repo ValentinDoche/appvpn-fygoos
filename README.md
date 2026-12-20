@@ -1,0 +1,66 @@
+<div align="center">
+
+<img src="package/ICON_256.PNG" width="96" alt="App VPN icon">
+
+# App VPN for FygoOS
+
+Send the internet traffic of the apps you choose, such as qBittorrent or Prowlarr, through a VPN. The rest of the NAS keeps its normal connection.
+
+[![Release](https://img.shields.io/github/v/release/ValentinDoche/appvpn-fygoos?include_prereleases&label=release)](../../releases/latest)
+
+</div>
+
+## Features
+
+- **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
+- **Providers**: NordVPN (access token, NordLynx) and any WireGuard `.conf` file. More to come.
+- **Location**: country and city, or the least busy server (NordVPN).
+- **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
+- **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
+- **Leak test**: checks the IP, DNS and IPv6 an app really uses.
+- **Tunnel reserved to the chosen apps**: nothing else on the NAS can use it.
+- **Opens in a FygoOS window**, for admins, and follows the FygoOS theme. One package for ARM64 and x86-64, no Docker.
+
+## Install
+
+1. Download `appvpn.fpk` from the [latest release](../../releases/latest), or [build it](#build).
+2. In FygoOS, open **App Center → Manual install** and pick the file. The package is unsigned, so FygoOS shows a warning.
+3. Open **App VPN** from the desktop, choose your provider and sign in:
+   - **NordVPN**: Nord Account › NordVPN › Set up NordVPN manually › Access token.
+   - **WireGuard file**: a `.conf` file from your provider.
+4. In **Apps**, turn on the apps that should use the VPN.
+
+App VPN runs as root: it creates the tunnel and the firewall rules. Apps that run as root cannot be selected.
+
+## Port and external access
+
+The port (default 47490) always answers on the NAS itself and shows App VPN's status (`/app/appvpn/api/state`). External access also opens it to your network. Changes are only accepted from the FygoOS window, from an admin.
+
+## Updates
+
+New versions come as new packages. Your sign-in, location and apps are kept.
+
+## Build
+
+Requires Go and [fnpack](https://developer.fnnas.com).
+
+```bash
+FNPACK=/path/to/fnpack bash build.sh
+```
+
+Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 package the way FygoOS does.
+
+## How it works
+
+- A WireGuard interface (`appvpn0`) is set up through netlink.
+- Each selected app's user gets an `ip rule uidrange` to a routing table whose default route is the tunnel; local networks are sent back to the normal tables.
+- The apps' DNS (port 53) is routed into the tunnel and rewritten to the provider's resolver.
+- iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. Everything is removed when App VPN stops.
+- The leak test runs a probe as the app's user, so it follows the app's rules.
+- The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for the FygoOS window and the port.
+
+## Credits
+
+- [WireGuard](https://www.wireguard.com) (kernel module, configured through its netlink API).
+- Inspired by [gluetun](https://github.com/qdm12/gluetun).
+- NordVPN is a trademark of Nord Security. This package is not affiliated with any VPN provider.
