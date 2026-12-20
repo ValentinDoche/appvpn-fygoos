@@ -62,10 +62,11 @@ svg { flex-shrink: 0; }
 .notice { padding: 12px 16px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); font-weight: 500; margin-bottom: 20px; }
 
 /* Sign in */
-.center { flex-grow: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 32px 40px 104px; }
-.providers { width: 100%; max-width: 900px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.center { flex-grow: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 40px 56px; }
+.providers .notice { margin: 0; }
+.providers { width: 100%; max-width: 900px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .grid3 { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.tile { height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); }
+.tile { height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); }
 .tile:hover:not(:disabled) { border-color: var(--accent); }
 .tile:disabled { cursor: default; opacity: 0.55; }
 .tile .soon { font-size: 12px; color: var(--muted); margin-top: -6px; }
@@ -108,7 +109,7 @@ dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .list button { flex-shrink: 0; display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border: 0; border-radius: 8px; text-align: left; background: transparent; }
 .list button[aria-pressed="true"] { background: var(--sel); font-weight: 600; }
 .list .code { width: 28px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.options { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.options { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
 .option { flex-shrink: 0; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-radius: 10px; text-align: left; background: var(--card); border: 1px solid var(--line); }
 .option[aria-pressed="true"] { border: 2px solid var(--accent); }
 .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--off); flex-shrink: 0; }
