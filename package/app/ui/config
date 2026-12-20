@@ -1,0 +1,15 @@
+{
+  ".url": {
+    "appvpn.main": {
+      "title": "App VPN",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/appvpn",
+      "gatewaySocket": "app.sock",
+      "url": "/app/appvpn/",
+      "allUsers": false,
+      "control": { "accessPerm": "readonly" }
+    }
+  }
+}

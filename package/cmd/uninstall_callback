@@ -1,0 +1,6 @@
+#!/bin/bash
+# Make sure no tunnel or firewall rule is left behind.
+. "$(dirname "$0")/common"
+bin="$(server_bin)"
+[ -x "$bin" ] && "$bin" -cleanup >/dev/null 2>&1
+exit 0
