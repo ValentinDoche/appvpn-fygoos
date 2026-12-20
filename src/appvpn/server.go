@@ -62,9 +62,10 @@ func Handler(m *Manager, prefix string, fromSocket func(*http.Request) bool) htt
 
 func uiHandler(files http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Revalidate every time: a new package must not run with an old app.js.
+		w.Header().Set("Cache-Control", "no-cache")
 		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			w.Header().Set("Content-Security-Policy", contentSecurity)
-			w.Header().Set("Cache-Control", "no-store")
 		}
 		files.ServeHTTP(w, r)
 	})

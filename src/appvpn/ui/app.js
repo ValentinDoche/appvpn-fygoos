@@ -198,7 +198,7 @@
       '<button type="button" class="btn" data-action="signout" style="min-width:128px"' + (state.canEdit ? "" : " disabled") + ">Disconnect</button>";
 
     var connection = '<section class="card"><div class="lbl">Connection</div><div class="place">' + esc(place) + "</div><dl>" +
-      "<dt>IP</dt><dd class=\"num\">" + esc(leak && leak.ip ? leak.ip : "—") + "</dd>" +
+      "<dt>IP</dt><dd class=\"num\">" + esc(on && st.publicIP ? st.publicIP : "—") + "</dd>" +
       "<dt>Server</dt><dd>" + esc(on ? st.server : "—") + "</dd>" +
       "<dt>Connected for</dt><dd>" + (on ? ago(st.since) : "—") + "</dd>" +
       "<dt>Port forwarding</dt><dd>" + pf + "</dd></dl>" +
@@ -220,8 +220,10 @@
       '<div class="applist">' + apps + "</div></section>";
 
     var verdict, rows = "";
+    var anyApp = state.apps.some(function (a) { return a.selected; });
     if (!leak) {
-      verdict = '<div class="verdict muted">' + shield(22, "currentColor") + (on ? "Testing…" : "Not tested") + "</div>";
+      verdict = '<div class="verdict muted">' + shield(22, "currentColor") +
+        (!anyApp ? "No app uses the VPN" : on ? "Testing…" : "Not tested") + "</div>";
     } else if (leak.error) {
       verdict = '<div class="verdict muted">' + shield(22, "currentColor") + esc(leak.error) + "</div>";
     } else {
@@ -237,7 +239,7 @@
       '<div class="grow"></div><div><button type="button" class="btn" data-action="leaktest"' +
       (state.canEdit && !ui.busy ? "" : " disabled") + ">" + (ui.busy ? "Testing…" : "Run test again") + "</button></div></section>";
 
-    return header("Overview", right) + '<div class="content">' + readOnly() + problem() +
+    return header("Overview", right) + '<div class="content fit">' + readOnly() + problem() +
       '<div class="grid2">' + connection + speed + appsCard + leakCard + "</div></div>";
   }
 
@@ -294,7 +296,7 @@
       : '<section class="card"><div class="lbl">Server</div><p class="muted">Pick a country.</p>' +
         '<div class="grow"></div><button type="button" class="btn primary" data-action="connect" style="height:44px"' +
         (state.canEdit && !ui.busy ? "" : " disabled") + ">Connect to the fastest server</button></section>";
-    return header("Location", '<span class="muted">' + esc(current) + "</span>") + '<div class="content">' + readOnly() + problem() +
+    return header("Location", '<span class="muted">' + esc(current) + "</span>") + '<div class="content fit">' + readOnly() + problem() +
       '<div class="cols"><section class="card"><div class="lbl">Countries</div>' +
       '<label class="search">' + icon("search", 16, 2) + '<input type="search" data-action="search" placeholder="Search countries" aria-label="Search countries" value="' +
       esc(ui.search) + '"></label><div class="list">' + rows + "</div></section>" + right + "</div></div>";
@@ -310,7 +312,7 @@
 
   function appsPage() {
     var used = state.apps.filter(function (a) { return a.selected; }).length;
-    var leakIP = state.leak && state.leak.ip;
+    var leakIP = state.status.state === "connected" && state.status.publicIP;
     var rows = state.apps.map(function (a) {
       return "<tr><th scope=\"row\">" + esc(a.title) + '</th><td class="muted">' + esc(a.user) + "</td><td>" +
         (a.selected ? '<span class="chip ok">Protected</span>' : '<span class="chip off">Not using VPN</span>') + "</td>" +
@@ -319,7 +321,7 @@
         '" aria-label="' + esc(a.title) + ' uses the VPN" data-action="app" data-name="' + esc(a.name) + '"' +
         (state.canEdit ? "" : " disabled") + "></button></td></tr>";
     }).join("");
-    var table = state.apps.length ? '<section class="card" style="overflow:hidden"><table><thead><tr>' +
+    var table = state.apps.length ? '<section class="card table"><table><thead><tr>' +
       '<th scope="col" style="width:26%">App</th><th scope="col" style="width:22%">Runs as</th><th scope="col" style="width:20%">Status</th>' +
       '<th scope="col" style="width:18%">Public IP</th><th scope="col" style="width:14%;text-align:right">Use VPN</th></tr></thead><tbody>' +
       rows + "</tbody></table></section>"
@@ -330,7 +332,7 @@
         '" data-action="option" data-key="' + key + '"' + (state.canEdit ? "" : " disabled") + "></button></div>";
     }
     return header("Apps", '<span class="muted">' + used + " of " + state.apps.length + " apps use the VPN</span>") +
-      '<div class="content stack">' + readOnly() + problem() + table +
+      '<div class="content fit stack">' + readOnly() + problem() + table +
       '<section class="card" style="padding:4px 24px">' +
       setting("killSwitch", "Kill switch", "Cuts these apps off the internet if the VPN drops.") +
       setting("blockIPv6", "Block IPv6", "Stops these apps from using IPv6 outside the VPN.") + "</section></div>";
