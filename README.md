@@ -6,7 +6,7 @@
 
 Send the internet traffic of the apps you choose, such as qBittorrent or Prowlarr, through a VPN. The rest of the NAS keeps its normal connection.
 
-[![Release](https://img.shields.io/github/v/release/ValentinDoche/appvpn-fygoos?include_prereleases&label=release)](../../releases/latest)
+[![Release](https://img.shields.io/github/v/release/ValentinDoche/appvpn-fygoos?label=release)](../../releases/latest)
 
 </div>
 
@@ -22,6 +22,8 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 - **Opens in a FygoOS window**, for admins, and follows the FygoOS theme. One package for ARM64 and x86-64, no Docker.
 
 ## Install
+
+You need **FygoOS 1.2.1010 or later** (System Settings → Device Information shows your version).
 
 1. Download `appvpn.fpk` from the [latest release](../../releases/latest), or [build it](#build).
 2. In FygoOS, open **App Center → Manual install** and pick the file. The package is unsigned, so FygoOS shows a warning.

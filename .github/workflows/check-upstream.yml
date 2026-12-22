@@ -51,4 +51,4 @@ jobs:
 
           Changes: https://github.com/ValentinDoche/gateway-fygoos/compare/$current...$latest
 
-          To update: in \`src\`, run \`$cmd\`, then \`./build.sh\`, \`tests/integration.sh\`, test on the NAS and publish a release."
+          To update: in \`src\`, run \`$cmd\`, then \`./build.sh\`, \`tests/integration.sh\`, and push the tag \`v<version>\`: CI tests it on FygoOS and publishes it."
