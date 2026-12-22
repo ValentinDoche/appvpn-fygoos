@@ -4,7 +4,6 @@ package appvpn
 
 import (
 	"net/netip"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -97,13 +96,13 @@ func removeFirewall() {
 // localPrefixes6 lists the NAS's global IPv6 prefixes (the home network), so
 // local clients still reach the apps over IPv6.
 func localPrefixes6() []string {
-	out, err := exec.Command("ip", "-6", "-o", "addr", "show", "scope", "global").Output()
+	out, err := output("", "ip", "-6", "-o", "addr", "show", "scope", "global")
 	if err != nil {
 		return nil
 	}
 	seen := map[string]bool{}
 	var res []string
-	for _, line := range strings.Split(string(out), "\n") {
+	for _, line := range strings.Split(out, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 4 || f[1] == tunnelIf || f[1] == "lo" {
 			continue
