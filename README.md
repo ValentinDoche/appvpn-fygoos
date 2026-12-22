@@ -29,7 +29,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 You need **FygoOS 1.2.1010 or later** (System Settings → Device Information shows your version).
 
 1. Download `appvpn.fpk` from the [latest release](../../releases/latest), or [build it](#build).
-2. In FygoOS, open **App Center → Manual install** and pick the file. The package is unsigned, so FygoOS shows a warning.
+2. In FygoOS, open **App Center → Manual install** and pick the file. The package is unsigned, so FygoOS shows a warning. From 0.2.0 on, you can check first that the file was built from this repository, with the [GitHub CLI](https://cli.github.com): `gh attestation verify appvpn.fpk --repo ValentinDoche/appvpn-fygoos`.
 3. Open **App VPN** from the desktop, choose your provider and sign in:
    - **NordVPN**: Nord Account › NordVPN › Set up NordVPN manually › Access token.
    - **WireGuard file**: a `.conf` file from your provider.

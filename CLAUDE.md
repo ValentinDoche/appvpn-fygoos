@@ -13,6 +13,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - gateway-fygoos is pinned in `src/go.mod`, like a `package.json`. Dependabot opens the pull request that bumps it (minor and patch tags), and nothing is merged, tagged or released by itself. `check-upstream.yml` (every 8 h) opens an issue for a security version (a line `Security: ...` in the tag message: merge the bump, then release a new package revision) and for a major version.
 - A release waits for the owner's approval (GitHub environment `release`, required reviewer; `release.yml` stops without one) and its tag must be on `main`. One release at a time: a run waiting for approval holds the next one. The screenshots come back as a branch and an issue, to merge by pull request. A failed release opens an issue.
 - Actions are pinned by commit, with the version in a comment, and updated by Dependabot. The workflow and the scripts of openspeedtest-fygoos are pinned by commit too, in two places of `release.yml` (`test-fygoos`, `screenshots`): change both together, after a review.
+- The released `.fpk` has a GitHub build provenance attestation (`gh attestation verify`).
 
 ## Manifest
 
