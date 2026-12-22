@@ -3,64 +3,114 @@
 package appvpn
 
 import (
+	"bytes"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
 const testPrefix = "/app/appvpn"
 
-func testServer(t *testing.T, socket bool) (*httptest.Server, string) {
+const fygoUID = 990 // stands for the user of the FygoOS gateway
+
+// peer is the process a test server believes is connected.
+type peer struct {
+	uid    uint32
+	socket bool
+}
+
+func (p peer) UID(*http.Request) (uint32, bool) { return p.uid, p.socket }
+
+var fromFygoOS = peer{fygoUID, true}
+
+func testServer(t *testing.T, p peer) (*httptest.Server, string) {
 	t.Helper()
 	apps := t.TempDir()
 	m, err := New(Options{StateDir: t.TempDir(), AppsDir: apps, AppName: "appvpn"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(Handler(m, testPrefix, func(*http.Request) bool { return socket }))
+	srv := httptest.NewServer(Handler(m, testPrefix, NewAccess(p.UID, []uint32{fygoUID})))
 	t.Cleanup(srv.Close)
 	return srv, apps
 }
 
-func post(t *testing.T, url, admin string) int {
+// request sends the headers of a change from our page, plus one X-Trim-Isadmin
+// per value in admin.
+func request(t *testing.T, method, url string, admin ...string) *http.Response {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(`{"killSwitch":true}`))
+	req, err := http.NewRequest(method, url, strings.NewReader(`{"killSwitch":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("X-Requested-With", requestedWith)
-	if admin != "" {
-		req.Header.Set("X-Trim-Isadmin", admin)
+	for _, v := range admin {
+		req.Header.Add(adminHeader, v)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
-	return resp.StatusCode
+	t.Cleanup(func() { resp.Body.Close() })
+	return resp
 }
 
-func TestChangesFromThePortAreRefused(t *testing.T) {
-	srv, _ := testServer(t, false)
-	if code := post(t, srv.URL+testPrefix+"/api/options", ""); code != http.StatusForbidden {
-		t.Errorf("code = %d, want 403", code)
+func TestTheAPIOnlyAnswersAnAdminInTheFygoOSWindow(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		peer  peer
+		admin []string
+		want  int
+	}{
+		{"FygoOS, admin", fromFygoOS, []string{"true"}, http.StatusOK},
+		{"root, admin", peer{0, true}, []string{"true"}, http.StatusOK},
+		{"another local user", peer{1000, true}, []string{"true"}, http.StatusForbidden},
+		{"not the socket", peer{0, false}, []string{"true"}, http.StatusForbidden},
+		{"no admin header", fromFygoOS, nil, http.StatusForbidden},
+		{"empty admin header", fromFygoOS, []string{""}, http.StatusForbidden},
+		{"non-admin", fromFygoOS, []string{"False"}, http.StatusForbidden},
+		{"two admin headers", fromFygoOS, []string{"true", "false"}, http.StatusForbidden},
+		{"the same admin header twice", fromFygoOS, []string{"true", "true"}, http.StatusForbidden},
+		{"two admin values in one header", fromFygoOS, []string{"true, false"}, http.StatusForbidden},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv, _ := testServer(t, c.peer)
+			for path, method := range map[string]string{
+				testPrefix + "/api/state": http.MethodGet, "/api/state": http.MethodGet,
+				"/api/countries": http.MethodGet, "/api/options": http.MethodPost,
+			} {
+				if got := request(t, method, srv.URL+path, c.admin...).StatusCode; got != c.want {
+					t.Errorf("%s %s = %d, want %d", method, path, got, c.want)
+				}
+			}
+		})
 	}
 }
 
-func TestChangesFromANonAdminAreRefused(t *testing.T) {
-	srv, _ := testServer(t, true)
-	if code := post(t, srv.URL+testPrefix+"/api/options", "false"); code != http.StatusForbidden {
-		t.Errorf("code = %d, want 403", code)
+func TestEveryAPIPathIsRefusedToOtherUsers(t *testing.T) {
+	srv, _ := testServer(t, peer{1000, true})
+	for _, path := range []string{"signin", "signout", "location", "reconnect", "apps", "options", "leaktest", "unknown"} {
+		if got := request(t, http.MethodPost, srv.URL+testPrefix+"/api/"+path, "true").StatusCode; got != http.StatusForbidden {
+			t.Errorf("%s = %d, want 403", path, got)
+		}
 	}
 }
 
 func TestChangesWithoutTheCustomHeaderAreRefused(t *testing.T) {
-	srv, _ := testServer(t, true)
-	resp, err := http.Post(srv.URL+testPrefix+"/api/options", "application/json", strings.NewReader("{}"))
+	srv, _ := testServer(t, fromFygoOS)
+	req, err := http.NewRequest(http.MethodPost, srv.URL+testPrefix+"/api/options", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set(adminHeader, "true")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,8 +120,43 @@ func TestChangesWithoutTheCustomHeaderAreRefused(t *testing.T) {
 	}
 }
 
+func TestEachRefusedPeerIsLoggedOnce(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	uid := uint32(1000)
+	a := NewAccess(func(*http.Request) (uint32, bool) { return uid, true }, nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/state", nil)
+	for range 3 {
+		a.authorize(r) //nolint:errcheck // only the log matters
+	}
+	if got := strings.Count(out.String(), "refused socket peer uid=1000\n"); got != 1 {
+		t.Errorf("logged %d times, want once:\n%s", got, out.String())
+	}
+	for range 100 {
+		uid++
+		a.authorize(r) //nolint:errcheck // only the log matters
+	}
+	if got := strings.Count(out.String(), "\n"); got != maxRefusalLogs {
+		t.Errorf("%d lines, want at most %d", got, maxRefusalLogs)
+	}
+}
+
+func TestUIDListsAreParsed(t *testing.T) {
+	for list, want := range map[string][]uint32{"": nil, " ": nil, "0": {0}, "0, 123": {0, 123}} {
+		if got, err := ParseUIDs(list); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%q: %v %v, want %v", list, got, err, want)
+		}
+	}
+	for _, list := range []string{"root", "1,", "-1", "4294967296"} {
+		if got, err := ParseUIDs(list); err == nil {
+			t.Errorf("%q accepted: %v", list, got)
+		}
+	}
+}
+
 func TestStateIsReadableWithAndWithoutPrefix(t *testing.T) {
-	srv, apps := testServer(t, false)
+	srv, apps := testServer(t, fromFygoOS)
 	if err := os.MkdirAll(filepath.Join(apps, "qbittorrent-nox", "var"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -79,12 +164,8 @@ func TestStateIsReadableWithAndWithoutPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{testPrefix + "/api/state", "/api/state"} {
-		resp, err := http.Get(srv.URL + path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		resp := request(t, http.MethodGet, srv.URL+path, "true")
 		data, err := io.ReadAll(resp.Body)
-		resp.Body.Close()
 		if err != nil || resp.StatusCode != http.StatusOK {
 			t.Fatalf("%s: %d %v", path, resp.StatusCode, err)
 		}
@@ -92,21 +173,32 @@ func TestStateIsReadableWithAndWithoutPrefix(t *testing.T) {
 		if os.Getuid() != 0 && !strings.Contains(body, `"title":"qBittorrent"`) {
 			t.Errorf("%s: app missing in %s", path, body)
 		}
-		if !strings.Contains(body, `"canEdit":false`) {
-			t.Errorf("%s: canEdit should be false on the port", path)
+		if !strings.Contains(body, `"canEdit":true`) {
+			t.Errorf("%s: canEdit should be true for an admin", path)
 		}
 	}
 }
 
-func TestThePageHasAContentSecurityPolicy(t *testing.T) {
-	srv, _ := testServer(t, true)
-	resp, err := http.Get(srv.URL + testPrefix + "/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
-		t.Errorf("code %d, CSP %q", resp.StatusCode, resp.Header.Get("Content-Security-Policy"))
+func TestEveryResponseHasTheSecurityHeaders(t *testing.T) {
+	srv, _ := testServer(t, fromFygoOS)
+	for path, want := range map[string]int{
+		testPrefix:                http.StatusMovedPermanently,
+		testPrefix + "/":          http.StatusOK,
+		testPrefix + "/app.js":    http.StatusOK,
+		testPrefix + "/none":      http.StatusNotFound,
+		testPrefix + "/api/state": http.StatusForbidden, // no admin header
+	} {
+		resp := request(t, http.MethodGet, srv.URL+path)
+		if resp.StatusCode != want {
+			t.Errorf("%s: code %d, want %d", path, resp.StatusCode, want)
+		}
+		csp := resp.Header.Get("Content-Security-Policy")
+		if !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'self'") {
+			t.Errorf("%s: CSP %q", path, csp)
+		}
+		if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("Referrer-Policy") != "no-referrer" {
+			t.Errorf("%s: headers %v", path, resp.Header)
+		}
 	}
 }
 

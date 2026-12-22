@@ -18,22 +18,20 @@ var uiFiles embed.FS
 
 const (
 	maxBody         = 64 << 10 // a WireGuard file fits easily
-	requestedWith   = "appvpn" // X-Requested-With on changes: forces a CORS preflight cross-site
 	contentSecurity = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-		"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
+		"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
 )
 
 // Handler serves the UI and the API under prefix (with or without it: the
-// gateway may strip it). fromSocket tells whether a request came through the
-// FygoOS window; only those, from an admin, may change anything.
-func Handler(m *Manager, prefix string, fromSocket func(*http.Request) bool) http.Handler {
+// gateway may strip it). The page is public; every API request must pass
+// access.
+func Handler(m *Manager, prefix string, access *Access) http.Handler {
 	ui, err := fs.Sub(uiFiles, "ui")
 	if err != nil {
 		panic(err) // the ui folder is embedded at build time
 	}
-	a := api{m: m, fromSocket: fromSocket}
+	a := api{m: m}
 	mux := http.NewServeMux()
-	mux.Handle("GET /", uiHandler(http.FileServerFS(ui)))
 	mux.HandleFunc("GET /api/state", a.state)
 	mux.HandleFunc("GET /api/countries", a.countries)
 	mux.HandleFunc("POST /api/signin", a.change(a.signIn))
@@ -43,8 +41,17 @@ func Handler(m *Manager, prefix string, fromSocket func(*http.Request) bool) htt
 	mux.HandleFunc("POST /api/apps", a.change(a.app))
 	mux.HandleFunc("POST /api/options", a.change(a.options))
 	mux.HandleFunc("POST /api/leaktest", a.change(a.leakTest))
+	guarded := authorized(access, mux)
+
+	root := http.NewServeMux()
+	root.Handle("GET /", uiHandler(http.FileServerFS(ui)))
+	root.Handle("GET /api/", guarded)
+	root.Handle("POST /api/", guarded)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", contentSecurity)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		if r.URL.Path == prefix {
 			http.Redirect(w, r, prefix+"/", http.StatusMovedPermanently)
 			return
@@ -54,9 +61,7 @@ func Handler(m *Manager, prefix string, fromSocket func(*http.Request) bool) htt
 		if r2.URL.Path == "" {
 			r2.URL.Path = "/"
 		}
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		mux.ServeHTTP(w, r2)
+		root.ServeHTTP(w, r2)
 	})
 }
 
@@ -64,30 +69,23 @@ func uiHandler(files http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Revalidate every time: a new package must not run with an old app.js.
 		w.Header().Set("Cache-Control", "no-cache")
-		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
-			w.Header().Set("Content-Security-Policy", contentSecurity)
-		}
 		files.ServeHTTP(w, r)
 	})
 }
 
-type api struct {
-	m          *Manager
-	fromSocket func(*http.Request) bool
+// authorized passes only the requests access allows to next.
+func authorized(access *Access, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := access.authorize(r); err != nil {
+			writeError(w, http.StatusForbidden, err.Error())
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
-// canEdit: through the FygoOS window, and not from a user FygoOS reports as
-// a non-admin.
-func (a api) canEdit(r *http.Request) bool {
-	if !a.fromSocket(r) {
-		return false
-	}
-	switch strings.ToLower(r.Header.Get("X-Trim-Isadmin")) {
-	case "0", "false", "no":
-		return false
-	}
-	return true
-}
+// api holds the handlers behind authorized.
+type api struct{ m *Manager }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -100,8 +98,8 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]string{"error": msg})
 }
 
-func (a api) state(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, a.m.View(a.canEdit(r)))
+func (a api) state(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, a.m.View(true))
 }
 
 func (a api) countries(w http.ResponseWriter, r *http.Request) {
@@ -118,18 +116,9 @@ func (a api) countries(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
-// change wraps the POST actions: FygoOS window and admin only, JSON body,
-// answer with the new state.
+// change wraps the POST actions: JSON body, answer with the new state.
 func (a api) change(action func(*http.Request, json.RawMessage) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Requested-With") != requestedWith {
-			writeError(w, http.StatusForbidden, "Missing X-Requested-With header.")
-			return
-		}
-		if !a.canEdit(r) {
-			writeError(w, http.StatusForbidden, "Open App VPN from the FygoOS desktop, as an admin, to make changes.")
-			return
-		}
 		var body json.RawMessage
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&body); err != nil {
 			writeError(w, http.StatusBadRequest, "Bad request.")
