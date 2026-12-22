@@ -1,0 +1,23 @@
+//go:build linux
+
+package appvpn
+
+// network changes the NAS's tunnel and rules. The tests replace it to check
+// the order of the operations.
+type network interface {
+	// apply replaces the rules with the given ones; doing it again with the
+	// same ones changes nothing.
+	apply(firewallRules) error
+	// removeRules deletes every rule: the apps use the home connection.
+	removeRules() error
+	tunnelUp(TunnelConfig) error
+	tunnelDown()
+}
+
+// kernel is the real network.
+type kernel struct{}
+
+func (kernel) apply(fr firewallRules) error   { return applyRules(fr) }
+func (kernel) removeRules() error             { return removeRules() }
+func (kernel) tunnelUp(tc TunnelConfig) error { return tunnelUp(tc) }
+func (kernel) tunnelDown()                    { tunnelDown() }

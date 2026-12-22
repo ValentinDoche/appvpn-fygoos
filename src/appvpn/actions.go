@@ -15,9 +15,13 @@ var (
 	ErrUnknownApp  = errors.New("unknown app")
 	ErrSignInFirst = errors.New("the saved settings cannot be read: sign in first")
 	ErrDockerApp   = errors.New("Docker apps cannot use the VPN")
+	// The change is saved, and the periodic check applies it again.
+	ErrRulesFailed = errors.New("the network rules could not be applied")
+	ErrRulesRemain = errors.New("the network rules could not all be removed")
 )
 
-// SignIn checks the credentials, saves them and connects.
+// SignIn checks the credentials, saves them, blocks the apps already selected
+// (kill switch) and connects.
 func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) error {
 	p, ok := m.providers[provider]
 	if !ok {
@@ -37,27 +41,33 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 		m.mu.Unlock()
 		return err
 	}
+	m.resolveAppsLocked()
+	m.applyRulesLocked() // a failure is shown by the state, and retried
 	m.mu.Unlock()
 	m.connect()
 	return nil
 }
 
 // SignOut removes the tunnel, the rules and the credentials: the app is
-// back to the provider screen.
+// back to the provider screen. ErrRulesRemain: signed out, but some rules
+// could not be removed yet.
 func (m *Manager) SignOut() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.lost = false // signing out removes the rules, whatever they were
 	cfg := m.cfg
 	cfg.Provider, cfg.Token, cfg.Conf = "", "", ""
-	if err := m.saveLocked(cfg); err != nil {
+	// Even without the saved settings: this removes the rules, whatever they are.
+	if err := m.storeLocked(cfg); err != nil {
 		return err
 	}
 	m.gen++
 	m.status, m.leak = Status{State: StateDisconnected}, nil
-	m.netMu.Lock()
-	defer m.netMu.Unlock()
-	return Cleanup()
+	err := m.applyRulesLocked()
+	m.tunnelDownLocked()
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrRulesRemain, err)
+	}
+	return nil
 }
 
 // SetLocation saves the country and city, then reconnects.
@@ -110,10 +120,7 @@ func (m *Manager) SetApp(name string, on bool) error {
 		return err
 	}
 	m.resolveAppsLocked()
-	m.leak = nil
-	m.applyRulesLocked()
-	m.retest()
-	return nil
+	return m.rulesChangedLocked()
 }
 
 // SetOptions changes the kill switch or the IPv6 block (nil: unchanged).
@@ -130,9 +137,21 @@ func (m *Manager) SetOptions(killSwitch, blockIPv6 *bool) error {
 	if err := m.saveLocked(cfg); err != nil {
 		return err
 	}
+	return m.rulesChangedLocked()
+}
+
+// rulesChangedLocked applies a saved change; with mu held. Signed out, there is
+// nothing to apply before the sign-in.
+func (m *Manager) rulesChangedLocked() error {
+	if !m.cfg.signedIn() {
+		return nil
+	}
 	m.leak = nil
-	m.applyRulesLocked()
+	err := m.applyRulesLocked()
 	m.retest()
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrRulesFailed, err)
+	}
 	return nil
 }
 
@@ -165,6 +184,10 @@ func (m *Manager) saveLocked(cfg Config) error {
 	if m.lost && !cfg.signedIn() {
 		return ErrSignInFirst
 	}
+	return m.storeLocked(cfg)
+}
+
+func (m *Manager) storeLocked(cfg Config) error {
 	if err := cfg.save(m.opts.StateDir); err != nil {
 		return fmt.Errorf("save settings: %w", err)
 	}

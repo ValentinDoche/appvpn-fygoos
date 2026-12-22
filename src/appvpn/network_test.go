@@ -1,0 +1,222 @@
+//go:build linux
+
+package appvpn
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeNetwork records the operations in order and touches nothing.
+type fakeNetwork struct {
+	mu    sync.Mutex
+	calls []string
+	fail  error // returned by apply and removeRules
+}
+
+func (f *fakeNetwork) record(format string, args ...any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, fmt.Sprintf(format, args...))
+	return f.fail
+}
+
+func (f *fakeNetwork) apply(fr firewallRules) error {
+	return f.record("apply %v kill switch %v tunnel %v", fr.uids, fr.killSwitch, fr.dns.IsValid())
+}
+func (f *fakeNetwork) removeRules() error { return f.record("remove rules") }
+func (f *fakeNetwork) tunnelDown()        { f.record("tunnel down") }
+func (f *fakeNetwork) tunnelUp(TunnelConfig) error {
+	f.record("tunnel up")
+	return errors.New("no tunnel in the tests") // no leak test after it
+}
+
+// take returns the operations since the last call.
+func (f *fakeNetwork) take() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	calls := f.calls
+	f.calls = nil
+	return calls
+}
+
+// fakeProvider accepts any credentials; asking it for a server is the first
+// step of a connection.
+type fakeProvider struct{ net *fakeNetwork }
+
+func (fakeProvider) Verify(context.Context, Credentials) error    { return nil }
+func (fakeProvider) Countries(context.Context) ([]Country, error) { return nil, nil }
+func (p fakeProvider) Tunnel(context.Context, Credentials, Location, string) (TunnelConfig, error) {
+	p.net.record("ask provider")
+	return TunnelConfig{DNS: netip.MustParseAddr("10.2.0.1")}, nil
+}
+
+const blocked = "apply [21001] kill switch true tunnel false"
+
+// oneApp is signed in with one app, not readable: its last known user is used.
+func oneApp() Config {
+	cfg := defaultConfig()
+	cfg.Provider, cfg.Token = ProviderNordVPN, "test"
+	cfg.Apps, cfg.AppUIDs = []string{"mine"}, map[string]int{"mine": 21001}
+	return cfg
+}
+
+func fakeManager(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := cfg.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(Options{StateDir: dir, AppsDir: t.TempDir(), AppName: "appvpn"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, withFakes(t, m)
+}
+
+func withFakes(t *testing.T, m *Manager) *fakeNetwork {
+	net := &fakeNetwork{}
+	m.net = net
+	m.providers = map[string]Provider{ProviderNordVPN: fakeProvider{net}}
+	m.ctx, m.cancel = context.WithCancel(context.Background())
+	t.Cleanup(func() { m.cancel(); m.wg.Wait() })
+	return net
+}
+
+func expectCalls(t *testing.T, when string, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("%s:\n got %s\nwant %s", when, strings.Join(got, ", "), strings.Join(want, ", "))
+	}
+}
+
+func TestTheAppsAreBlockedBeforeTheTunnelStarts(t *testing.T) {
+	cfg := oneApp()
+	cfg.Provider, cfg.Token = "", ""
+	m, net := fakeManager(t, cfg)
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	m.wg.Wait()
+	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", "tunnel down", blocked)
+}
+
+func TestSigningInAgainAfterASignOutBlocksTheAppsFirst(t *testing.T) {
+	m, net := fakeManager(t, oneApp())
+	m.connect()
+	m.wg.Wait()
+	expectCalls(t, "connect alone", net.take(), blocked, "ask provider", "tunnel up", "tunnel down", blocked)
+	if err := m.SignOut(); err != nil {
+		t.Fatal(err)
+	}
+	expectCalls(t, "sign-out", net.take(), "remove rules", "tunnel down")
+	if m.uids != nil {
+		t.Errorf("uids = %v after the sign-out", m.uids)
+	}
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	m.wg.Wait()
+	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", "tunnel down", blocked)
+}
+
+func TestAReconnectionDoesNotApplyRulesAlreadyInPlace(t *testing.T) {
+	m, net := fakeManager(t, oneApp())
+	m.applyRulesLocked()
+	net.take()
+	m.connect()
+	m.wg.Wait()
+	if calls := net.take(); len(calls) == 0 || calls[0] != "ask provider" {
+		t.Errorf("calls = %q", calls)
+	}
+}
+
+func TestAStopBlocksTheAppsThenRemovesTheTunnel(t *testing.T) {
+	m, net := fakeManager(t, oneApp())
+	m.Stop()
+	expectCalls(t, "stop", net.take(), blocked, "tunnel down")
+
+	net.fail = errors.New("locked")
+	if err := takeDown(net, oneApp(), false); err == nil {
+		t.Error("a stop that could not block the apps is not reported")
+	}
+	expectCalls(t, "failed stop", net.take(), blocked, "tunnel down")
+}
+
+func TestAStopWithoutTheKillSwitchRemovesTheRules(t *testing.T) {
+	cfg := oneApp()
+	cfg.KillSwitch = false
+	m, net := fakeManager(t, cfg)
+	m.Stop()
+	expectCalls(t, "stop", net.take(), "remove rules", "tunnel down")
+}
+
+func TestAStopNeverReplacesTheRulesByNoneWhenNoUserIsKnown(t *testing.T) {
+	cfg := oneApp()
+	cfg.AppUIDs = nil
+	m, net := fakeManager(t, cfg)
+	m.Stop()
+	expectCalls(t, "stop", net.take(), "tunnel down")
+}
+
+func TestAFailedApplyIsReportedAndRetriedAtTheNextSample(t *testing.T) {
+	m, net := fakeManager(t, oneApp())
+	net.fail = errors.New("locked")
+	m.mu.Lock()
+	m.applyRulesLocked()
+	m.mu.Unlock()
+	if !m.View(true).RulesFailed {
+		t.Error("the state hides the failure")
+	}
+	net.take()
+	net.fail = nil
+	m.tick(time.Now(), false)
+	expectCalls(t, "next sample", net.take(), blocked)
+	if m.View(true).RulesFailed {
+		t.Error("still failed after a successful apply")
+	}
+	m.tick(time.Now(), false)
+	expectCalls(t, "sample with the rules in place", net.take())
+	m.tick(time.Now(), true)
+	expectCalls(t, "30 s check", net.take(), blocked)
+}
+
+func TestAChangeThatCannotBeAppliedIsSavedAndAnswersAnError(t *testing.T) {
+	m, net := fakeManager(t, oneApp())
+	m.cancel() // no real leak test
+	net.fail = errors.New("locked")
+	on := true
+	if err := m.SetOptions(&on, nil); !errors.Is(err, ErrRulesFailed) {
+		t.Errorf("options: err = %v", err)
+	}
+	if err := m.SetApp("mine", false); !errors.Is(err, ErrRulesFailed) {
+		t.Errorf("app: err = %v", err)
+	}
+	if cfg, err := loadConfig(m.opts.StateDir); err != nil || len(cfg.Apps) != 0 {
+		t.Errorf("saved apps = %v, err %v", cfg.Apps, err)
+	}
+}
+
+func TestRulesLeftBySigningOutAreRemovedLater(t *testing.T) {
+	m, net := fakeManager(t, oneApp())
+	net.fail = errors.New("locked")
+	if err := m.SignOut(); !errors.Is(err, ErrRulesRemain) {
+		t.Errorf("err = %v, want ErrRulesRemain", err)
+	}
+	if m.View(true).SignedIn {
+		t.Error("still signed in")
+	}
+	net.take()
+	net.fail = nil
+	m.tick(time.Now(), false)
+	expectCalls(t, "next sample", net.take(), "remove rules")
+	m.tick(time.Now(), true)
+	expectCalls(t, "nothing left to remove", net.take())
+}

@@ -43,10 +43,10 @@ func (s *speedMeter) add(now time.Time) {
 	s.rx, s.tx, s.at = rx, tx, now
 }
 
-// monitor samples the speed; every 30 s it refreshes the rules (an app may
-// have been reinstalled with a new user) and reconnects a silent or failed
-// tunnel. While a selected app cannot be read, its user is looked up at
-// every sample: it may come back with a new one.
+// monitor samples the speed and looks up the users of the selected apps (one
+// may have been reinstalled with a new user). Every 30 s it puts the rules back
+// (another program may have removed them) and reconnects a silent or failed
+// tunnel.
 func (m *Manager) monitor(ctx context.Context) {
 	ticker := time.NewTicker(sampleEvery)
 	defer ticker.Stop()
@@ -69,14 +69,14 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if m.status.State == StateConnected {
 		m.speed.add(now)
 	}
-	if !m.cfg.signedIn() || !check && len(m.missing) == 0 {
-		return false
+	signedIn := m.cfg.signedIn()
+	if signedIn {
+		m.resolveAppsLocked()
 	}
-	m.resolveAppsLocked()
-	if !slices.Equal(m.cfg.uidList(), m.uids) || m.rulesErr != nil {
+	if m.rulesErr != nil || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
 		m.applyRulesLocked()
 	}
-	if !check {
+	if !signedIn || !check {
 		return false
 	}
 	switch m.status.State {

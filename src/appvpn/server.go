@@ -147,6 +147,10 @@ func actionMessage(err error) string {
 		return "This app is not installed."
 	case errors.Is(err, ErrDockerApp):
 		return "Apps that run in Docker cannot use the VPN yet."
+	case errors.Is(err, ErrRulesFailed):
+		return "The change is saved, but the protection rules could not be applied. App VPN keeps trying."
+	case errors.Is(err, ErrRulesRemain):
+		return "Signed out, but some protection rules could not be removed: apps may stay blocked. App VPN keeps trying."
 	case errors.Is(err, ErrBadLocation):
 		return "Unknown location."
 	default:
