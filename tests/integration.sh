@@ -28,8 +28,7 @@ cmd() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
 
 check "no CRLF in cmd/*" 0 "$(grep -l $'\r' "$W"/pkg/cmd/* | wc -l)"
 check "cmd/main is executable" yes "$([ -x "$W/pkg/cmd/main" ] && echo yes || echo no)"
-check "install form is empty" "\[\]" "$(tr -d '[:space:]' < "$W/pkg/wizard/install")"
-check "settings form is empty" "\[\]" "$(tr -d '[:space:]' < "$W/pkg/wizard/config")"
+check "no install or settings form" 0 "$(ls "$W/pkg/wizard/install" "$W/pkg/wizard/config" 2>/dev/null | wc -l)"
 
 check install_callback 0 "$(cmd install_callback)"
 r="$(cmd main start)"; check start 0 "$r"; [ "$r" = 0 ] || dump
