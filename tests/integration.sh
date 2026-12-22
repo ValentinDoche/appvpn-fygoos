@@ -1,5 +1,5 @@
 #!/bin/bash
-# Integration test: install and run the built x86 package the way FygoOS does,
+# Integration test: install and run the built package the way FygoOS does,
 # then check the socket, that no port is opened, the desktop entry, and that
 # changes are only accepted from the FygoOS window. Used by the release
 # workflow; also runs in WSL. Network rules need root: not tested here (see

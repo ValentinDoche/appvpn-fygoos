@@ -7,6 +7,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - English everywhere, one commit per feature, no attribution line. LF line endings.
 - Go: `main.go` only parses flags and wires things; package `appvpn` does the work, one file per job (`tunnel.go`, `routing.go`, `firewall.go`, `apps.go`, `leaktest.go`, `monitor.go`, `server.go`, `api.go`…) and one file per provider (`provider_<name>.go`, implementing `Provider` in `provider.go`). No global mutable state, sentinel errors wrapped with `%w`, test names are sentences. Standard library only (plus gateway-fygoos).
 - Tests: `go test ./...` (portable tests run on Windows), Linux tests with `GOOS=linux go test -c` then run in WSL. `tests/integration.sh` in WSL before tagging.
+- CI runs `tests/integration.sh` on x86-64 and on a native ARM64 runner (`ubuntu-24.04-arm`, job `test-arm64` in `release.yml`); both must pass before a release.
 - Release through CI only, tag `v<manifest version>` after the user tested on nas01 (`-PREVIEW` before).
 
 ## Manifest
