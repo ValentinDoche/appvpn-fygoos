@@ -73,7 +73,7 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 		return false
 	}
 	m.resolveAppsLocked()
-	if !slices.Equal(m.cfg.uidList(), m.uids) {
+	if !slices.Equal(m.cfg.uidList(), m.uids) || m.rulesErr != nil {
 		m.applyRulesLocked()
 	}
 	if !check {

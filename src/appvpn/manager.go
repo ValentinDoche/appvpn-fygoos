@@ -61,17 +61,18 @@ type Manager struct {
 	wg     sync.WaitGroup
 	netMu  sync.Mutex // one tunnel change at a time
 
-	mu      sync.Mutex
-	cfg     Config
-	lost    bool // the saved config is unreadable: the rules in place are not ours to remove
-	status  Status
-	uids    []int
-	missing []string // selected apps whose user is not known now
-	leak    *LeakResult
-	speed   speedMeter
-	gen     int    // connection attempt, to drop stale results
-	avoid   string // server that just failed
-	retryAt time.Time
+	mu       sync.Mutex
+	cfg      Config
+	lost     bool // the saved config is unreadable: the rules in place are not ours to remove
+	status   Status
+	uids     []int
+	rulesErr error    // the last apply of the network rules failed: tick tries again
+	missing  []string // selected apps whose user is not known now
+	leak     *LeakResult
+	speed    speedMeter
+	gen      int    // connection attempt, to drop stale results
+	avoid    string // server that just failed
+	retryAt  time.Time
 }
 
 // New loads the saved config. When it cannot be read (ErrConfigUnreadable)
@@ -186,7 +187,8 @@ func missingApp(name string, uid int) App {
 
 // applyRulesLocked sets the routing and firewall rules for the selected
 // apps; with mu held. The tunnel may be down: the kill switch then blocks.
-func (m *Manager) applyRulesLocked() error {
+func (m *Manager) applyRulesLocked() (err error) {
+	defer func() { m.rulesErr = err }()
 	var uids []int
 	for _, a := range m.selectedApps(m.cfg) {
 		uids = append(uids, a.UID)
@@ -196,7 +198,7 @@ func (m *Manager) applyRulesLocked() error {
 	defer m.netMu.Unlock()
 	if !m.cfg.signedIn() {
 		removeFirewall()
-		err := removeRouting()
+		err = removeRouting()
 		if err != nil {
 			log.Printf("network rules: %v", err)
 		}
@@ -204,7 +206,7 @@ func (m *Manager) applyRulesLocked() error {
 	}
 	dns, _ := netip.ParseAddr(m.status.DNS) // invalid: tunnel down
 	// The firewall first: it blocks what the routing does not send to the tunnel.
-	err := errors.Join(
+	err = errors.Join(
 		applyFirewall(firewallRules{uids: uids, dns: dns, killSwitch: m.cfg.KillSwitch, blockIPv6: m.cfg.BlockIPv6}),
 		applyRouting(uids, m.cfg.KillSwitch))
 	if err != nil {

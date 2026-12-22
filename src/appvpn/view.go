@@ -25,6 +25,8 @@ type View struct {
 	TotalUp    uint64      `json:"totalUp"`
 	Leak       *LeakResult `json:"leak"`
 	CanEdit    bool        `json:"canEdit"`
+	// RulesFailed: the network rules could not be applied, the protection may be incomplete.
+	RulesFailed bool `json:"rulesFailed"`
 }
 
 // View returns the current state; canEdit tells the UI whether changes are
@@ -37,7 +39,7 @@ func (m *Manager) View(canEdit bool) View {
 	v := View{
 		SignedIn: m.cfg.signedIn(), Provider: m.cfg.Provider, Status: m.status,
 		Country: m.cfg.Country, City: m.cfg.City,
-		KillSwitch: m.cfg.KillSwitch, BlockIPv6: m.cfg.BlockIPv6,
+		KillSwitch: m.cfg.KillSwitch, BlockIPv6: m.cfg.BlockIPv6, RulesFailed: m.rulesErr != nil,
 		Apps: []AppView{}, Speed: [][2]int64{}, Leak: m.leak, CanEdit: canEdit,
 	}
 	listed := map[string]bool{}
