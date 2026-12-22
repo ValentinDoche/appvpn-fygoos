@@ -36,10 +36,13 @@ jobs:
       - name: The tag is on main
         run: git merge-base --is-ancestor HEAD origin/main || { echo "$GITHUB_REF_NAME is not on main"; exit 1; }
 
+      # The latest patch of the Go version in go.mod. No cache: the released
+      # binaries are built from the sources only.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: src/go.mod
-          cache-dependency-path: src/go.sum
+          check-latest: true
+          cache: false
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -58,6 +61,10 @@ jobs:
             python -I -m json.tool "$f" > /dev/null || { echo "Invalid JSON: $f"; exit 1; }
           done
           (cd src && go vet ./... && go test ./...)
+
+      - name: Known vulnerabilities
+        working-directory: src
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
       - name: Install fnpack
         run: |
