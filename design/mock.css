@@ -1,0 +1,12 @@
+/* Mockup chrome, not shipped: the grey page around the 1100x596 FygoOS window and the state bar. */
+html, body { height: auto; }
+body { background: #6B7280; padding: 16px; min-width: 1132px; }
+.frame { width: 1100px; height: 596px; margin: 0 auto; overflow: hidden; background: var(--bg); border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); position: relative; }
+.frame > [data-state] { height: 100%; }
+.frame > [hidden] { display: none; }
+.mockbar { width: 1100px; margin: 0 auto 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font: 13px/1.2 system-ui, sans-serif; }
+.mockbar select, .mockbar button { height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #374151; background: #1F2937; color: #F9FAFB; font: inherit; }
+.mockbar button[aria-pressed="true"] { background: #F9FAFB; color: #111827; }
+.mockbar .mocktheme { margin-left: auto; }
+.mocknote { width: 1100px; margin: 12px auto 0; color: #F9FAFB; font: 13px/1.5 system-ui, sans-serif; }
+.mocknote code { background: rgba(0, 0, 0, 0.25); padding: 1px 5px; border-radius: 4px; }

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App VPN mockup: Location</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="mock.css">
+<script src="mock.js" defer></script>
+</head>
+<body>
+<main class="frame">
+  <!-- ==================== State: default ==================== -->
+  <div class="vpn" data-state="default" data-label="Default">
+    <nav class="side" aria-label="App VPN">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+      <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+      <a href="location.html" aria-label="Location" title="Location" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+      <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+      <a href="settings.html" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+      <div class="grow"></div>
+      <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+    </nav>
+    <div class="main">
+      <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">Connected to France, Paris</span></header>
+      <div class="content fit">
+        <div class="cols">
+        <section class="card"><h2 class="lbl">Country</h2>
+        <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search countries" aria-label="Search countries" value=""></label>
+        <div class="list" role="radiogroup" aria-label="Country">
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"></path></svg></span><span class="grow">Any country</span><span class="muted small">Recommended server</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">AL</span><span class="grow">Albania</span><span class="muted small">Tirana</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">AU</span><span class="grow">Australia</span><span class="muted small">5 cities</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">AT</span><span class="grow">Austria</span><span class="muted small">Vienna</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">BE</span><span class="grow">Belgium</span><span class="muted small">Brussels</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">CA</span><span class="grow">Canada</span><span class="muted small">3 cities</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">DK</span><span class="grow">Denmark</span><span class="muted small">Copenhagen</span></button>
+          <button type="button" class="item" role="radio" aria-checked="true" tabindex="0"><span class="code" aria-hidden="true">FR</span><span class="grow">France</span><span class="muted small">4 cities</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">DE</span><span class="grow">Germany</span><span class="muted small">3 cities</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">IE</span><span class="grow">Ireland</span><span class="muted small">Dublin</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">IT</span><span class="grow">Italy</span><span class="muted small">2 cities</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">NL</span><span class="grow">Netherlands</span><span class="muted small">Amsterdam</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">ES</span><span class="grow">Spain</span><span class="muted small">2 cities</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">SE</span><span class="grow">Sweden</span><span class="muted small">Stockholm</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">CH</span><span class="grow">Switzerland</span><span class="muted small">Zurich</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">GB</span><span class="grow">United Kingdom</span><span class="muted small">4 cities</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">US</span><span class="grow">United States</span><span class="muted small">16 cities</span></button>
+        </div></section>
+        <section class="card"><h2 class="lbl">City</h2>
+        <p class="place">France</p>
+        <div class="options" role="radiogroup" aria-label="City in France">
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Recommended server</b><span class="muted small">Any city</span></button>
+          <button type="button" class="option" role="radio" aria-checked="true" tabindex="0"><span class="radio" aria-hidden="true"></span><b>Marseille</b><span class="muted small">96 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Paris</b><span class="chip now">Current</span><span class="muted small">412 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Strasbourg</b><span class="muted small">24 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Lyon</b><span class="muted small">31 servers</span></button>
+        </div>
+        <p class="muted small">Your apps are blocked for a few seconds during the change.</p>
+        <button type="button" class="btn primary lg">Connect to France, Marseille</button></section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== State: loading ==================== -->
+  <div class="vpn" data-state="loading" data-label="Loading">
+    <nav class="side" aria-label="App VPN">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+      <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+      <a href="location.html" aria-label="Location" title="Location" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+      <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+      <a href="settings.html" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+      <div class="grow"></div>
+      <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+    </nav>
+    <div class="main">
+      <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">Connected to France, Paris</span></header>
+      <div class="content fit">
+        <div class="cols">
+        <section class="card"><h2 class="lbl">Country</h2>
+        <p class="muted" role="status">Loading countries…</p>
+        <div class="list" aria-hidden="true"><div class="item"><span class="code"></span><span class="skel w2"></span></div><div class="item"><span class="code"></span><span class="skel w3"></span></div><div class="item"><span class="code"></span><span class="skel w2"></span></div><div class="item"><span class="code"></span><span class="skel w1"></span></div><div class="item"><span class="code"></span><span class="skel w3"></span></div><div class="item"><span class="code"></span><span class="skel w2"></span></div><div class="item"><span class="code"></span><span class="skel w3"></span></div><div class="item"><span class="code"></span><span class="skel w1"></span></div></div></section>
+        <section class="card" aria-hidden="true"><h2 class="lbl">City</h2>
+        <p class="place"><span class="skel w1 tall"></span></p>
+        <div class="options" aria-hidden="true"><div class="option"><span class="radio"></span><span class="skel w2"></span></div><div class="option"><span class="radio"></span><span class="skel w1"></span></div><div class="option"><span class="radio"></span><span class="skel w1"></span></div><div class="option"><span class="radio"></span><span class="skel w2"></span></div></div></section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== State: failed ==================== -->
+  <div class="vpn" data-state="failed" data-label="Failed">
+    <nav class="side" aria-label="App VPN">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+      <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+      <a href="location.html" aria-label="Location" title="Location" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+      <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+      <a href="settings.html" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+      <div class="grow"></div>
+      <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+    </nav>
+    <div class="main">
+      <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">Connected to France, Paris</span></header>
+      <div class="content fit">
+        <section class="card empty" role="alert"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><b>Can't load the countries</b><p class="muted">NordVPN did not answer. Your current connection is not affected.</p><button type="button" class="btn primary">Try again</button></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== State: searching ==================== -->
+  <div class="vpn" data-state="searching" data-label="Searching">
+    <nav class="side" aria-label="App VPN">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+      <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+      <a href="location.html" aria-label="Location" title="Location" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+      <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+      <a href="settings.html" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+      <div class="grow"></div>
+      <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+    </nav>
+    <div class="main">
+      <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">Connected to France, Paris</span></header>
+      <div class="content fit">
+        <div class="cols">
+        <section class="card"><h2 class="lbl">Country</h2>
+        <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search countries" aria-label="Search countries" value="land"></label>
+        <p class="muted small" role="status">3 countries found</p>
+        <div class="list" role="radiogroup" aria-label="Country">
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="0"><span class="code" aria-hidden="true">IE</span><span class="grow">Ireland</span><span class="muted small">Dublin</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">NL</span><span class="grow">Netherlands</span><span class="muted small">Amsterdam</span></button>
+          <button type="button" class="item" role="radio" aria-checked="false" tabindex="-1"><span class="code" aria-hidden="true">CH</span><span class="grow">Switzerland</span><span class="muted small">Zurich</span></button>
+        </div></section>
+        <section class="card"><h2 class="lbl">City</h2>
+        <p class="place">France</p>
+        <div class="options" role="radiogroup" aria-label="City in France">
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Recommended server</b><span class="muted small">Any city</span></button>
+          <button type="button" class="option" role="radio" aria-checked="true" tabindex="0"><span class="radio" aria-hidden="true"></span><b>Marseille</b><span class="muted small">96 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Paris</b><span class="chip now">Current</span><span class="muted small">412 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Strasbourg</b><span class="muted small">24 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Lyon</b><span class="muted small">31 servers</span></button>
+        </div>
+        <p class="muted small">Your apps are blocked for a few seconds during the change.</p>
+        <button type="button" class="btn primary lg">Connect to France, Marseille</button></section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== State: no-result ==================== -->
+  <div class="vpn" data-state="no-result" data-label="No search result">
+    <nav class="side" aria-label="App VPN">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+      <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+      <a href="location.html" aria-label="Location" title="Location" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+      <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+      <a href="settings.html" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+      <div class="grow"></div>
+      <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+    </nav>
+    <div class="main">
+      <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">Connected to France, Paris</span></header>
+      <div class="content fit">
+        <div class="cols">
+        <section class="card"><h2 class="lbl">Country</h2>
+        <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search countries" aria-label="Search countries" value="atlantis"></label>
+        <div class="empty" role="status"><b>No country found</b><p class="muted">Check the spelling, or clear the search to see all countries.</p><button type="button" class="btn">Clear search</button></div></section>
+        <section class="card"><h2 class="lbl">City</h2>
+        <p class="place">France</p>
+        <div class="options" role="radiogroup" aria-label="City in France">
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Recommended server</b><span class="muted small">Any city</span></button>
+          <button type="button" class="option" role="radio" aria-checked="true" tabindex="0"><span class="radio" aria-hidden="true"></span><b>Marseille</b><span class="muted small">96 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Paris</b><span class="chip now">Current</span><span class="muted small">412 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Strasbourg</b><span class="muted small">24 servers</span></button>
+          <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Lyon</b><span class="muted small">31 servers</span></button>
+        </div>
+        <p class="muted small">Your apps are blocked for a few seconds during the change.</p>
+        <button type="button" class="btn primary lg">Connect to France, Marseille</button></section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== State: wireguard-file ==================== -->
+  <div class="vpn" data-state="wireguard-file" data-label="WireGuard file">
+    <nav class="side" aria-label="App VPN">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+      <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+      <a href="location.html" aria-label="Location" title="Location" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+      <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+      <a href="settings.html" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+      <div class="grow"></div>
+      <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+    </nav>
+    <div class="main">
+      <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">WireGuard file</span></header>
+      <div class="content ">
+        <section class="card filecard">
+          <div class="head"><span class="mono" aria-hidden="true">WG</span><div class="grow"><b>office-paris.conf</b><span class="muted">WireGuard file</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain">Replace file</label></div>
+          <dl><dt>Server address</dt><dd class="num">203.0.113.80, port 51820</dd><dt>VPN IP address</dt><dd class="num">203.0.113.24</dd></dl>
+          <p class="muted">Your file sets the location. To use another one, replace the file.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<p class="mocknote">Notes for developers. Both lists are single choices: <code>role="radiogroup"</code> with <code>role="radio"</code> and <code>aria-checked</code>. One Tab stop per list, arrow keys move and select, Space selects. Choosing changes nothing until Connect. Disable Connect when the choice is the current location. The line about blocked apps is true with the kill switch on; with it off, write "Your apps may use your home connection for a few seconds during the change." "Replace file" opens the dialog in <code>dialogs.html#state=replace-file</code>. The file name needs a new stored field: today only the content is kept.</p>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App VPN – Overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+.vpn{font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.vpn button{font:inherit;cursor:pointer}
+.vpn :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vpn .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-sizing:border-box}
+.vpn .lbl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.vpn .btn{height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.vpn .btn-p{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+.vpn .t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.vpn .t th,.vpn .t td{padding:0 20px;height:52px;text-align:left;border-bottom:1px solid var(--line)}
+.vpn .t thead th{height:40px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.vpn .t tbody tr:last-child td,.vpn .t tbody tr:last-child th{border-bottom:0}
+@media (prefers-reduced-motion:no-preference){.vpn button,.vpn a{transition:background-color .15s,border-color .15s,color .15s}}
+</style>
+</helmet>
+<div class="vpn" style="width: 1280px; height: 720px; box-sizing: border-box; overflow: hidden; display: flex; background: var(--bg); color: var(--text); {{vars}}">
+<nav aria-label="VPN sections" style="width: 72px; flex-shrink: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 0; border-right: 1px solid var(--line); background: var(--card)">
+  <div style="height: 44px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="App VPN"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+  </div>
+  <sc-for list="{{nav}}" as="n" hint-placeholder-count="3">
+    <a href="{{n.href}}" aria-label="{{n.label}}" title="{{n.label}}" aria-current="{{n.current}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; {{n.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg></a>
+  </sc-for>
+  <div style="flex-grow: 1"></div>
+  <span role="img" aria-label="{{sideLabel}}: {{sideSub}}" title="{{sideLabel}}: {{sideSub}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; {{sideStyle}}"><span style="width: 12px; height: 12px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px var(--okSoft)"></span></span>
+</nav>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 72px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 0 32px; border-bottom: 1px solid var(--line)">
+  <h1 style="margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Overview</h1>
+  <div style="flex-grow: 1"></div>
+  <span style="color: var(--muted)">NordVPN · WireGuard</span>
+  <a class="btn" href="{{signInHref}}" style="min-width: 128px">Disconnect</a>
+</header>
+<div style="flex-grow: 1; min-height: 0; box-sizing: border-box; padding: 24px 32px 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 20px">
+  <section class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 10px">
+    <div class="lbl">Connection</div>
+    <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.01em">France, Marseille</div>
+    <dl style="margin: 0; display: grid; grid-template-columns: 150px minmax(0, 1fr); row-gap: 8px">
+      <dt style="color: var(--muted)">Public IP</dt><dd style="margin: 0; font-weight: 600; font-variant-numeric: tabular-nums">187.13.198.51</dd>
+      <dt style="color: var(--muted)">Server</dt><dd style="margin: 0">fr1254.nordvpn.com</dd>
+      <dt style="color: var(--muted)">Connected for</dt><dd style="margin: 0">2 h 14 min</dd>
+      <dt style="color: var(--muted)">Port forwarding</dt><dd style="margin: 0">Not available with NordVPN</dd>
+    </dl>
+    <div style="flex-grow: 1"></div>
+    <div><a class="btn" href="{{locHref}}">Change location</a></div>
+  </section>
+
+  <section class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; min-height: 0">
+    <div class="lbl">Speed</div>
+    <div style="display: flex; gap: 40px">
+      <div><div style="display: flex; align-items: center; gap: 8px; color: var(--muted)"><span style="width: 12px; height: 3px; border-radius: 2px; background: var(--accent)"></span>Download</div><div style="font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums">12.4 MB/s</div></div>
+      <div><div style="display: flex; align-items: center; gap: 8px; color: var(--muted)"><span style="width: 12px; height: 3px; border-radius: 2px; background: var(--up)"></span>Upload</div><div style="font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums">1.1 MB/s</div></div>
+    </div>
+    <svg viewBox="0 0 320 96" preserveAspectRatio="none" role="img" aria-label="Download and upload speed over the last 10 minutes" style="width: 100%; flex-grow: 1; min-height: 0">
+      <path d="M0 24H320M0 60H320" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"></path>
+      <path d="M0 70L32 62L64 66L96 48L128 52L160 34L192 40L224 28L256 36L288 22L320 26L320 96L0 96Z" fill="var(--accentSoft)"></path>
+      <path d="M0 70L32 62L64 66L96 48L128 52L160 34L192 40L224 28L256 36L288 22L320 26" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+      <path d="M0 88L32 86L64 87L96 82L128 84L160 80L192 83L224 78L256 81L288 77L320 79" fill="none" stroke="var(--up)" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+    </svg>
+    <div style="font-size: 13px; color: var(--muted)">Last 10 minutes · this session: 4.2 GB down, 610 MB up</div>
+  </section>
+
+  <section class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px">
+      <div class="lbl">Apps</div>
+      <a href="{{appsHref}}" style="font-size: 13px; font-weight: 500; color: var(--accentText); text-decoration: none">Manage apps</a>
+    </div>
+    <sc-for list="{{apps}}" as="a" hint-placeholder-count="5">
+      <div style="display: flex; align-items: center; gap: 12px; height: 36px; border-bottom: 1px solid var(--line)">
+        <span style="flex-grow: 1; font-weight: 600">{{a.name}}</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; {{a.chip}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg>{{a.state}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <section class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div class="lbl">Leak test</div>
+      <span style="font-size: 13px; color: var(--muted)">{{checkedAt}}</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: var(--ok)">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg>No leak found
+    </div>
+    <dl style="margin: 0; display: grid; grid-template-columns: 160px minmax(0, 1fr); row-gap: 8px">
+      <dt style="color: var(--muted)">IP</dt><dd style="margin: 0; font-weight: 500; font-variant-numeric: tabular-nums">187.13.198.51</dd>
+      <dt style="color: var(--muted)">DNS</dt><dd style="margin: 0; font-weight: 500; font-variant-numeric: tabular-nums">103.86.96.100</dd>
+      <dt style="color: var(--muted)">IPv6</dt><dd style="margin: 0; font-weight: 500">Blocked</dd>
+      <dt style="color: var(--muted)">Kill switch</dt><dd style="margin: 0; font-weight: 500">On</dd>
+    </dl>
+    <div style="flex-grow: 1"></div>
+    <div><button type="button" class="btn" onClick="{{runCheck}}">Run test again</button></div>
+  </section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"step":{"editor":"int","default":1,"min":1,"max":2},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { checked: 'Checked 2 min ago' }; }
+  base(page, connected) {
+    const dark = this.props.dark ?? false;
+    const T = dark
+      ? { bg: '#111318', card: '#1A1D24', line: '#2C313B', text: '#E8EAEE', muted: '#A0A8B6', accent: '#6B9BFF', accentText: '#A9C4FF', accentSoft: 'rgba(107,155,255,0.16)', up: '#F0A35C', ok: '#4ADE80', okSoft: 'rgba(74,222,128,0.14)', bad: '#F87171', badSoft: 'rgba(248,113,113,0.14)', off: '#3A3F4A', sel: 'rgba(107,155,255,0.14)' }
+      : { bg: '#F4F5F7', card: '#FFFFFF', line: '#E2E5EA', text: '#15181D', muted: '#5A6372', accent: '#2563EB', accentText: '#1D4ED8', accentSoft: 'rgba(37,99,235,0.10)', up: '#C2620F', ok: '#15803D', okSoft: '#E6F4EA', bad: '#B91C1C', badSoft: '#FDECEC', off: '#C9CED6', sel: '#EAF0FD' };
+    const vars = Object.keys(T).map((k) => `--${k}:${T[k]}`).join(';');
+    const items = [
+      ['Overview', 'Main', 'Dark', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+      ['Location', 'Location', 'DarkLocation', 'M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+      ['Apps', 'Apps', 'DarkApps', 'M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z']
+    ];
+    const nav = items.map((n) => ({
+      label: n[0], icon: n[3], href: (dark ? n[2] : n[1]) + '.dc.html',
+      current: n[0] === page ? 'page' : 'false',
+      style: n[0] === page ? `background:${T.sel};color:${T.accentText}` : `color:${T.muted}`
+    }));
+    const sw = (v) => ({ track: `background:${v ? T.accent : T.off}`, knob: v ? 'left:23px' : 'left:3px' });
+    return {
+      T, sw, vars, nav,
+      sideLabel: connected ? 'Connected' : 'Disconnected',
+      sideStyle: `color:${connected ? T.ok : T.bad}`,
+      sideSub: connected ? 'France · NordVPN' : 'Apps are blocked'
+    };
+  }
+  renderVals() {
+    const b = this.base('Overview', true);
+    const T = b.T;
+    const dark = this.props.dark ?? false;
+    const p = (n) => (dark ? 'Dark' + n : n) + '.dc.html';
+    const apps = [['qBittorrent', true], ['Prowlarr', true], ['Sonarr', false], ['Radarr', false], ['Jellyseerr', false]].map((a) => ({
+      name: a[0],
+      state: a[1] ? 'Protected' : 'Not using VPN',
+      icon: a[1] ? 'M5 12l5 5 9-10' : 'M6 12h12',
+      chip: a[1] ? `background:${T.okSoft};color:${T.ok}` : `background:${T.bg};color:${T.muted}`
+    }));
+    return {
+      vars: b.vars, nav: b.nav, sideLabel: b.sideLabel, sideStyle: b.sideStyle, sideSub: b.sideSub,
+      apps,
+      signInHref: p('SignIn'), locHref: p('Location'), appsHref: p('Apps'),
+      checkedAt: this.state.checked,
+      runCheck: () => this.setState({ checked: 'Checked just now' })
+    };
+  }
+}
+</script>
+</body>
+</html>
