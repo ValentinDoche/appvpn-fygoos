@@ -26,6 +26,7 @@ func main() {
 	state := flag.String("state", ".", "folder for config.json")
 	apps := flag.String("apps", "/var/apps", "installed FygoOS apps")
 	name := flag.String("appname", "appvpn", "our own appname, left out of the app list")
+	socketUIDs := flag.String("socket-uids", "", "UIDs allowed to use the API through the socket, besides root (e.g. 123,456)")
 	cleanup := flag.Bool("cleanup", false, "remove the tunnel and the firewall rules, then exit")
 	probe := flag.Bool("probe", false, "print what the internet sees from this user (JSON), then exit")
 	flag.Parse()
@@ -40,6 +41,12 @@ func main() {
 		appvpn.Cleanup()
 		return
 	}
+
+	uids, err := appvpn.ParseUIDs(*socketUIDs)
+	if err != nil {
+		log.Fatalf("-socket-uids: %v", err)
+	}
+	access := appvpn.NewAccess(gateway.PeerUID, uids)
 
 	// One server at a time: two would fight over the tunnel and the rules.
 	lock, err := os.OpenFile(filepath.Join(*state, "server.lock"), os.O_CREATE|os.O_RDWR, 0o600)
@@ -58,7 +65,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	m.Start(ctx)
-	err = gateway.Serve(ctx, appvpn.Handler(m, *prefix, gateway.FromSocket), *socket, *settings)
+	err = gateway.Serve(ctx, appvpn.Handler(m, *prefix, access), *socket, *settings)
 	m.Stop()
 	if err != nil {
 		log.Fatal(err)
