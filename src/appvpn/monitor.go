@@ -5,7 +5,9 @@ package appvpn
 import (
 	"context"
 	"log"
+	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -43,7 +45,8 @@ func (s *speedMeter) add(now time.Time) {
 
 // monitor samples the speed; every 30 s it refreshes the rules (an app may
 // have been reinstalled with a new user) and reconnects a silent or failed
-// tunnel.
+// tunnel. While a selected app cannot be read, its user is looked up at
+// every sample: it may come back with a new one.
 func (m *Manager) monitor(ctx context.Context) {
 	ticker := time.NewTicker(sampleEvery)
 	defer ticker.Stop()
@@ -66,15 +69,15 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if m.status.State == StateConnected {
 		m.speed.add(now)
 	}
-	if !check || !m.cfg.signedIn() {
+	if !m.cfg.signedIn() || !check && len(m.missing) == 0 {
 		return false
 	}
-	var uids []int
-	for _, a := range m.selectedApps(m.cfg) {
-		uids = append(uids, a.UID)
-	}
-	if !slices.Equal(uids, m.uids) {
+	m.resolveAppsLocked()
+	if !slices.Equal(m.cfg.uidList(), m.uids) {
 		m.applyRulesLocked()
+	}
+	if !check {
+		return false
 	}
 	switch m.status.State {
 	case StateConnected:
@@ -94,4 +97,27 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 		return now.After(m.retryAt)
 	}
 	return false
+}
+
+// resolveAppsLocked updates and saves the UIDs of the selected apps; with mu
+// held.
+func (m *Manager) resolveAppsLocked() {
+	uids, missing := resolveUIDs(m.cfg.Apps, m.cfg.AppUIDs, func(name string) (int, error) {
+		return vpnUID(m.opts.AppsDir, name)
+	})
+	if !slices.Equal(missing, m.missing) {
+		if len(missing) > 0 {
+			log.Printf("cannot read %s: the last known user stays protected", strings.Join(missing, ", "))
+		}
+		m.missing = missing
+	}
+	if maps.Equal(uids, m.cfg.AppUIDs) {
+		return
+	}
+	cfg := m.cfg
+	cfg.AppUIDs = uids
+	if err := m.saveLocked(cfg); err != nil {
+		log.Print(err)
+		m.cfg = cfg // the rules follow the new users anyway
+	}
 }

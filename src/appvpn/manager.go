@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -64,6 +65,7 @@ type Manager struct {
 	cfg     Config
 	status  Status
 	uids    []int
+	missing []string // selected apps whose user is not known now
 	leak    *LeakResult
 	speed   speedMeter
 	gen     int    // connection attempt, to drop stale results
@@ -97,6 +99,7 @@ func (m *Manager) Start(ctx context.Context) {
 	Cleanup()
 	m.netMu.Unlock()
 	m.mu.Lock()
+	m.resolveAppsLocked()
 	m.applyRulesLocked()
 	signedIn := m.cfg.signedIn()
 	m.mu.Unlock()
@@ -119,15 +122,25 @@ func (m *Manager) Stop() {
 	Cleanup()
 }
 
-// selectedApps returns the installed apps that use the VPN.
+// selectedApps returns the apps that use the VPN, in the config's order. An
+// app that cannot be read is included with its last known UID, if any.
 func (m *Manager) selectedApps(cfg Config) []App {
+	running := runningUIDs()
 	var res []App
-	for _, a := range listApps(m.opts.AppsDir, m.opts.AppName) {
-		if cfg.hasApp(a.Name) && !a.Docker {
+	for _, name := range cfg.Apps {
+		a, err := readApp(m.opts.AppsDir, name, running)
+		if err != nil {
+			a = missingApp(name, cfg.AppUIDs[name])
+		}
+		if a.UID != 0 && !a.Docker {
 			res = append(res, a)
 		}
 	}
 	return res
+}
+
+func missingApp(name string, uid int) App {
+	return App{Name: name, Title: name, User: strconv.Itoa(uid), UID: uid, Missing: true}
 }
 
 // applyRulesLocked sets the routing and firewall rules for the selected

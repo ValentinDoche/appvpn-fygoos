@@ -87,8 +87,12 @@ func (m *Manager) Reconnect() {
 
 // SetApp turns the VPN on or off for an installed app.
 func (m *Manager) SetApp(name string, on bool) error {
+	apps, err := listApps(m.opts.AppsDir, m.opts.AppName)
+	if err != nil && on {
+		return err
+	}
 	var app *App
-	for _, a := range listApps(m.opts.AppsDir, m.opts.AppName) {
+	for _, a := range apps {
 		if a.Name == name {
 			app = &a
 		}
@@ -104,6 +108,7 @@ func (m *Manager) SetApp(name string, on bool) error {
 	if err := m.saveLocked(m.cfg.withApp(name, on)); err != nil {
 		return err
 	}
+	m.resolveAppsLocked()
 	m.leak = nil
 	m.applyRulesLocked()
 	m.retest()

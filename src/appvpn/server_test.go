@@ -121,8 +121,8 @@ func TestOurOwnAppIsNotListed(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(apps, "appvpn", "var"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	list := listApps(apps, "appvpn")
-	if len(list) != 1 || list[0].Name != "mine" || list[0].UID != os.Getuid() {
+	list, err := listApps(apps, "appvpn")
+	if err != nil || len(list) != 1 || list[0].Name != "mine" || list[0].UID != os.Getuid() {
 		t.Errorf("apps = %+v, want only mine", list)
 	}
 }

@@ -24,15 +24,18 @@ var ErrConfigUnreadable = errors.New("the saved settings cannot be read")
 // Config is what the user chose. Saved as <state>/config.json, readable by
 // root only: it holds the credentials.
 type Config struct {
-	Version    int      `json:"version"`
-	Provider   string   `json:"provider"` // "" when signed out
-	Token      string   `json:"token,omitempty"`
-	Conf       string   `json:"conf,omitempty"`
-	Country    string   `json:"country"` // code, "" = recommended
-	City       string   `json:"city"`    // "" = fastest
-	Apps       []string `json:"apps"`    // appnames
-	KillSwitch bool     `json:"killSwitch"`
-	BlockIPv6  bool     `json:"blockIPv6"`
+	Version  int      `json:"version"`
+	Provider string   `json:"provider"` // "" when signed out
+	Token    string   `json:"token,omitempty"`
+	Conf     string   `json:"conf,omitempty"`
+	Country  string   `json:"country"` // code, "" = recommended
+	City     string   `json:"city"`    // "" = fastest
+	Apps     []string `json:"apps"`    // appnames
+	// AppUIDs is the last known UID of each selected app: it stays blocked
+	// while the app cannot be read. Never changed in place (copies share it).
+	AppUIDs    map[string]int `json:"appUids,omitempty"`
+	KillSwitch bool           `json:"killSwitch"`
+	BlockIPv6  bool           `json:"blockIPv6"`
 }
 
 func defaultConfig() Config {
