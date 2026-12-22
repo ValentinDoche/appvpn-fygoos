@@ -62,6 +62,9 @@ func (c Config) blocksWhenStopped() bool {
 	return c.signedIn() && c.KillSwitch && len(c.Apps)+len(c.RecoveredUIDs) > 0
 }
 
+// ipv6Blocked: the kill switch blocks IPv6 too, whatever the option.
+func (c Config) ipv6Blocked() bool { return c.KillSwitch || c.BlockIPv6 }
+
 func (c Config) credentials() Credentials { return Credentials{Token: c.Token, Conf: c.Conf} }
 
 func (c Config) location() Location { return Location{Country: c.Country, City: c.City} }
