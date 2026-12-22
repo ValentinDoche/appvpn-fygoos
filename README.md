@@ -8,7 +8,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 
 [![Release](https://img.shields.io/github/v/release/ValentinDoche/appvpn-fygoos?label=release)](../../releases/latest)
 
-<img src="docs/screenshots/hero.png" width="860" alt="App VPN running in a FygoOS window">
+<img src="docs/screenshots/hero-0.1.0-8.png" width="860" alt="App VPN running in a FygoOS window">
 
 </div>
 
@@ -38,7 +38,7 @@ App VPN runs as root: it creates the tunnel and the firewall rules. Apps that ru
 
 <table>
   <tr>
-    <td width="100%"><img src="docs/screenshots/app-center.png" alt="App VPN in the App Center"></td>
+    <td width="100%"><img src="docs/screenshots/app-center-0.1.0-8.png" alt="App VPN in the App Center"></td>
   </tr>
   <tr>
     <td align="center"><sub>App VPN in the App Center</sub></td>
@@ -51,7 +51,7 @@ App VPN opens only in its FygoOS window, for admins. It has no port and no exter
 
 <table>
   <tr>
-    <td width="100%"><img src="docs/screenshots/settings-general.png" alt="Address in FygoOS"></td>
+    <td width="100%"><img src="docs/screenshots/settings-general-0.1.0-8.png" alt="Address in FygoOS"></td>
   </tr>
   <tr>
     <td align="center"><sub>Address in FygoOS</sub></td>
