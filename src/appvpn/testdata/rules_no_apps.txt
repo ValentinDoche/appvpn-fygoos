@@ -1,0 +1,2 @@
+ip -4 rule add priority 5099 fwmark 0x5c0/0xfff lookup 5181
+ip -4 rule add priority 5099 fwmark 0x5c2/0xfff lookup 5181

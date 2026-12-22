@@ -131,7 +131,7 @@ func (m *Manager) selectedApps(cfg Config) []App {
 
 // applyRulesLocked sets the routing and firewall rules for the selected
 // apps; with mu held. The tunnel may be down: the kill switch then blocks.
-func (m *Manager) applyRulesLocked() {
+func (m *Manager) applyRulesLocked() error {
 	var uids []int
 	for _, a := range m.selectedApps(m.cfg) {
 		uids = append(uids, a.UID)
@@ -141,16 +141,21 @@ func (m *Manager) applyRulesLocked() {
 	defer m.netMu.Unlock()
 	if !m.cfg.signedIn() {
 		removeFirewall()
-		removeRouting()
-		return
+		err := removeRouting()
+		if err != nil {
+			log.Printf("network rules: %v", err)
+		}
+		return err
 	}
 	dns, _ := netip.ParseAddr(m.status.DNS) // invalid: tunnel down
-	if err := applyRouting(uids); err != nil {
-		log.Print(err)
+	// The firewall first: it blocks what the routing does not send to the tunnel.
+	err := errors.Join(
+		applyFirewall(firewallRules{uids: uids, dns: dns, killSwitch: m.cfg.KillSwitch, blockIPv6: m.cfg.BlockIPv6}),
+		applyRouting(uids, m.cfg.KillSwitch))
+	if err != nil {
+		log.Printf("network rules: %v", err)
 	}
-	if err := applyFirewall(firewallRules{uids: uids, dns: dns, killSwitch: m.cfg.KillSwitch, blockIPv6: m.cfg.BlockIPv6}); err != nil {
-		log.Print(err)
-	}
+	return err
 }
 
 // connect (re)starts the tunnel in the background.

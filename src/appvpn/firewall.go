@@ -5,6 +5,7 @@ package appvpn
 import (
 	"errors"
 	"io/fs"
+	"log"
 	"net/netip"
 	"os"
 	"strings"
@@ -107,6 +108,8 @@ func localPrefixes6() ([]string, error) {
 // Cleanup removes the tunnel, the routing rules and the firewall chains.
 func Cleanup() {
 	removeFirewall()
-	removeRouting()
+	if err := removeRouting(); err != nil {
+		log.Printf("network rules: %v", err)
+	}
 	tunnelDown()
 }
