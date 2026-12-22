@@ -52,6 +52,12 @@ func migrate(c Config) Config {
 
 func (c Config) signedIn() bool { return c.Provider != "" }
 
+// blocksWhenStopped reports whether the apps stay blocked while App VPN is
+// not running.
+func (c Config) blocksWhenStopped() bool {
+	return c.signedIn() && c.KillSwitch && len(c.Apps) > 0
+}
+
 func (c Config) credentials() Credentials { return Credentials{Token: c.Token, Conf: c.Conf} }
 
 func (c Config) location() Location { return Location{Country: c.Country, City: c.City} }

@@ -31,8 +31,9 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - DNS: `uidrange … ipproto udp/tcp dport 53 lookup 5181` (prio 5099, tunnel only), DNAT to the provider's DNS, mangle mark `0x5c0` → 5181 if rerouted.
 - Chains `APPVPN_MARK`, `APPVPN_DNS`, `APPVPN_NAT`, `APPVPN_KILL`, `APPVPN_ONLY` (tunnel reserved to selected UIDs), `APPVPN_FWD`, `APPVPN_KILL6` (IPv6 block, local prefixes detected at runtime).
 - Tailscale uses marks `0x80000/0xff0000` and rules 5210-5270: keep ours distinct and below 5210.
-- Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID at each apply and every 30 s.
-- Stop (`cmd/main stop`, SIGTERM) removes everything; `appvpn -cleanup` does the same (used if the server had to be killed, and on uninstall). Checked on nas01 (0.1.0-2): uninstalling while connected left the apps working without the VPN.
+- Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID at each apply and every 30 s. The last known UID is saved (`appUids` in `config.json`) and keeps its rules while the app can't be read (update, volume not mounted, uninstalled); it is then looked up every 2 s.
+- **Fail closed**: with the kill switch on and apps selected, a stop (`cmd/main stop`, SIGTERM, update, server error) removes the tunnel and leaves the rules: the apps are blocked. `appvpn -down` does the same after a crash or a kill. `Start` replaces the rules, never cleans first. Everything is removed only by sign-out, uninstall and `appvpn -cleanup` (or a stop with the kill switch off). `uninstall_callback` also cleans in shell, in case the binary is gone: keep its chain prefix, tables and priorities in step with `firewall.go` and `routing.go`.
+- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in.
 
 ## Providers
 
@@ -42,6 +43,8 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 ## Known limits
 
+- Boot: nothing blocks the apps before App VPN starts, and the package can't choose its place in the start order. To verify on nas01: app start order.
+- Updating from 0.1.0: the old version's stop still removes all rules, once.
 - Port forwarding not implemented. OpenVPN not implemented.
 - Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
 - Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP.

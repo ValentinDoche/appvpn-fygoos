@@ -26,7 +26,8 @@ func main() {
 	state := flag.String("state", ".", "folder for config.json")
 	apps := flag.String("apps", "/var/apps", "installed FygoOS apps")
 	name := flag.String("appname", "appvpn", "our own appname, left out of the app list")
-	cleanup := flag.Bool("cleanup", false, "remove the tunnel and the firewall rules, then exit")
+	cleanup := flag.Bool("cleanup", false, "remove the tunnel and all network rules, kill switch included, then exit")
+	down := flag.Bool("down", false, "take the tunnel down after a crash, as a normal stop does (the kill switch keeps blocking), then exit")
 	probe := flag.Bool("probe", false, "print what the internet sees from this user (JSON), then exit")
 	flag.Parse()
 
@@ -51,9 +52,16 @@ func main() {
 		log.Fatalf("another App VPN server is running: %v", err)
 	}
 
+	if *down {
+		if err := appvpn.Down(*state); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	m, err := appvpn.New(appvpn.Options{StateDir: *state, AppsDir: *apps, AppName: *name})
 	if err != nil {
-		log.Printf("settings reset: %v", err)
+		log.Printf("settings: %v", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()

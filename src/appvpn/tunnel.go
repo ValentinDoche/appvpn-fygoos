@@ -43,8 +43,9 @@ func tunnelUp(tc TunnelConfig) error {
 }
 
 func tunnelDown() {
-	remove("ip", "route", "del", "default", "table", appsTable)
-	remove("ip", "route", "del", "default", "table", dnsTable)
+	// Only the tunnel's own routes: the tables may hold a blocking one.
+	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", appsTable)
+	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", dnsTable)
 	remove("ip", "link", "del", tunnelIf)
 }
 

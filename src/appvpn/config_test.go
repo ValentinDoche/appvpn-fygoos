@@ -153,3 +153,19 @@ func TestStaleTemporaryFilesAreRemovedButNotTheBackup(t *testing.T) {
 		t.Errorf("left: %s", got)
 	}
 }
+
+func TestAppsStayBlockedAfterAStopOnlyWithTheKillSwitch(t *testing.T) {
+	on := defaultConfig().withApp("a", true)
+	on.Provider = ProviderNordVPN
+	noKill, noApps, signedOut := on, on.withApp("a", false), on
+	noKill.KillSwitch = false
+	signedOut.Provider = ""
+	if !on.blocksWhenStopped() {
+		t.Error("kill switch on with an app: must block")
+	}
+	for name, c := range map[string]Config{"kill switch off": noKill, "no app": noApps, "signed out": signedOut} {
+		if c.blocksWhenStopped() {
+			t.Errorf("%s: must not block", name)
+		}
+	}
+}
