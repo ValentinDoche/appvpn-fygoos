@@ -1,5 +1,11 @@
 name: Check gateway-fygoos updates
 
+# Dependabot opens the pull request that bumps gateway-fygoos (dependabot.yml).
+# This only tells the owner about the versions that need more than a merge:
+#   security version: a tag whose message has a line "Security: ...", to
+#                     release without waiting for the next version of the app
+#   major version:    another module path, Dependabot does not propose it
+# It never writes to the repository, tags or releases.
 on:
   schedule:
     # Every 8 hours from midnight Paris time (UTC+1; 01:00, 09:00, 17:00 in summer).
@@ -8,13 +14,45 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
-  # A new gateway-fygoos tag is pinned by itself; only a security one is released alone.
   gateway:
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
-      actions: write
+      contents: read
       issues: write
-    uses: ValentinDoche/openspeedtest-fygoos/.github/workflows/gateway-update.yml@main
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Compare with the gateway-fygoos tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo=https://github.com/ValentinDoche/gateway-fygoos
+          current="$(sed -n 's#.*github.com/ValentinDoche/gateway-fygoos \(v[^ ]*\).*#\1#p' src/go.mod | head -n 1)"
+          gateway="$(mktemp -d)"
+          git init -q "$gateway"
+          git -C "$gateway" fetch -q --depth 1 "$repo.git" '+refs/tags/v*:refs/tags/v*'
+          tags="$(git -C "$gateway" tag | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)"
+          grep -qxF "$current" <<< "$tags" || { echo "Pinned version '$current' is not a gateway-fygoos tag."; exit 1; }
+
+          tell() { # title, body
+            if gh issue list --state all --search "\"$1\" in:title" --json title --jq '.[].title' | grep -qxF "$1"; then
+              echo "Issue already exists: $1"
+            else
+              gh issue create --title "$1" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$2"
+            fi
+          }
+
+          newer="$(sed "0,/^${current//./\\.}\$/d" <<< "$tags")"
+          echo "Pinned: $current, newer:" ${newer:-none}
+          for tag in $newer; do
+            changes="$repo/compare/$current...$tag"
+            if [ "${tag%%.*}" != "${current%%.*}" ]; then
+              tell "gateway-fygoos $tag is available" "Major version (pinned: $current), to update by hand: $changes"
+            elif git -C "$gateway" for-each-ref "refs/tags/$tag" --format='%(contents)' | grep -iE '^security:' > /dev/null; then
+              tell "gateway-fygoos $tag is a security version" "Pinned: $current. Review the changes, merge the Dependabot pull request, then release a new package revision: $changes"
+            fi
+          done

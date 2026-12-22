@@ -2,15 +2,20 @@ name: Release
 
 # Push a tag v<manifest version> (e.g. v1.2.3-1) to build, test and publish
 # the package. Nothing is released unless every check passes, including the
-# install and the upgrade on a real FygoOS.
+# install and the upgrade on a real FygoOS, and the owner approves the
+# "release" environment.
 on:
   push:
     tags: ["v*"]
-  # Started on a tag by the automatic gateway-fygoos update.
-  workflow_dispatch:
 
 permissions:
   contents: read
+
+# One release at a time, never cut in the middle. A run waiting for its
+# approval holds the next one: approve, reject or cancel it.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   FNPACK_URL: https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
@@ -23,7 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: The tag is on main
+        run: git merge-base --is-ancestor HEAD origin/main || { echo "$GITHUB_REF_NAME is not on main"; exit 1; }
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
@@ -91,9 +100,19 @@ jobs:
   release:
     needs: [test, test-arm64, test-fygoos]
     runs-on: ubuntu-latest
+    environment: release
     permissions:
-      contents: write
+      contents: write # the release
+      actions: read # the protection of the environment
     steps:
+      # GitHub creates a missing environment by itself, without protection.
+      - name: The release was approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reviewers="$(gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')"
+          [ "$reviewers" -gt 0 ] || { echo 'The "release" environment has no required reviewer (Settings > Environments).'; exit 1; }
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -118,12 +137,14 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/*.fpk dist/SHA256SUMS \
             --title "$(get display_name) ${GITHUB_REF_NAME#v}" --notes-file .notes/release-notes.md --verify-tag
 
-  # The README images of this version, taken on FygoOS by the test.
+  # The README images of this version, taken on FygoOS by the test. They go to
+  # a branch, and an issue gives the link that opens the pull request.
   screenshots:
     needs: release
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write # the branch
+      issues: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -141,7 +162,10 @@ jobs:
           name: fygoos-screens
           path: .screens
 
-      - name: Update the images of the README
+      - name: Propose the images of the README
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
           python3 .fygoos/tests/vm/readme_images.py .screens/readme "${GITHUB_REF_NAME#v}"
           git add README.md
@@ -150,7 +174,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "Screenshots of ${GITHUB_REF_NAME#v}"
-          git push
+          branch="screenshots-$GITHUB_REF_NAME"
+          git push --force origin "HEAD:refs/heads/$branch"
+          gh issue create --title "Screenshots of $GITHUB_REF_NAME to merge" --assignee "$GITHUB_REPOSITORY_OWNER" \
+            --body "Open the pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASE...$branch?expand=1"
 
   failed:
     needs: [test, test-arm64, test-fygoos, release, screenshots]
