@@ -2,6 +2,7 @@
 *filter
 :APPVPN_KILL - [0:0]
 :APPVPN_ONLY - [0:0]
+:APPVPN_IN - [0:0]
 :APPVPN_FWD - [0:0]
 -A APPVPN_KILL -m mark --mark 0x5c1/0xfff -j RETURN
 -A APPVPN_KILL -m owner --uid-owner 1001 -o lo -j RETURN
@@ -25,6 +26,10 @@
 -A APPVPN_ONLY -m owner --uid-owner 1001 -j RETURN
 -A APPVPN_ONLY -m owner --uid-owner 1002 -j RETURN
 -A APPVPN_ONLY -j REJECT
+-A APPVPN_IN ! -i appvpn0 -j RETURN
+-A APPVPN_IN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+-A APPVPN_IN -j DROP
+-A APPVPN_FWD -i appvpn0 -j DROP
 -A APPVPN_FWD -o appvpn0 -j REJECT
 COMMIT
 *mangle

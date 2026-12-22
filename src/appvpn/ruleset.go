@@ -12,6 +12,8 @@ import (
 //     networks; the tunnel's encrypted packets are let out.
 //   - APPVPN_ONLY, APPVPN_FWD: the tunnel is reserved to the selected apps
 //     (and to App VPN's own IP check, marked probeMark).
+//   - APPVPN_IN: from the tunnel, only the answers to the apps come in (and
+//     APPVPN_FWD forwards nothing). RETURN: the NAS's own firewall still applies.
 //   - APPVPN_MARK, APPVPN_DNS: the apps' DNS goes to the provider's resolver.
 //   - APPVPN_NAT: source NAT on the tunnel.
 //   - APPVPN_KILL6: IPv6 block, local prefixes allowed.
@@ -22,6 +24,7 @@ type firewallChain struct{ cmd, table, parent, name string }
 var chains = []firewallChain{
 	{"iptables", "filter", "OUTPUT", "APPVPN_KILL"},
 	{"iptables", "filter", "OUTPUT", "APPVPN_ONLY"},
+	{"iptables", "filter", "INPUT", "APPVPN_IN"},
 	{"iptables", "filter", "FORWARD", "APPVPN_FWD"},
 	{"iptables", "mangle", "OUTPUT", "APPVPN_MARK"},
 	{"iptables", "nat", "OUTPUT", "APPVPN_DNS"},
@@ -84,6 +87,10 @@ func (fr firewallRules) chainRules() map[string][]string {
 	add("APPVPN_KILL", "-m mark --mark %s -j RETURN", fr.encryptedMark)
 	add("APPVPN_ONLY", "! -o %s -j RETURN", fr.tunnel)
 	add("APPVPN_ONLY", "-m mark --mark %s -j RETURN", probeMarkStr)
+	add("APPVPN_IN", "! -i %s -j RETURN", fr.tunnel)
+	add("APPVPN_IN", "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN")
+	add("APPVPN_IN", "-j DROP")
+	add("APPVPN_FWD", "-i %s -j DROP", fr.tunnel)
 	add("APPVPN_FWD", "-o %s -j REJECT", fr.tunnel)
 	add("APPVPN_NAT", "-o %s -j MASQUERADE", fr.tunnel)
 
