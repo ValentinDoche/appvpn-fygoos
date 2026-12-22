@@ -78,9 +78,11 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - A WireGuard interface (`appvpn0`) is set up through netlink.
 - Each selected app's user gets an `ip rule uidrange` to a routing table whose default route is the tunnel; local networks are sent back to the normal tables.
 - The apps' DNS (port 53) is routed into the tunnel and rewritten to the provider's resolver.
-- iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps.
+- iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. With the kill switch on, the routing alone also stops the apps' IPv4 and IPv6. Every 30 seconds, App VPN puts back what another program removed.
 - **When App VPN is stopped, updated or crashes, the chosen apps stay cut off from the internet** as long as the kill switch is on; local access still works. To give them their normal connection back, start App VPN, then turn off the kill switch or the app in **Apps**, or disconnect. Uninstalling App VPN also removes every rule. With the kill switch off, stopping App VPN removes everything.
-- After the NAS starts, the apps are protected once App VPN has started: an app that FygoOS starts before it uses the normal connection until then.
+- **The rules do not survive a restart of the NAS.** The apps are protected again once App VPN has started: an app that FygoOS starts before it uses the normal connection until then. If App VPN is stopped and the NAS restarts, the apps use the normal connection until you start App VPN.
+- Updating from 0.1.0-8 opens the apps once: that version removes its rules when it stops, so the apps use the normal connection until the new version has started. Stop them during this update if that matters. Later updates keep them blocked.
+- If the saved settings are damaged beyond repair, App VPN asks you to sign in and to select your apps again. Until then, the apps that used the VPN stay protected, unless the NAS restarted in between.
 - An app being updated, or whose volume is not mounted yet, stays blocked through its last known user.
 - The leak test runs a probe as the app's user, so it follows the app's rules.
 - The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for the FygoOS window and the port.

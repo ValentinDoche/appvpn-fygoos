@@ -32,14 +32,16 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 - WireGuard `appvpn0` via netlink (no `wg` tool on FygoOS), fwmark `0x5c1` on encrypted packets (they keep the app's socket owner: the kill switch lets that mark out).
 - `ip rule uidrange U-U lookup 5180` (prio 5100); table 5180: default dev `appvpn0` + `throw` routes for RFC1918, 100.64/10, 169.254/16.
+- IPv6, kill switch on: `ip -6 rule uidrange U-U lookup 5182` (prio 5100); table 5182 (IPv6 only): `unreachable default` + `throw` routes for `fe80::/10`, `fc00::/7` and the detected local prefixes. Blocks without ip6tables.
 - DNS: `uidrange … ipproto udp/tcp dport 53 lookup 5181` (prio 5099, tunnel only), DNAT to the provider's DNS, mangle mark `0x5c0` → 5181 if rerouted.
-- Chains `APPVPN_MARK`, `APPVPN_DNS`, `APPVPN_NAT`, `APPVPN_KILL`, `APPVPN_ONLY` (tunnel reserved to selected UIDs), `APPVPN_IN` (from the tunnel: replies only), `APPVPN_FWD`, `APPVPN_POST` (kill switch: rewritten DNS, mark `0x5c0`, dropped unless it leaves by `appvpn0`), `APPVPN_KILL6` (IPv6 block, also whenever the kill switch is on; local prefixes detected at runtime). Generated as text by `ruleset.go` and loaded with one `iptables-restore --noflush -w 5` per table, filter first; jumps added only if missing.
+- Chains `APPVPN_MARK`, `APPVPN_DNS`, `APPVPN_NAT`, `APPVPN_KILL`, `APPVPN_ONLY` (tunnel reserved to selected UIDs), `APPVPN_IN` (from the tunnel: replies only), `APPVPN_FWD`, `APPVPN_POST` (kill switch: rewritten DNS, mark `0x5c0`, dropped unless it leaves by `appvpn0`), `APPVPN_KILL6` (IPv6 block, also whenever the kill switch is on; local prefixes detected at runtime). Generated as text by `ruleset.go` and loaded with one `iptables-restore --noflush -w 5` per family, filter table first; jumps added only if missing, even when a later table failed.
 - Kill switch on: `unreachable default` (high metric) in tables 5180 and 5181, and port 53/853 refused outside `appvpn0`. Kill switch off: the apps fall back to the home connection when the tunnel is down. Stub DNS (127.x) is rewritten too: `route_localnet=1` on `appvpn0` only, set after `APPVPN_IN` is loaded.
-- A failed apply is kept (`rulesErr`), retried at the next check and sent to the UI as `rulesFailed`.
+- `manager.go` changes the network only through the `network` interface (`network.go`), replaced by a fake in the tests that check the order. `connect` applies the rules before anything else when they are not in place.
+- The rules are applied again every 30 s, in case another program removed them. A failed apply (or removal, once signed out) is kept (`rulesErr`), retried at the next sample (2 s), sent to the UI as `rulesFailed`, and answered to the change that caused it (`ErrRulesFailed`, `ErrRulesRemain`).
 - Tailscale uses marks `0x80000/0xff0000` and rules 5210-5270: keep ours distinct and below 5210.
-- Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID at each apply and every 30 s. The last known UID is saved (`appUids` in `config.json`) and keeps its rules while the app can't be read (update, volume not mounted, uninstalled); it is then looked up every 2 s.
-- **Fail closed**: with the kill switch on and apps selected, a stop (`cmd/main stop`, SIGTERM, update, server error) removes the tunnel and leaves the rules: the apps are blocked. `appvpn -down` does the same after a crash or a kill. `Start` replaces the rules, never cleans first. Everything is removed only by sign-out, uninstall and `appvpn -cleanup` (or a stop with the kill switch off). `uninstall_callback` also cleans in shell, in case the binary is gone: keep its chain prefix, tables and priorities in step with `firewall.go` and `routing.go`.
-- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in.
+- Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID every 2 s. The last known UID is saved (`appUids` in `config.json`) and keeps its rules while the app can't be read (update, volume not mounted, uninstalled).
+- **Fail closed**: with the kill switch on and apps selected, a stop (`cmd/main stop`, SIGTERM, update, server error) applies the rules from the saved UIDs, then removes the tunnel: the apps are blocked. `appvpn -down` does the same after a crash or a kill. `Start` replaces the rules, never cleans first. Everything is removed only by sign-out, uninstall and `appvpn -cleanup` (or a stop with the kill switch off). `uninstall_callback` also cleans in shell, in case the binary is gone: keep its chain prefix and tables in step with `firewall.go` and `routing.go`.
+- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in. The UIDs found in the rules (`lookup 5180`) are then saved as `recoveredUids` and keep their rules until their app is turned on or off, or a sign-out.
 
 ## Providers
 
@@ -49,7 +51,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 ## Known limits
 
-- Boot: nothing blocks the apps before App VPN starts, and the package can't choose its place in the start order. To verify on nas01: app start order.
+- Boot: the rules do not survive a reboot; nothing blocks the apps before App VPN starts (never, if it was stopped), and the package can't choose its place in the start order. To verify on nas01: app start order.
 - Updating from 0.1.0: the old version's stop still removes all rules, once.
 - Port forwarding not implemented. OpenVPN not implemented.
 - Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
