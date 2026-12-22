@@ -5,30 +5,58 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
-const configFile = "config.json"
+const (
+	configFile    = "config.json"
+	configBackup  = "config.json.bak" // same content, read when configFile is damaged
+	configVersion = 1
+)
+
+// ErrConfigUnreadable: neither the config nor its backup can be read. What
+// the user chose is unknown, which is not the same as signed out.
+var ErrConfigUnreadable = errors.New("the saved settings cannot be read")
 
 // Config is what the user chose. Saved as <state>/config.json, readable by
 // root only: it holds the credentials.
 type Config struct {
-	Provider   string   `json:"provider"` // "" when signed out
-	Token      string   `json:"token,omitempty"`
-	Conf       string   `json:"conf,omitempty"`
-	Country    string   `json:"country"` // code, "" = recommended
-	City       string   `json:"city"`    // "" = fastest
-	Apps       []string `json:"apps"`    // appnames
-	KillSwitch bool     `json:"killSwitch"`
-	BlockIPv6  bool     `json:"blockIPv6"`
+	Version  int      `json:"version"`
+	Provider string   `json:"provider"` // "" when signed out
+	Token    string   `json:"token,omitempty"`
+	Conf     string   `json:"conf,omitempty"`
+	Country  string   `json:"country"` // code, "" = recommended
+	City     string   `json:"city"`    // "" = fastest
+	Apps     []string `json:"apps"`    // appnames
+	// AppUIDs is the last known UID of each selected app: it stays blocked
+	// while the app cannot be read. Never changed in place (copies share it).
+	AppUIDs    map[string]int `json:"appUids,omitempty"`
+	KillSwitch bool           `json:"killSwitch"`
+	BlockIPv6  bool           `json:"blockIPv6"`
 }
 
 func defaultConfig() Config {
-	return Config{KillSwitch: true, BlockIPv6: true}
+	return Config{Version: configVersion, KillSwitch: true, BlockIPv6: true}
+}
+
+// migrate brings a config written by an older version up to date.
+func migrate(c Config) Config {
+	if c.Version < 1 {
+		c.Version = 1 // up to 0.1.0 there was no version; the fields are the same
+	}
+	return c
 }
 
 func (c Config) signedIn() bool { return c.Provider != "" }
+
+// blocksWhenStopped reports whether the apps stay blocked while App VPN is
+// not running.
+func (c Config) blocksWhenStopped() bool {
+	return c.signedIn() && c.KillSwitch && len(c.Apps) > 0
+}
 
 func (c Config) credentials() Credentials { return Credentials{Token: c.Token, Conf: c.Conf} }
 
@@ -59,27 +87,58 @@ func (c Config) withApp(name string, on bool) Config {
 	return c
 }
 
+// loadConfig reads the config, or its backup when it is missing or damaged.
+// Without either file the user never signed in: defaults, no error.
 func loadConfig(dir string) (Config, error) {
-	c := defaultConfig()
-	data, err := os.ReadFile(filepath.Join(dir, configFile))
-	if errors.Is(err, fs.ErrNotExist) {
+	c, err := readConfig(filepath.Join(dir, configFile))
+	if err == nil {
 		return c, nil
 	}
-	if err != nil {
-		return c, err
+	backup, berr := readConfig(filepath.Join(dir, configBackup))
+	switch {
+	case berr == nil:
+		log.Printf("settings: %v: using %s", err, configBackup)
+		if err := backup.save(dir); err != nil {
+			log.Printf("settings: restore %s: %v", configFile, err)
+		}
+		return backup, nil
+	case errors.Is(err, fs.ErrNotExist) && errors.Is(berr, fs.ErrNotExist):
+		return defaultConfig(), nil
 	}
-	if err := json.Unmarshal(data, &c); err != nil {
-		return defaultConfig(), fmt.Errorf("%s: %w", configFile, err)
-	}
-	return c, nil
+	return defaultConfig(), fmt.Errorf("%w: %w; %w", ErrConfigUnreadable, err, berr)
 }
 
-// save writes the config to a temporary file (0600), then renames it.
+func readConfig(path string) (Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, err
+	}
+	c := defaultConfig()
+	c.Version = 0 // unless the file says otherwise
+	if err := json.Unmarshal(data, &c); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	return migrate(c), nil
+}
+
+// save writes the backup, then the config. Both hold the same settings, so
+// that signing out leaves no credentials in the backup.
 func (c Config) save(dir string) error {
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
 	}
+	for _, name := range []string{configBackup, configFile} {
+		if err := writeSynced(dir, name, data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeSynced replaces dir/name through a temporary file (0600), synced
+// before and after the rename: a power cut leaves the old or the new file.
+func writeSynced(dir, name string, data []byte) error {
 	tmp, err := os.CreateTemp(dir, configFile+".*")
 	if err != nil {
 		return err
@@ -93,8 +152,44 @@ func (c Config) save(dir string) error {
 		tmp.Close()
 		return err
 	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), filepath.Join(dir, configFile))
+	if err := os.Rename(tmp.Name(), filepath.Join(dir, name)); err != nil {
+		return err
+	}
+	return syncDir(dir)
+}
+
+func syncDir(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil // folders cannot be synced there (tests only)
+	}
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
+}
+
+// removeStaleTemps deletes the temporary files of an interrupted save: they
+// may hold the credentials.
+func removeStaleTemps(dir string) {
+	paths, err := filepath.Glob(filepath.Join(dir, configFile+".*"))
+	if err != nil {
+		log.Printf("settings: %v", err)
+	}
+	for _, path := range paths {
+		if filepath.Base(path) == configBackup {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			log.Printf("settings: %v", err)
+		}
+	}
 }

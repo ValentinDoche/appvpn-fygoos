@@ -132,6 +132,9 @@ func (m *Manager) LeakTest(ctx context.Context) {
 	res := LeakResult{At: time.Now()}
 	var app *App
 	for _, a := range m.selectedApps(cfg) {
+		if a.Missing {
+			continue // its user cannot be checked now
+		}
 		if app == nil || (a.Running && !app.Running) {
 			a := a
 			app = &a

@@ -30,7 +30,8 @@ type View struct {
 // View returns the current state; canEdit tells the UI whether changes are
 // accepted from this client.
 func (m *Manager) View(canEdit bool) View {
-	apps := listApps(m.opts.AppsDir, m.opts.AppName)
+	// When the folder cannot be read, the selected apps are still shown.
+	apps, _ := listApps(m.opts.AppsDir, m.opts.AppName)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v := View{
@@ -39,8 +40,17 @@ func (m *Manager) View(canEdit bool) View {
 		KillSwitch: m.cfg.KillSwitch, BlockIPv6: m.cfg.BlockIPv6,
 		Apps: []AppView{}, Speed: [][2]int64{}, Leak: m.leak, CanEdit: canEdit,
 	}
+	listed := map[string]bool{}
 	for _, a := range apps {
+		listed[a.Name] = true
 		v.Apps = append(v.Apps, AppView{App: a, Selected: m.cfg.hasApp(a.Name)})
+	}
+	// A selected app that cannot be read is still blocked: show it, so that it
+	// can be turned off (it may have been uninstalled).
+	for _, name := range m.cfg.Apps {
+		if !listed[name] {
+			v.Apps = append(v.Apps, AppView{App: missingApp(name, m.cfg.AppUIDs[name]), Selected: true})
+		}
 	}
 	// Protected apps first, Docker apps (not supported) last.
 	rank := func(a AppView) int {

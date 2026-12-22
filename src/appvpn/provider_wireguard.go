@@ -10,8 +10,13 @@ import (
 	"strings"
 )
 
-// fallbackDNS is used when a WireGuard file names no IPv4 DNS server.
-const fallbackDNS = "1.1.1.1"
+const (
+	// fallbackDNS is used when a WireGuard file names no IPv4 DNS server.
+	fallbackDNS = "1.1.1.1"
+	// An MTU outside this range in a file is ignored.
+	minMTU = 1280
+	maxMTU = 1500
+)
 
 // wireGuardFile uses a wg-quick style .conf file from any provider.
 type wireGuardFile struct {
@@ -54,13 +59,15 @@ func (w wireGuardFile) Tunnel(ctx context.Context, c Credentials, _ Location, _ 
 	return tc, nil
 }
 
-// parseWireGuard reads [Interface] PrivateKey, Address, DNS and [Peer]
+// parseWireGuard reads [Interface] PrivateKey, Address, DNS, MTU and [Peer]
 // PublicKey, PresharedKey, Endpoint. App VPN does the routing itself, so
-// AllowedIPs is ignored.
+// AllowedIPs and the prefix length of Address are ignored: "/24" would send
+// the whole NAS's traffic for that network into the tunnel. Address and DNS
+// may be lists and may be repeated: the first IPv4 one counts.
 func parseWireGuard(text string) (TunnelConfig, string, error) {
 	var tc TunnelConfig
 	var endpoint, section string
-	sc := bufio.NewScanner(strings.NewReader(text))
+	sc := bufio.NewScanner(strings.NewReader(strings.TrimPrefix(text, "\ufeff")))
 	for sc.Scan() {
 		line := sc.Text()
 		if i := strings.IndexAny(line, "#;"); i >= 0 {
@@ -84,9 +91,17 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 		case "interface.privatekey":
 			tc.PrivateKey, err = decodeKey(value)
 		case "interface.address":
-			tc.Address = firstIPv4Prefix(value)
+			if a := firstIPv4(value); a.IsValid() && !tc.Address.IsValid() {
+				tc.Address, err = netip.PrefixFrom(a, 32), checkHost(a)
+			}
 		case "interface.dns":
-			tc.DNS = firstIPv4(value)
+			if a := firstIPv4(value); a.IsValid() && !tc.DNS.IsValid() {
+				tc.DNS, err = a, checkHost(a)
+			}
+		case "interface.mtu":
+			if n, aerr := strconv.Atoi(value); aerr == nil && n >= minMTU && n <= maxMTU {
+				tc.MTU = n
+			}
 		case "peer.publickey":
 			if tc.PeerKey != nil {
 				return tc, "", fmt.Errorf("more than one peer: %w", ErrInvalidWireGuard)
@@ -100,6 +115,9 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 		if err != nil {
 			return tc, "", fmt.Errorf("%s: %w", key, err)
 		}
+	}
+	if err := sc.Err(); err != nil {
+		return tc, "", fmt.Errorf("%w: %w", ErrInvalidWireGuard, err)
 	}
 	switch {
 	case tc.PrivateKey == nil:
@@ -117,24 +135,25 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 	return tc, endpoint, nil
 }
 
-func firstIPv4Prefix(list string) netip.Prefix {
+// firstIPv4 is the first IPv4 address of a comma-separated list, without its
+// prefix length.
+func firstIPv4(list string) netip.Addr {
 	for _, s := range strings.Split(list, ",") {
 		s = strings.TrimSpace(s)
 		if p, err := netip.ParsePrefix(s); err == nil && p.Addr().Is4() {
-			return p
+			return p.Addr()
 		}
 		if a, err := netip.ParseAddr(s); err == nil && a.Is4() {
-			return netip.PrefixFrom(a, 32)
-		}
-	}
-	return netip.Prefix{}
-}
-
-func firstIPv4(list string) netip.Addr {
-	for _, s := range strings.Split(list, ",") {
-		if a, err := netip.ParseAddr(strings.TrimSpace(s)); err == nil && a.Is4() {
 			return a
 		}
 	}
 	return netip.Addr{}
+}
+
+// checkHost refuses addresses that cannot be one machine on a network.
+func checkHost(a netip.Addr) error {
+	if a.IsUnspecified() || a.IsLoopback() || a.IsMulticast() || a == netip.AddrFrom4([4]byte{255, 255, 255, 255}) {
+		return fmt.Errorf("%s: %w", a, ErrInvalidWireGuard)
+	}
+	return nil
 }

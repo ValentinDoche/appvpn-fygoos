@@ -13,6 +13,7 @@ import (
 var (
 	ErrBadLocation = errors.New("bad location")
 	ErrUnknownApp  = errors.New("unknown app")
+	ErrSignInFirst = errors.New("the saved settings cannot be read: sign in first")
 	ErrDockerApp   = errors.New("Docker apps cannot use the VPN")
 )
 
@@ -46,6 +47,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 func (m *Manager) SignOut() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.lost = false // signing out removes the rules, whatever they were
 	cfg := m.cfg
 	cfg.Provider, cfg.Token, cfg.Conf = "", "", ""
 	if err := m.saveLocked(cfg); err != nil {
@@ -87,8 +89,12 @@ func (m *Manager) Reconnect() {
 
 // SetApp turns the VPN on or off for an installed app.
 func (m *Manager) SetApp(name string, on bool) error {
+	apps, err := listApps(m.opts.AppsDir, m.opts.AppName)
+	if err != nil && on {
+		return err
+	}
 	var app *App
-	for _, a := range listApps(m.opts.AppsDir, m.opts.AppName) {
+	for _, a := range apps {
 		if a.Name == name {
 			app = &a
 		}
@@ -104,6 +110,7 @@ func (m *Manager) SetApp(name string, on bool) error {
 	if err := m.saveLocked(m.cfg.withApp(name, on)); err != nil {
 		return err
 	}
+	m.resolveAppsLocked()
 	m.leak = nil
 	m.applyRulesLocked()
 	m.retest()
@@ -153,10 +160,15 @@ func (m *Manager) Countries(ctx context.Context) ([]Country, error) {
 	return p.Countries(ctx)
 }
 
+// saveLocked saves and uses cfg; with mu held. Without the saved settings,
+// only a sign-in is accepted: anything else would remove the rules in place.
 func (m *Manager) saveLocked(cfg Config) error {
+	if m.lost && !cfg.signedIn() {
+		return ErrSignInFirst
+	}
 	if err := cfg.save(m.opts.StateDir); err != nil {
 		return fmt.Errorf("save settings: %w", err)
 	}
-	m.cfg = cfg
+	m.cfg, m.lost = cfg, false
 	return nil
 }

@@ -78,7 +78,10 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - A WireGuard interface (`appvpn0`) is set up through netlink.
 - Each selected app's user gets an `ip rule uidrange` to a routing table whose default route is the tunnel; local networks are sent back to the normal tables.
 - The apps' DNS (port 53) is routed into the tunnel and rewritten to the provider's resolver.
-- iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. Everything is removed when App VPN stops.
+- iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps.
+- **When App VPN is stopped, updated or crashes, the chosen apps stay cut off from the internet** as long as the kill switch is on; local access still works. To give them their normal connection back, start App VPN, then turn off the kill switch or the app in **Apps**, or disconnect. Uninstalling App VPN also removes every rule. With the kill switch off, stopping App VPN removes everything.
+- After the NAS starts, the apps are protected once App VPN has started: an app that FygoOS starts before it uses the normal connection until then.
+- An app being updated, or whose volume is not mounted yet, stays blocked through its last known user.
 - The leak test runs a probe as the app's user, so it follows the app's rules.
 - The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for the FygoOS window and the port.
 
