@@ -18,6 +18,7 @@
 COMMIT
 *mangle
 :APPVPN_MARK - [0:0]
+:APPVPN_POST - [0:0]
 -A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
 COMMIT
 *nat

@@ -16,7 +16,9 @@
 COMMIT
 *mangle
 :APPVPN_MARK - [0:0]
+:APPVPN_POST - [0:0]
 -A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_POST ! -o appvpn0 -m mark --mark 0x5c0/0xfff -j DROP
 COMMIT
 *nat
 :APPVPN_DNS - [0:0]

@@ -5,6 +5,7 @@
 :APPVPN_IN - [0:0]
 :APPVPN_FWD - [0:0]
 -A APPVPN_KILL -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -o lo -d 103.86.96.100 -m mark --mark 0x5c0/0xfff -j RETURN
 -A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p udp --dport 53 -j REJECT
 -A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p udp --dport 853 -j REJECT
 -A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p tcp --dport 53 -j REJECT
@@ -17,6 +18,7 @@
 -A APPVPN_KILL -m owner --uid-owner 1001 -d 100.64.0.0/10 -j RETURN
 -A APPVPN_KILL -m owner --uid-owner 1001 -d 169.254.0.0/16 -j RETURN
 -A APPVPN_KILL -m owner --uid-owner 1001 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1002 -o lo -d 103.86.96.100 -m mark --mark 0x5c0/0xfff -j RETURN
 -A APPVPN_KILL -m owner --uid-owner 1002 ! -o appvpn0 -p udp --dport 53 -j REJECT
 -A APPVPN_KILL -m owner --uid-owner 1002 ! -o appvpn0 -p udp --dport 853 -j REJECT
 -A APPVPN_KILL -m owner --uid-owner 1002 ! -o appvpn0 -p tcp --dport 53 -j REJECT
@@ -42,11 +44,13 @@
 COMMIT
 *mangle
 :APPVPN_MARK - [0:0]
+:APPVPN_POST - [0:0]
 -A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
 -A APPVPN_MARK -m owner --uid-owner 1001 -p udp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
 -A APPVPN_MARK -m owner --uid-owner 1001 -p tcp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
 -A APPVPN_MARK -m owner --uid-owner 1002 -p udp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
 -A APPVPN_MARK -m owner --uid-owner 1002 -p tcp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
+-A APPVPN_POST ! -o appvpn0 -m mark --mark 0x5c0/0xfff -j DROP
 COMMIT
 *nat
 :APPVPN_DNS - [0:0]

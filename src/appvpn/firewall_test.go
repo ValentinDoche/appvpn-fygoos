@@ -117,6 +117,7 @@ func TestDNSOutsideTheTunnelIsRejectedBeforeAnyLocalException(t *testing.T) {
 				if returned {
 					t.Errorf("%s: %q comes after an exception", chain, r)
 				}
+			case strings.Contains(r, dnsMark): // already rewritten
 			case strings.Contains(r, "--uid-owner") && strings.HasSuffix(r, "RETURN"):
 				returned = true
 			}

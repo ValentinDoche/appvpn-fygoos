@@ -18,6 +18,9 @@ import (
 //   - APPVPN_MARK, APPVPN_DNS: the apps' DNS goes to the provider's resolver,
 //     including what they send to a local stub (127.0.0.53, dnsmasq), which
 //     would ask over the home connection.
+//   - APPVPN_POST: last check with the kill switch, rewritten DNS leaves only
+//     by the tunnel. The OUTPUT chains see the interface chosen before the
+//     rewrite (lo for a local stub), only POSTROUTING sees the real one.
 //   - APPVPN_NAT: source NAT on the tunnel.
 //   - APPVPN_KILL6: IPv6 block, local prefixes allowed. Always on with the
 //     kill switch: the tunnel is IPv4 only.
@@ -31,6 +34,7 @@ var chains = []firewallChain{
 	{"iptables", "filter", "INPUT", "APPVPN_IN"},
 	{"iptables", "filter", "FORWARD", "APPVPN_FWD"},
 	{"iptables", "mangle", "OUTPUT", "APPVPN_MARK"},
+	{"iptables", "mangle", "POSTROUTING", "APPVPN_POST"},
 	{"iptables", "nat", "OUTPUT", "APPVPN_DNS"},
 	{"iptables", "nat", "POSTROUTING", "APPVPN_NAT"},
 	{"ip6tables", "filter", "OUTPUT", "APPVPN_KILL6"},
@@ -113,6 +117,10 @@ func (fr firewallRules) chainRules() map[string][]string {
 	add("APPVPN_FWD", "-o %s -j REJECT", fr.tunnel)
 	add("APPVPN_NAT", "-o %s -j MASQUERADE", fr.tunnel)
 
+	if fr.killSwitch {
+		add("APPVPN_POST", "! -o %s -m mark --mark %s -j DROP", fr.tunnel, dnsMark)
+	}
+
 	for _, uid := range uniqueUIDs(fr.uids) {
 		app := fmt.Sprintf("-m owner --uid-owner %d", uid)
 		if dns := fr.resolver(); dns.IsValid() {
@@ -123,6 +131,8 @@ func (fr firewallRules) chainRules() map[string][]string {
 		}
 		add("APPVPN_ONLY", "%s -j RETURN", app)
 		if fr.killSwitch {
+			// Asked to a local stub, rewritten; APPVPN_POST checks where it goes.
+			add("APPVPN_KILL", "%s -o lo -d %s -m mark --mark %s -j RETURN", app, fr.resolver(), dnsMark)
 			rejectDNS("APPVPN_KILL", app, "! -o "+fr.tunnel+" ")
 			add("APPVPN_KILL", "%s -o lo -j RETURN", app)
 			add("APPVPN_KILL", "%s -o %s -j RETURN", app, fr.tunnel)
