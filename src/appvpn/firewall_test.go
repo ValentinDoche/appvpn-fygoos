@@ -1,0 +1,83 @@
+package appvpn
+
+import (
+	"flag"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+var updateGolden = flag.Bool("update", false, "rewrite the golden files in testdata")
+
+// golden compares got with testdata/<name>.
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("testdata", name)
+	if *updateGolden {
+		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("%s differs (go test -update rewrites it), got:\n%s", path, got)
+	}
+}
+
+// testRules: two apps, tunnel up on NordVPN, default options.
+func testRules() firewallRules {
+	return firewallRules{
+		uids: []int{1002, 1001}, dns: netip.MustParseAddr("103.86.96.100"), killSwitch: true, blockIPv6: true,
+		tunnel: "appvpn0", encryptedMark: "0x5c1/0xfff", prefixes6: []string{"2001:db8:1::/64"},
+	}
+}
+
+func (fr firewallRules) both() string {
+	return "# iptables-restore\n" + fr.ruleset("iptables") + "# ip6tables-restore\n" + fr.ruleset("ip6tables")
+}
+
+func TestRulesetMatchesTheGoldenFile(t *testing.T) {
+	for name, change := range map[string]func(*firewallRules){
+		"no_apps":                 func(fr *firewallRules) { fr.uids = nil },
+		"two_apps_kill_switch_on": func(*firewallRules) {},
+		"kill_switch_off":         func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6 = false, false },
+		"private_dns":             func(fr *firewallRules) { fr.uids, fr.dns = []int{1001}, netip.MustParseAddr("10.2.0.1") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			fr := testRules()
+			change(&fr)
+			golden(t, "firewall_"+name+".rules", fr.both())
+		})
+	}
+}
+
+func TestEveryRuleGoesToADeclaredChain(t *testing.T) {
+	declared := map[string]bool{}
+	for _, c := range chains {
+		declared[c.name] = true
+	}
+	for name := range testRules().chainRules() {
+		if !declared[name] {
+			t.Errorf("chain %s has rules but is not in chains: they are never loaded", name)
+		}
+	}
+}
+
+func TestAUserSharedByTwoAppsGetsItsRulesOnce(t *testing.T) {
+	once, twice := testRules(), testRules()
+	twice.uids = append(twice.uids, twice.uids...)
+	if once.both() != twice.both() {
+		t.Error("duplicate UIDs change the ruleset")
+	}
+}
+
+func TestTheKillSwitchTableIsLoadedFirst(t *testing.T) {
+	if got := testRules().ruleset("iptables"); !strings.HasPrefix(got, "*filter\n") {
+		t.Errorf("first table: %.20q", got)
+	}
+}
