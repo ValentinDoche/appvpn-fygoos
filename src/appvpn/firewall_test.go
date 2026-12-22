@@ -104,3 +104,25 @@ func TestTheDNSOfTheAppsIsRewrittenEvenTowardsALoopbackStub(t *testing.T) {
 		}
 	}
 }
+
+func TestDNSOutsideTheTunnelIsRejectedBeforeAnyLocalException(t *testing.T) {
+	for _, chain := range []string{"APPVPN_KILL", "APPVPN_KILL6"} {
+		rejects, returned := 0, false
+		fr := testRules()
+		fr.uids = []int{1001}
+		for _, r := range fr.chainRules()[chain] {
+			switch {
+			case strings.Contains(r, "--dport"):
+				rejects++
+				if returned {
+					t.Errorf("%s: %q comes after an exception", chain, r)
+				}
+			case strings.Contains(r, "--uid-owner") && strings.HasSuffix(r, "RETURN"):
+				returned = true
+			}
+		}
+		if rejects != 4 {
+			t.Errorf("%s: %d DNS rules, want 4 (udp and tcp, 53 and 853)", chain, rejects)
+		}
+	}
+}

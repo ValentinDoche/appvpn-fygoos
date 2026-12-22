@@ -5,6 +5,10 @@
 :APPVPN_IN - [0:0]
 :APPVPN_FWD - [0:0]
 -A APPVPN_KILL -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p udp --dport 53 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p udp --dport 853 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p tcp --dport 53 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p tcp --dport 853 -j REJECT
 -A APPVPN_KILL -m owner --uid-owner 1001 -o lo -j RETURN
 -A APPVPN_KILL -m owner --uid-owner 1001 -o appvpn0 -j RETURN
 -A APPVPN_KILL -m owner --uid-owner 1001 -d 10.0.0.0/8 -j RETURN
@@ -40,6 +44,10 @@ COMMIT
 # ip6tables-restore
 *filter
 :APPVPN_KILL6 - [0:0]
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p udp --dport 53 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p udp --dport 853 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p tcp --dport 53 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p tcp --dport 853 -j REJECT
 -A APPVPN_KILL6 -m owner --uid-owner 1001 -o lo -j RETURN
 -A APPVPN_KILL6 -m owner --uid-owner 1001 -d fe80::/10 -j RETURN
 -A APPVPN_KILL6 -m owner --uid-owner 1001 -d fc00::/7 -j RETURN

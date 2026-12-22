@@ -9,7 +9,8 @@ import (
 
 // Firewall chains, all named APPVPN_*:
 //   - APPVPN_KILL: kill switch, the apps reach only lo, the tunnel and local
-//     networks; the tunnel's encrypted packets are let out.
+//     networks, and DNS only through the tunnel; the tunnel's encrypted packets
+//     are let out.
 //   - APPVPN_ONLY, APPVPN_FWD: the tunnel is reserved to the selected apps
 //     (and to App VPN's own IP check, marked probeMark).
 //   - APPVPN_IN: from the tunnel, only the answers to the apps come in (and
@@ -89,6 +90,16 @@ func (fr firewallRules) chainRules() map[string][]string {
 		rules[chain] = append(rules[chain], fmt.Sprintf(format, args...))
 	}
 
+	// rejectDNS goes before the local networks: neither the home router's
+	// resolver, nor a provider's private one (10.2.0.1) looked for on the LAN.
+	rejectDNS := func(chain, app, out string) {
+		for _, proto := range protocols {
+			for _, port := range []int{53, 853} {
+				add(chain, "%s %s-p %s --dport %d -j REJECT", app, out, proto, port)
+			}
+		}
+	}
+
 	add("APPVPN_KILL", "-m mark --mark %s -j RETURN", fr.encryptedMark)
 	// These two first: a VPN server may listen on port 53.
 	add("APPVPN_MARK", "-m mark --mark %s -j RETURN", fr.encryptedMark)
@@ -112,6 +123,7 @@ func (fr firewallRules) chainRules() map[string][]string {
 		}
 		add("APPVPN_ONLY", "%s -j RETURN", app)
 		if fr.killSwitch {
+			rejectDNS("APPVPN_KILL", app, "! -o "+fr.tunnel+" ")
 			add("APPVPN_KILL", "%s -o lo -j RETURN", app)
 			add("APPVPN_KILL", "%s -o %s -j RETURN", app, fr.tunnel)
 			for _, n := range localNetworks {
@@ -120,6 +132,9 @@ func (fr firewallRules) chainRules() map[string][]string {
 			add("APPVPN_KILL", "%s -j REJECT", app)
 		}
 		if fr.killSwitch || fr.blockIPv6 {
+			if fr.killSwitch || fr.dns.IsValid() { // the tunnel carries no IPv6
+				rejectDNS("APPVPN_KILL6", app, "")
+			}
 			add("APPVPN_KILL6", "%s -o lo -j RETURN", app)
 			for _, n := range slices.Concat(localNetworks6, fr.prefixes6) {
 				add("APPVPN_KILL6", "%s -d %s -j RETURN", app, n)
