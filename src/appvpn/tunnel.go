@@ -3,6 +3,7 @@
 package appvpn
 
 import (
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -10,8 +11,8 @@ import (
 )
 
 const (
-	tunnelIf  = "appvpn0"
-	tunnelMTU = "1420"
+	tunnelIf   = "appvpn0"
+	defaultMTU = 1420
 	// encryptedMark is set on the tunnel's own encrypted packets: they keep
 	// the app's socket owner, and the kill switch must let them out.
 	encryptedMark    = 0x5c1
@@ -19,7 +20,8 @@ const (
 )
 
 // tunnelUp creates the WireGuard interface, configures it and routes the
-// apps' tables through it.
+// apps' tables through it. The address is always a /32: a shorter prefix
+// would add a route for the whole NAS and could cut it off its own network.
 func tunnelUp(tc TunnelConfig) error {
 	tunnelDown()
 	if err := run("ip", "link", "add", tunnelIf, "type", "wireguard"); err != nil {
@@ -28,9 +30,13 @@ func tunnelUp(tc TunnelConfig) error {
 	if err := wgSet(tunnelIf, tc.PrivateKey, tc.PeerKey, tc.PresharedKey, tc.Endpoint, encryptedMark); err != nil {
 		return err
 	}
+	mtu := tc.MTU
+	if mtu == 0 {
+		mtu = defaultMTU
+	}
 	var b batch
-	b.run("ip", "addr", "add", tc.Address.String(), "dev", tunnelIf)
-	b.run("ip", "link", "set", tunnelIf, "mtu", tunnelMTU, "up")
+	b.run("ip", "addr", "add", netip.PrefixFrom(tc.Address.Addr(), 32).String(), "dev", tunnelIf)
+	b.run("ip", "link", "set", tunnelIf, "mtu", strconv.Itoa(mtu), "up")
 	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", appsTable)
 	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", dnsTable)
 	return b.err()

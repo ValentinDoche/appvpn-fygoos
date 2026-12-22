@@ -37,7 +37,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 ## Providers
 
 - NordVPN: token → `/v1/users/services/credentials` (NordLynx key); servers only from `/v1/servers/recommendations` (`filters[country_id]` or `filters[country_city_id]`, ids from `/v1/servers/countries`), first online one in NordVPN's order. Never the least loaded of `/v1/servers`: idle servers (load 0) never answer the handshake (seen on nas01). Address `10.5.0.2/32`, DNS `103.86.96.100`. No port forwarding.
-- WireGuard file: `[Interface]` PrivateKey, Address (IPv4), DNS; one `[Peer]` with PublicKey, PresharedKey, Endpoint. AllowedIPs ignored.
+- WireGuard file: `[Interface]` PrivateKey, Address, DNS (first IPv4 of each, over lists and repeated lines), MTU (1280-1500, else 1420); one `[Peer]` with PublicKey, PresharedKey, Endpoint. AllowedIPs ignored. Address always installed as /32: a `/24` would route the NAS's own network into the tunnel. Loopback, multicast and unspecified addresses are refused.
 - UI lists ProtonVPN, Surfshark, ExpressVPN, PIA, IPVanish, CyberGhost, OpenVPN file as "Coming soon".
 
 ## Known limits

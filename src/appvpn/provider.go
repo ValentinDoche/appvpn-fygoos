@@ -40,6 +40,7 @@ type TunnelConfig struct {
 	Endpoint                          netip.AddrPort
 	Address                           netip.Prefix
 	DNS                               netip.Addr // resolver reached through the tunnel
+	MTU                               int        // 0: defaultMTU
 	Server, Country, City             string
 }
 
