@@ -16,7 +16,8 @@ import (
 //     APPVPN_FWD forwards nothing). RETURN: the NAS's own firewall still applies.
 //   - APPVPN_MARK, APPVPN_DNS: the apps' DNS goes to the provider's resolver.
 //   - APPVPN_NAT: source NAT on the tunnel.
-//   - APPVPN_KILL6: IPv6 block, local prefixes allowed.
+//   - APPVPN_KILL6: IPv6 block, local prefixes allowed. Always on with the
+//     kill switch: the tunnel is IPv4 only.
 type firewallChain struct{ cmd, table, parent, name string }
 
 // chains is ordered by table, the filter table first: iptables-restore
@@ -109,7 +110,7 @@ func (fr firewallRules) chainRules() map[string][]string {
 			}
 			add("APPVPN_KILL", "%s -j REJECT", app)
 		}
-		if fr.blockIPv6 {
+		if fr.killSwitch || fr.blockIPv6 {
 			add("APPVPN_KILL6", "%s -o lo -j RETURN", app)
 			for _, n := range slices.Concat(localNetworks6, fr.prefixes6) {
 				add("APPVPN_KILL6", "%s -d %s -j RETURN", app, n)

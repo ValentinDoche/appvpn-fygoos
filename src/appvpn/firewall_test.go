@@ -43,16 +43,25 @@ func (fr firewallRules) both() string {
 
 func TestRulesetMatchesTheGoldenFile(t *testing.T) {
 	for name, change := range map[string]func(*firewallRules){
-		"no_apps":                 func(fr *firewallRules) { fr.uids = nil },
-		"two_apps_kill_switch_on": func(*firewallRules) {},
-		"kill_switch_off":         func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6 = false, false },
-		"private_dns":             func(fr *firewallRules) { fr.uids, fr.dns = []int{1001}, netip.MustParseAddr("10.2.0.1") },
+		"no_apps":                       func(fr *firewallRules) { fr.uids = nil },
+		"two_apps_kill_switch_on":       func(*firewallRules) {},
+		"kill_switch_off":               func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6 = false, false },
+		"kill_switch_on_ipv6_block_off": func(fr *firewallRules) { fr.blockIPv6 = false },
+		"private_dns":                   func(fr *firewallRules) { fr.uids, fr.dns = []int{1001}, netip.MustParseAddr("10.2.0.1") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			fr := testRules()
 			change(&fr)
 			golden(t, "firewall_"+name+".rules", fr.both())
 		})
+	}
+}
+
+func TestTheKillSwitchBlocksIPv6WhateverTheIPv6Option(t *testing.T) {
+	on, off := testRules(), testRules()
+	off.blockIPv6 = false
+	if on.ruleset("ip6tables") != off.ruleset("ip6tables") {
+		t.Error("the IPv6 block follows the option although the kill switch is on")
 	}
 }
 
