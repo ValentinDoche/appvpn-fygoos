@@ -24,6 +24,10 @@ Security version. Updating from 0.1.0-8 opens the apps once, until the new versi
 - The leak test counts IPv6 with the kill switch and gives no verdict without the home address. ([cd9d10b](https://github.com/ValentinDoche/appvpn-fygoos/commit/cd9d10b))
 - Uninstall removes every rule and deletes the data behind a symlink. ([35b0979](https://github.com/ValentinDoche/appvpn-fygoos/commit/35b0979))
 
+### Core
+
+- gateway-fygoos 1.2.0: UID of the process connected to the socket. ([dd92160](https://github.com/ValentinDoche/appvpn-fygoos/commit/dd92160))
+
 ### CI/CD
 
 - Actions and shared workflows pinned by commit, Dependabot. ([d28ad2c](https://github.com/ValentinDoche/appvpn-fygoos/commit/d28ad2c))
