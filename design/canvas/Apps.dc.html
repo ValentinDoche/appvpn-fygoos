@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App VPN – Apps</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+.vpn{font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.vpn button{font:inherit;cursor:pointer}
+.vpn :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vpn .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-sizing:border-box}
+.vpn .lbl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.vpn .btn{height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.vpn .btn-p{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+.vpn .t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.vpn .t th,.vpn .t td{padding:0 20px;height:52px;text-align:left;border-bottom:1px solid var(--line)}
+.vpn .t thead th{height:40px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.vpn .t tbody tr:last-child td,.vpn .t tbody tr:last-child th{border-bottom:0}
+@media (prefers-reduced-motion:no-preference){.vpn button,.vpn a{transition:background-color .15s,border-color .15s,color .15s}}
+</style>
+</helmet>
+<div class="vpn" style="width: 1280px; height: 720px; box-sizing: border-box; overflow: hidden; display: flex; background: var(--bg); color: var(--text); {{vars}}">
+<nav aria-label="VPN sections" style="width: 72px; flex-shrink: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 0; border-right: 1px solid var(--line); background: var(--card)">
+  <div style="height: 44px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="App VPN"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+  </div>
+  <sc-for list="{{nav}}" as="n" hint-placeholder-count="3">
+    <a href="{{n.href}}" aria-label="{{n.label}}" title="{{n.label}}" aria-current="{{n.current}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; {{n.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg></a>
+  </sc-for>
+  <div style="flex-grow: 1"></div>
+  <span role="img" aria-label="{{sideLabel}}: {{sideSub}}" title="{{sideLabel}}: {{sideSub}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; {{sideStyle}}"><span style="width: 12px; height: 12px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px var(--okSoft)"></span></span>
+</nav>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 72px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 0 32px; border-bottom: 1px solid var(--line)">
+  <h1 style="margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em">Apps</h1>
+  <div style="flex-grow: 1"></div>
+  <span style="color: var(--muted)">{{summary}}</span>
+</header>
+<div style="flex-grow: 1; min-height: 0; box-sizing: border-box; padding: 24px 32px 28px; display: flex; flex-direction: column; gap: 20px">
+  <p style="margin: 0; color: var(--muted)">Apps you turn on send all their internet traffic through the VPN. The rest of the NAS keeps your normal connection.</p>
+  <section class="card" style="overflow: hidden">
+    <table class="t">
+      <thead><tr>
+        <th scope="col" style="width: 26%">App</th>
+        <th scope="col" style="width: 22%">Runs as</th>
+        <th scope="col" style="width: 20%">Status</th>
+        <th scope="col" style="width: 18%">Public IP</th>
+        <th scope="col" style="width: 14%; text-align: right">Use VPN</th>
+      </tr></thead>
+      <tbody>
+      <tr>
+        <th scope="row" style="font-weight: 600">qBittorrent</th>
+        <td style="color: var(--muted)">qbittorrent-nox</td>
+        <td><span style="display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; {{a0.chip}}">{{a0.state}}</span></td>
+        <td style="font-variant-numeric: tabular-nums">{{a0.ip}}</td>
+        <td style="text-align: right"><button type="button" role="switch" aria-checked="{{a0.on}}" aria-label="qBittorrent uses the VPN" onClick="{{a0.toggle}}" style="width: 44px; height: 24px; flex-shrink: 0; border: 0; padding: 0; border-radius: 999px; position: relative; {{a0.track}}"><span style="position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; {{a0.knob}}"></span></button></td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 600">Prowlarr</th>
+        <td style="color: var(--muted)">prowlarr</td>
+        <td><span style="display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; {{a1.chip}}">{{a1.state}}</span></td>
+        <td style="font-variant-numeric: tabular-nums">{{a1.ip}}</td>
+        <td style="text-align: right"><button type="button" role="switch" aria-checked="{{a1.on}}" aria-label="Prowlarr uses the VPN" onClick="{{a1.toggle}}" style="width: 44px; height: 24px; flex-shrink: 0; border: 0; padding: 0; border-radius: 999px; position: relative; {{a1.track}}"><span style="position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; {{a1.knob}}"></span></button></td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 600">Sonarr</th>
+        <td style="color: var(--muted)">sonarr</td>
+        <td><span style="display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; {{a2.chip}}">{{a2.state}}</span></td>
+        <td style="font-variant-numeric: tabular-nums">{{a2.ip}}</td>
+        <td style="text-align: right"><button type="button" role="switch" aria-checked="{{a2.on}}" aria-label="Sonarr uses the VPN" onClick="{{a2.toggle}}" style="width: 44px; height: 24px; flex-shrink: 0; border: 0; padding: 0; border-radius: 999px; position: relative; {{a2.track}}"><span style="position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; {{a2.knob}}"></span></button></td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 600">Radarr</th>
+        <td style="color: var(--muted)">radarr</td>
+        <td><span style="display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; {{a3.chip}}">{{a3.state}}</span></td>
+        <td style="font-variant-numeric: tabular-nums">{{a3.ip}}</td>
+        <td style="text-align: right"><button type="button" role="switch" aria-checked="{{a3.on}}" aria-label="Radarr uses the VPN" onClick="{{a3.toggle}}" style="width: 44px; height: 24px; flex-shrink: 0; border: 0; padding: 0; border-radius: 999px; position: relative; {{a3.track}}"><span style="position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; {{a3.knob}}"></span></button></td>
+      </tr>
+      <tr>
+        <th scope="row" style="font-weight: 600">Jellyseerr</th>
+        <td style="color: var(--muted)">jellyseerr</td>
+        <td><span style="display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; {{a4.chip}}">{{a4.state}}</span></td>
+        <td style="font-variant-numeric: tabular-nums">{{a4.ip}}</td>
+        <td style="text-align: right"><button type="button" role="switch" aria-checked="{{a4.on}}" aria-label="Jellyseerr uses the VPN" onClick="{{a4.toggle}}" style="width: 44px; height: 24px; flex-shrink: 0; border: 0; padding: 0; border-radius: 999px; position: relative; {{a4.track}}"><span style="position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; {{a4.knob}}"></span></button></td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="card" style="padding: 4px 24px; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line)">
+      <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-weight: 600">Kill switch</div>
+        <div style="color: var(--muted)">Cuts these apps off the internet if the VPN drops.</div>
+      </div>
+      <button type="button" role="switch" aria-checked="{{kill.on}}" aria-label="Kill switch" onClick="{{kill.toggle}}" style="width: 44px; height: 24px; flex-shrink: 0; border: 0; padding: 0; border-radius: 999px; position: relative; {{kill.track}}"><span style="position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; {{kill.knob}}"></span></button>
+    </div>
+    <div style="display: flex; align-items: center; gap: 24px; padding: 14px 0">
+      <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-weight: 600">Block IPv6</div>
+        <div style="color: var(--muted)">Stops these apps from using IPv6 outside the VPN.</div>
+      </div>
+      <button type="button" role="switch" aria-checked="{{v6.on}}" aria-label="Block IPv6" onClick="{{v6.toggle}}" style="width: 44px; height: 24px; flex-shrink: 0; border: 0; padding: 0; border-radius: 999px; position: relative; {{v6.track}}"><span style="position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; {{v6.knob}}"></span></button>
+    </div>
+  </section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"step":{"editor":"int","default":1,"min":1,"max":2},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { apps: [true, true, false, false, false], kill: true, v6: true }; }
+  base(page, connected) {
+    const dark = this.props.dark ?? false;
+    const T = dark
+      ? { bg: '#111318', card: '#1A1D24', line: '#2C313B', text: '#E8EAEE', muted: '#A0A8B6', accent: '#6B9BFF', accentText: '#A9C4FF', accentSoft: 'rgba(107,155,255,0.16)', up: '#F0A35C', ok: '#4ADE80', okSoft: 'rgba(74,222,128,0.14)', bad: '#F87171', badSoft: 'rgba(248,113,113,0.14)', off: '#3A3F4A', sel: 'rgba(107,155,255,0.14)' }
+      : { bg: '#F4F5F7', card: '#FFFFFF', line: '#E2E5EA', text: '#15181D', muted: '#5A6372', accent: '#2563EB', accentText: '#1D4ED8', accentSoft: 'rgba(37,99,235,0.10)', up: '#C2620F', ok: '#15803D', okSoft: '#E6F4EA', bad: '#B91C1C', badSoft: '#FDECEC', off: '#C9CED6', sel: '#EAF0FD' };
+    const vars = Object.keys(T).map((k) => `--${k}:${T[k]}`).join(';');
+    const items = [
+      ['Overview', 'Main', 'Dark', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+      ['Location', 'Location', 'DarkLocation', 'M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+      ['Apps', 'Apps', 'DarkApps', 'M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z']
+    ];
+    const nav = items.map((n) => ({
+      label: n[0], icon: n[3], href: (dark ? n[2] : n[1]) + '.dc.html',
+      current: n[0] === page ? 'page' : 'false',
+      style: n[0] === page ? `background:${T.sel};color:${T.accentText}` : `color:${T.muted}`
+    }));
+    const sw = (v) => ({ track: `background:${v ? T.accent : T.off}`, knob: v ? 'left:23px' : 'left:3px' });
+    return {
+      T, sw, vars, nav,
+      sideLabel: connected ? 'Connected' : 'Disconnected',
+      sideStyle: `color:${connected ? T.ok : T.bad}`,
+      sideSub: connected ? 'France · NordVPN' : 'Apps are blocked'
+    };
+  }
+  renderVals() {
+    const b = this.base('Apps', true);
+    const T = b.T;
+    const s = this.state;
+    const out = { vars: b.vars, nav: b.nav, sideLabel: b.sideLabel, sideStyle: b.sideStyle, sideSub: b.sideSub };
+    s.apps.forEach((v, i) => {
+      out['a' + i] = Object.assign({
+        on: v,
+        state: v ? 'Protected' : 'Not using VPN',
+        chip: v ? `background:${T.okSoft};color:${T.ok}` : `background:${T.bg};color:${T.muted}`,
+        ip: v ? '187.13.198.51' : '90.113.82.85',
+        toggle: () => { const a = s.apps.slice(); a[i] = !a[i]; this.setState({ apps: a }); }
+      }, b.sw(v));
+    });
+    out.kill = Object.assign({ on: s.kill, toggle: () => this.setState({ kill: !s.kill }) }, b.sw(s.kill));
+    out.v6 = Object.assign({ on: s.v6, toggle: () => this.setState({ v6: !s.v6 }) }, b.sw(s.v6));
+    const n = s.apps.filter(Boolean).length;
+    out.summary = `${n} of ${s.apps.length} apps use the VPN`;
+    return out;
+  }
+}
+</script>
+</body>
+</html>

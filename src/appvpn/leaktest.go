@@ -37,7 +37,9 @@ type LeakResult struct {
 	IPv6    bool      `json:"ipv6"`
 	HomeIP  bool      `json:"homeIP"` // the app shows the NAS's own IP
 	NoLeak  bool      `json:"noLeak"`
-	Error   string    `json:"error,omitempty"`
+	// Inconclusive: no leak seen, but an address needed to compare is missing.
+	Inconclusive bool   `json:"inconclusive"`
+	Error        string `json:"error,omitempty"`
 }
 
 // Probe checks the public IPv4, DNS and IPv6 from the current user. The
@@ -132,6 +134,9 @@ func (m *Manager) LeakTest(ctx context.Context) {
 	res := LeakResult{At: time.Now()}
 	var app *App
 	for _, a := range m.selectedApps(cfg) {
+		if a.Missing {
+			continue // its user cannot be checked now
+		}
 		if app == nil || (a.Running && !app.Running) {
 			a := a
 			app = &a
@@ -151,9 +156,21 @@ func (m *Manager) LeakTest(ctx context.Context) {
 		return
 	}
 	res.IP, res.Country, res.DNS, res.IPv6 = p.IP, p.Country, p.DNS, p.IPv6
-	res.HomeIP = p.IP != "" && p.IP == home.IP
-	res.NoLeak = !res.HomeIP && !(res.IPv6 && cfg.BlockIPv6) && (p.IP != "" || !connected)
+	res.judge(home.IP, cfg.ipv6Blocked(), connected)
 	m.setLeak(res)
+}
+
+// judge sets the verdict from what the app shows and the NAS's own IP ("" when
+// unknown).
+func (r *LeakResult) judge(homeIP string, ipv6Blocked, connected bool) {
+	r.HomeIP = r.IP != "" && r.IP == homeIP
+	switch {
+	case r.HomeIP || r.IPv6 && ipv6Blocked: // leak
+	case homeIP == "" || r.IP == "" && connected:
+		r.Inconclusive = true
+	default:
+		r.NoLeak = true
+	}
 }
 
 func (m *Manager) setLeak(r LeakResult) {

@@ -3,107 +3,131 @@
 package appvpn
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"net/netip"
+	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 )
 
-// Firewall chains, all named APPVPN_*:
-//   - APPVPN_MARK, APPVPN_DNS: the apps' DNS goes to the provider's resolver.
-//   - APPVPN_NAT: source NAT on the tunnel.
-//   - APPVPN_KILL: kill switch, the apps reach only lo, the tunnel and local
-//     networks; the tunnel's encrypted packets are let out.
-//   - APPVPN_KILL6: IPv6 block, local prefixes allowed.
-//   - APPVPN_ONLY, APPVPN_FWD: the tunnel is reserved to the selected apps
-//     (and to App VPN's own IP check, marked probeMark).
-type firewallChain struct{ cmd, table, parent, name string }
-
-var chains = []firewallChain{
-	{"iptables", "mangle", "OUTPUT", "APPVPN_MARK"},
-	{"iptables", "nat", "OUTPUT", "APPVPN_DNS"},
-	{"iptables", "nat", "POSTROUTING", "APPVPN_NAT"},
-	{"iptables", "filter", "OUTPUT", "APPVPN_KILL"},
-	{"iptables", "filter", "OUTPUT", "APPVPN_ONLY"},
-	{"iptables", "filter", "FORWARD", "APPVPN_FWD"},
-	{"ip6tables", "filter", "OUTPUT", "APPVPN_KILL6"},
+// applyRules sets the firewall, then the routing. The firewall first: it
+// blocks what the routing does not send to the tunnel.
+func applyRules(fr firewallRules) error {
+	if !hasIPv6() {
+		return errors.Join(applyFirewall(fr), applyRouting(fr.uids, fr.killSwitch))
+	}
+	var err error
+	fr.prefixes6, err = localPrefixes6()
+	return errors.Join(err, applyFirewall(fr), applyRouting(fr.uids, fr.killSwitch),
+		applyRouting6(fr.uids, fr.killSwitch, fr.prefixes6))
 }
 
-var localNetworks6 = []string{"fe80::/10", "fc00::/7"}
-
-type firewallRules struct {
-	uids       []int
-	dns        netip.Addr
-	killSwitch bool
-	blockIPv6  bool
+// removeRules deletes all that applyRules sets.
+func removeRules() error {
+	err := errors.Join(removeFirewall(), removeRouting())
+	if hasIPv6() {
+		err = errors.Join(err, removeRouting6())
+	}
+	return err
 }
 
+// applyFirewall replaces the content of our chains, one transaction per
+// table: the apps are never without their rules. On failure the previous
+// rules stay in place.
 func applyFirewall(fr firewallRules) error {
-	removeFirewall()
+	fr.tunnel, fr.encryptedMark = tunnelIf, encryptedMarkStr
 	var b batch
-	for _, c := range chains {
-		b.run(c.cmd, "-t", c.table, "-N", c.name)
-		b.run(c.cmd, "-t", c.table, "-I", c.parent, "-j", c.name)
+	if err := loadRules("iptables", fr); err != nil {
+		b.add(err)
+	} else {
+		b.add(allowLoopbackDNS())
 	}
-	ipt := func(args ...string) { b.run("iptables", args...) }
-	ip6 := func(args ...string) { b.run("ip6tables", args...) }
-
-	ipt("-t", "nat", "-A", "APPVPN_NAT", "-o", tunnelIf, "-j", "MASQUERADE")
-	ipt("-A", "APPVPN_KILL", "-m", "mark", "--mark", encryptedMarkStr, "-j", "RETURN")
-	ipt("-A", "APPVPN_ONLY", "!", "-o", tunnelIf, "-j", "RETURN")
-	ipt("-A", "APPVPN_ONLY", "-m", "mark", "--mark", probeMarkStr, "-j", "RETURN")
-	ipt("-A", "APPVPN_FWD", "-o", tunnelIf, "-j", "REJECT")
-
-	local6 := append(append([]string{}, localNetworks6...), localPrefixes6()...)
-	for _, uid := range fr.uids {
-		// owner builds a rule appended to table/chain for this app's user.
-		owner := func(table, chain string, rule ...string) []string {
-			return append([]string{"-t", table, "-A", chain, "-m", "owner", "--uid-owner", strconv.Itoa(uid)}, rule...)
-		}
-		for _, proto := range []string{"udp", "tcp"} {
-			ipt(owner("mangle", "APPVPN_MARK", "!", "-d", "127.0.0.0/8", "-p", proto, "--dport", "53", "-j", "MARK", "--set-xmark", dnsMark)...)
-			ipt(owner("nat", "APPVPN_DNS", "!", "-d", "127.0.0.0/8", "-p", proto, "--dport", "53", "-j", "DNAT", "--to-destination", fr.dns.String())...)
-		}
-		ipt(owner("filter", "APPVPN_ONLY", "-j", "RETURN")...)
-		if fr.killSwitch {
-			ipt(owner("filter", "APPVPN_KILL", "-o", "lo", "-j", "RETURN")...)
-			ipt(owner("filter", "APPVPN_KILL", "-o", tunnelIf, "-j", "RETURN")...)
-			for _, n := range localNetworks {
-				ipt(owner("filter", "APPVPN_KILL", "-d", n, "-j", "RETURN")...)
-			}
-			ipt(owner("filter", "APPVPN_KILL", "-j", "REJECT")...)
-		}
-		if fr.blockIPv6 {
-			ip6(owner("filter", "APPVPN_KILL6", "-o", "lo", "-j", "RETURN")...)
-			for _, n := range local6 {
-				ip6(owner("filter", "APPVPN_KILL6", "-d", n, "-j", "RETURN")...)
-			}
-			ip6(owner("filter", "APPVPN_KILL6", "-j", "REJECT")...)
-		}
+	if hasIPv6() {
+		b.add(loadRules("ip6tables", fr))
 	}
-	ipt("-A", "APPVPN_ONLY", "-j", "REJECT")
 	return b.err()
 }
 
-func removeFirewall() {
+// loadRules fills our chains, then makes sure that each is called once from
+// its parent chain. The jumps are never removed by an update. When a table
+// fails, the ones before it are loaded: their jumps are still needed, the kill
+// switch (filter table) first.
+func loadRules(cmd string, fr firewallRules) error {
+	var b batch
+	_, err := output(fr.ruleset(cmd), cmd+"-restore", "--noflush")
+	b.add(err)
 	for _, c := range chains {
-		for remove(c.cmd, "-t", c.table, "-D", c.parent, "-j", c.name) {
+		if c.cmd != cmd {
+			continue
 		}
-		remove(c.cmd, "-t", c.table, "-F", c.name)
-		remove(c.cmd, "-t", c.table, "-X", c.name)
+		found, err := exists(c.cmd, "-t", c.table, "-C", c.parent, "-j", c.name)
+		b.add(err)
+		if err == nil && !found {
+			b.run(c.cmd, "-t", c.table, "-I", c.parent, "-j", c.name)
+		}
 	}
+	return b.err()
+}
+
+// allowLoopbackDNS lets the DNS that APPVPN_DNS takes from a loopback stub
+// (source 127.0.0.1) use the tunnel; without this setting the kernel drops it.
+// It would also let the tunnel reach the services listening on 127.0.0.1:
+// APPVPN_IN must be in place first. The setting disappears with the interface.
+func allowLoopbackDNS() error {
+	err := os.WriteFile("/proc/sys/net/ipv4/conf/"+tunnelIf+"/route_localnet", []byte("1"), 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // tunnel down
+	}
+	return err
+}
+
+// hasIPv6 is false when the kernel runs without IPv6: ip6tables fails then,
+// and there is nothing to block.
+func hasIPv6() bool {
+	_, err := os.Stat("/proc/net/if_inet6")
+	return err == nil
+}
+
+// removeFirewall deletes our chains and their jumps. A chain that is gone has
+// no jump left: iptables refuses to delete a chain still in use.
+func removeFirewall() error {
+	var b batch
+	kernel6 := hasIPv6()
+	for _, c := range chains {
+		if c.cmd == "ip6tables" && !kernel6 {
+			continue
+		}
+		found, err := exists(c.cmd, "-t", c.table, "-S", c.name)
+		if err == nil && found {
+			for remove(c.cmd, "-t", c.table, "-D", c.parent, "-j", c.name) {
+			}
+			remove(c.cmd, "-t", c.table, "-F", c.name)
+			remove(c.cmd, "-t", c.table, "-X", c.name)
+			found, err = exists(c.cmd, "-t", c.table, "-S", c.name)
+		}
+		switch {
+		case errors.Is(err, exec.ErrNotFound): // no iptables, no chain
+		case err != nil:
+			b.add(err)
+		case found:
+			b.add(fmt.Errorf("%s: chain %s is still there", c.cmd, c.name))
+		}
+	}
+	return b.err()
 }
 
 // localPrefixes6 lists the NAS's global IPv6 prefixes (the home network), so
 // local clients still reach the apps over IPv6.
-func localPrefixes6() []string {
-	out, err := exec.Command("ip", "-6", "-o", "addr", "show", "scope", "global").Output()
+func localPrefixes6() ([]string, error) {
+	out, err := output("", "ip", "-6", "-o", "addr", "show", "scope", "global")
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	seen := map[string]bool{}
 	var res []string
-	for _, line := range strings.Split(string(out), "\n") {
+	for _, line := range strings.Split(out, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 4 || f[1] == tunnelIf || f[1] == "lo" {
 			continue
@@ -117,12 +141,12 @@ func localPrefixes6() []string {
 			res = append(res, s)
 		}
 	}
-	return res
+	return res, nil
 }
 
 // Cleanup removes the tunnel, the routing rules and the firewall chains.
-func Cleanup() {
-	removeFirewall()
-	removeRouting()
+func Cleanup() error {
+	err := removeRules()
 	tunnelDown()
+	return err
 }

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -54,25 +55,32 @@ type Status struct {
 type Manager struct {
 	opts      Options
 	providers map[string]Provider
+	net       network
 
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 	netMu  sync.Mutex // one tunnel change at a time
 
-	mu      sync.Mutex
-	cfg     Config
-	status  Status
-	uids    []int
-	leak    *LeakResult
-	speed   speedMeter
-	gen     int    // connection attempt, to drop stale results
-	avoid   string // server that just failed
-	retryAt time.Time
+	mu       sync.Mutex
+	cfg      Config
+	lost     bool // the saved config is unreadable: the rules in place are not ours to remove
+	status   Status
+	uids     []int    // the rules in place are for these users
+	applied  bool     // the rules of the current config are in place
+	rulesErr error    // the last change of the network rules failed: tick tries again
+	missing  []string // selected apps whose user is not known now
+	leak     *LeakResult
+	speed    speedMeter
+	gen      int    // connection attempt, to drop stale results
+	avoid    string // server that just failed
+	retryAt  time.Time
 }
 
-// New loads the saved config. A broken config file is reported and replaced
-// by the defaults (signed out).
+// New loads the saved config. When it cannot be read (ErrConfigUnreadable)
+// the manager still works, signed out, and leaves the network rules as they
+// are until the user signs in again. The users found in these rules then stay
+// protected until their apps are selected again.
 func New(opts Options) (*Manager, error) {
 	client := &http.Client{Timeout: 20 * time.Second}
 	m := &Manager{
@@ -81,23 +89,37 @@ func New(opts Options) (*Manager, error) {
 			ProviderNordVPN:   newNordVPN(client),
 			ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
 		},
+		net:    kernel{},
 		status: Status{State: StateDisconnected},
 	}
+	removeStaleTemps(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
 	m.cfg = cfg
+	if err != nil {
+		m.lost = true
+		m.status.Error = "The saved settings could not be read. Sign in again, then select your apps again."
+	}
 	return m, err
 }
 
-// Start removes leftovers of a crash, blocks the apps (kill switch) and
-// connects if the user is signed in.
+// Start blocks the apps (kill switch) and connects if the user is signed in.
+// The rules of the previous run are replaced, not removed first: the apps
+// must not reach the internet in between.
 func (m *Manager) Start(ctx context.Context) {
 	m.ctx, m.cancel = context.WithCancel(ctx)
-	m.netMu.Lock()
-	Cleanup()
-	m.netMu.Unlock()
 	m.mu.Lock()
-	m.applyRulesLocked()
 	signedIn := m.cfg.signedIn()
+	switch {
+	case signedIn:
+		m.resolveAppsLocked()
+		m.applyRulesLocked()
+		m.tunnelDownLocked()
+	case m.lost:
+		log.Print("the network rules of the previous run, if any, stay in place")
+	default:
+		m.applyRulesLocked()
+		m.tunnelDownLocked()
+	}
 	m.mu.Unlock()
 	if signedIn {
 		m.connect()
@@ -109,59 +131,126 @@ func (m *Manager) Start(ctx context.Context) {
 	}()
 }
 
-// Stop waits for background work, then removes the tunnel and all rules.
+// Stop waits for background work, then removes the tunnel. The rules stay
+// when the kill switch is on: the apps are blocked until App VPN is back.
 func (m *Manager) Stop() {
 	m.cancel()
 	m.wg.Wait()
+	m.mu.Lock()
+	cfg, lost := m.cfg, m.lost
+	m.mu.Unlock()
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
-	Cleanup()
+	if err := takeDown(m.net, cfg, lost); err != nil {
+		log.Printf("stop: %v", err)
+	}
 }
 
-// selectedApps returns the installed apps that use the VPN.
+// Down does what Stop does for a server that is not running any more (killed
+// or crashed), from its saved config.
+func Down(stateDir string) error {
+	cfg, err := loadConfig(stateDir)
+	return errors.Join(err, takeDown(kernel{}, cfg, err != nil))
+}
+
+// takeDown removes the tunnel. When the apps must stay blocked, the rules are
+// applied first: the last apply may have failed, or the rules may be gone.
+func takeDown(n network, cfg Config, lost bool) error {
+	switch {
+	case lost:
+		n.tunnelDown()
+		log.Print("tunnel removed; settings unreadable, the network rules stay in place")
+		return nil
+	case cfg.blocksWhenStopped():
+		var err error
+		if uids := cfg.uidList(); len(uids) > 0 { // none known: keep the rules in place
+			err = n.apply(cfg.rules(netip.Addr{}))
+		}
+		n.tunnelDown()
+		if err != nil {
+			return fmt.Errorf("tunnel removed, but the apps may not be blocked: %w", err)
+		}
+		log.Print("tunnel removed; kill switch on, the selected apps stay blocked")
+		return nil
+	default:
+		err := n.removeRules()
+		n.tunnelDown()
+		return err
+	}
+}
+
+// rules returns the rules for the selected apps. dns is the provider's
+// resolver, invalid when the tunnel is down.
+func (c Config) rules(dns netip.Addr) firewallRules {
+	return firewallRules{uids: c.uidList(), dns: dns, killSwitch: c.KillSwitch, blockIPv6: c.BlockIPv6}
+}
+
+// selectedApps returns the apps that use the VPN, in the config's order. An
+// app that cannot be read is included with its last known UID, if any.
 func (m *Manager) selectedApps(cfg Config) []App {
+	running := runningUIDs()
 	var res []App
-	for _, a := range listApps(m.opts.AppsDir, m.opts.AppName) {
-		if cfg.hasApp(a.Name) && !a.Docker {
+	for _, name := range cfg.Apps {
+		a, err := readApp(m.opts.AppsDir, name, running)
+		if err != nil {
+			a = missingApp(name, cfg.AppUIDs[name])
+		}
+		if a.UID != 0 && !a.Docker {
 			res = append(res, a)
 		}
 	}
 	return res
 }
 
-// applyRulesLocked sets the routing and firewall rules for the selected
-// apps; with mu held. The tunnel may be down: the kill switch then blocks.
-func (m *Manager) applyRulesLocked() {
-	var uids []int
-	for _, a := range m.selectedApps(m.cfg) {
-		uids = append(uids, a.UID)
-	}
-	m.uids = uids
-	m.netMu.Lock()
-	defer m.netMu.Unlock()
-	if !m.cfg.signedIn() {
-		removeFirewall()
-		removeRouting()
-		return
-	}
-	dns, err := netip.ParseAddr(m.status.DNS)
-	if err != nil {
-		dns = netip.MustParseAddr(nordDNS)
-	}
-	if err := applyRouting(uids); err != nil {
-		log.Print(err)
-	}
-	if err := applyFirewall(firewallRules{uids: uids, dns: dns, killSwitch: m.cfg.KillSwitch, blockIPv6: m.cfg.BlockIPv6}); err != nil {
-		log.Print(err)
-	}
+func missingApp(name string, uid int) App {
+	return App{Name: name, Title: name, User: strconv.Itoa(uid), UID: uid, Missing: true}
 }
 
-// connect (re)starts the tunnel in the background.
+// applyRulesLocked sets the routing and firewall rules for the selected apps,
+// or removes them all when signed out; with mu held. The tunnel may be down:
+// the kill switch then blocks. On failure tick tries again.
+func (m *Manager) applyRulesLocked() error {
+	if m.lost {
+		return nil // the rules in place are not known
+	}
+	m.netMu.Lock()
+	defer m.netMu.Unlock()
+	var err error
+	if m.cfg.signedIn() {
+		dns, _ := netip.ParseAddr(m.status.DNS) // invalid: tunnel down
+		m.uids = m.cfg.uidList()
+		err = m.net.apply(m.cfg.rules(dns))
+	} else {
+		m.uids = nil
+		err = m.net.removeRules()
+	}
+	switch {
+	case err != nil && (m.rulesErr == nil || m.rulesErr.Error() != err.Error()):
+		log.Printf("network rules: %v", err)
+	case err == nil && m.rulesErr != nil:
+		log.Print("network rules: in place after a failure")
+	}
+	m.applied, m.rulesErr = err == nil && m.cfg.signedIn(), err
+	return err
+}
+
+func (m *Manager) tunnelDownLocked() {
+	m.netMu.Lock()
+	defer m.netMu.Unlock()
+	m.net.tunnelDown()
+}
+
+// connect (re)starts the tunnel in the background. The rules come first: with
+// the kill switch, the apps are blocked while it connects.
 func (m *Manager) connect() {
 	m.mu.Lock()
 	if !m.cfg.signedIn() {
 		m.mu.Unlock()
 		return
+	}
+	if !m.applied {
+		m.resolveAppsLocked()
+		m.applyRulesLocked()
 	}
 	m.gen++
 	gen, cfg, avoid := m.gen, m.cfg, m.avoid
@@ -184,9 +273,7 @@ func (m *Manager) connect() {
 			log.Printf("connect: %v", err)
 			m.status = Status{State: StateError, Error: userMessage(err)}
 			m.retryAt = time.Now().Add(retryDelay)
-			m.netMu.Lock()
-			tunnelDown()
-			m.netMu.Unlock()
+			m.tunnelDownLocked()
 			m.applyRulesLocked()
 			m.mu.Unlock()
 			return
@@ -231,7 +318,7 @@ func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string, gen int
 	m.netMu.Lock()
 	m.mu.Unlock()
 	defer m.netMu.Unlock()
-	if err := tunnelUp(tc); err != nil {
+	if err := m.net.tunnelUp(tc); err != nil {
 		return tc, fmt.Errorf("tunnel: %w", err)
 	}
 	log.Printf("connected to %s (%s)", tc.Server, tc.Endpoint)

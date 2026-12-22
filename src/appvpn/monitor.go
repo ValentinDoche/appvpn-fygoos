@@ -5,7 +5,9 @@ package appvpn
 import (
 	"context"
 	"log"
+	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -41,8 +43,9 @@ func (s *speedMeter) add(now time.Time) {
 	s.rx, s.tx, s.at = rx, tx, now
 }
 
-// monitor samples the speed; every 30 s it refreshes the rules (an app may
-// have been reinstalled with a new user) and reconnects a silent or failed
+// monitor samples the speed and looks up the users of the selected apps (one
+// may have been reinstalled with a new user). Every 30 s it puts the rules back
+// (another program may have removed them) and reconnects a silent or failed
 // tunnel.
 func (m *Manager) monitor(ctx context.Context) {
 	ticker := time.NewTicker(sampleEvery)
@@ -66,15 +69,15 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if m.status.State == StateConnected {
 		m.speed.add(now)
 	}
-	if !check || !m.cfg.signedIn() {
-		return false
+	signedIn := m.cfg.signedIn()
+	if signedIn {
+		m.resolveAppsLocked()
 	}
-	var uids []int
-	for _, a := range m.selectedApps(m.cfg) {
-		uids = append(uids, a.UID)
-	}
-	if !slices.Equal(uids, m.uids) {
+	if m.rulesErr != nil || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
 		m.applyRulesLocked()
+	}
+	if !signedIn || !check {
+		return false
 	}
 	switch m.status.State {
 	case StateConnected:
@@ -94,4 +97,27 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 		return now.After(m.retryAt)
 	}
 	return false
+}
+
+// resolveAppsLocked updates and saves the UIDs of the selected apps; with mu
+// held.
+func (m *Manager) resolveAppsLocked() {
+	uids, missing := resolveUIDs(m.cfg.Apps, m.cfg.AppUIDs, func(name string) (int, error) {
+		return vpnUID(m.opts.AppsDir, name)
+	})
+	if !slices.Equal(missing, m.missing) {
+		if len(missing) > 0 {
+			log.Printf("cannot read %s: the last known user stays protected", strings.Join(missing, ", "))
+		}
+		m.missing = missing
+	}
+	if maps.Equal(uids, m.cfg.AppUIDs) {
+		return
+	}
+	cfg := m.cfg
+	cfg.AppUIDs = uids
+	if err := m.saveLocked(cfg); err != nil {
+		log.Print(err)
+		m.cfg = cfg // the rules follow the new users anyway
+	}
 }

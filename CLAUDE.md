@@ -10,7 +10,11 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - CI runs `tests/integration.sh` on x86-64 and on a native ARM64 runner (`ubuntu-24.04-arm`, job `test-arm64` in `release.yml`); both must pass before a release.
 - Release through CI only, tag `v<manifest version>`, no previews. CI also installs and upgrades the package on a real FygoOS (`fygoos-test.yml` of openspeedtest-fygoos).
 - Release notes: a `## <version>` section on top of `CHANGELOG.md`, published as is; a missing or malformed one stops the release. First line: the upstream version with a link to its release notes. Then `### Features`, `### Fixes`, `### Core` (upstream app update, gateway-fygoos) and `### CI/CD` (only when the build, test or release process changes, not the tests a version went through), in this order, only those with entries. One change per line, short and professional, ending with a link to the commit that makes it: `- Change. ([abc1234](https://github.com/<owner>/<repo>/commit/abc1234))`. List what changed since the last release, never a loose paragraph. `changelog` in the manifest (shown in the App Center): the same Features, Fixes and Core in one line.
-- gateway-fygoos is pinned in `src/go.mod`, like a `package.json`. `check-upstream.yml` (every 8 h) bumps it on `main` when gateway-fygoos has a new minor or patch tag: it ships with the next version of the app, no release for the gateway alone. Exception: a security version (a line `Security: ...` in the tag message) bumps the package revision, tags and releases by itself, tests included. A major version opens an issue. A failed release opens an issue.
+- gateway-fygoos is pinned in `src/go.mod`, like a `package.json`. Dependabot opens the pull request that bumps it (minor and patch tags), and nothing is merged, tagged or released by itself. `check-upstream.yml` (every 8 h) opens an issue for a security version (a line `Security: ...` in the tag message: merge the bump, then release a new package revision) and for a major version.
+- A release waits for the owner's approval (GitHub environment `release`, required reviewer; `release.yml` stops without one) and its tag must be on `main`. One release at a time: a run waiting for approval holds the next one. The screenshots come back as a branch and an issue, to merge by pull request. A failed release opens an issue.
+- Actions are pinned by commit, with the version in a comment, and updated by Dependabot. The workflow and the scripts of openspeedtest-fygoos are pinned by commit too, in two places of `release.yml` (`test-fygoos`, `screenshots`): change both together, after a review.
+- Go: the `go` line of `src/go.mod` is a supported release and CI builds with its latest patch. `test.yml` (pull requests, `main`) and the release run `go vet`, the tests and `govulncheck`: a known vulnerability in code we call blocks the release.
+- The released `.fpk` has a GitHub build provenance attestation (`gh attestation verify`).
 
 ## Manifest
 
@@ -20,7 +24,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 ## Differences from the common base
 
-- **Changes only from the FygoOS window**: POSTs need the socket (`gateway.FromSocket`), `X-Requested-With: appvpn`, and not `X-Trim-Isadmin: false`.
+- **API only for the FygoOS window of an admin** (`access.go`, reads included): the process connected to the socket must be root or in `-socket-uids` (`gateway.PeerUID`; the socket is 0666), with exactly one `X-Trim-Isadmin`, not `false`; POSTs also need `X-Requested-With: appvpn`. Refusals are logged once each (`refused socket peer uid=N`).
 - **Secrets**: `config.json` in `TRIM_PKGVAR`, mode 0600, folder 0700. No shared folder (a token must not be visible in Files). `wizard/uninstall` asks to keep or delete them (`wizard_delete_data`).
 - No upstream binary: `build.sh` compiles `src/` only.
 
@@ -28,20 +32,27 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 - WireGuard `appvpn0` via netlink (no `wg` tool on FygoOS), fwmark `0x5c1` on encrypted packets (they keep the app's socket owner: the kill switch lets that mark out).
 - `ip rule uidrange U-U lookup 5180` (prio 5100); table 5180: default dev `appvpn0` + `throw` routes for RFC1918, 100.64/10, 169.254/16.
+- IPv6, kill switch on: `ip -6 rule uidrange U-U lookup 5182` (prio 5100); table 5182 (IPv6 only): `unreachable default` + `throw` routes for `fe80::/10`, `fc00::/7` and the detected local prefixes. Blocks without ip6tables.
 - DNS: `uidrange … ipproto udp/tcp dport 53 lookup 5181` (prio 5099, tunnel only), DNAT to the provider's DNS, mangle mark `0x5c0` → 5181 if rerouted.
-- Chains `APPVPN_MARK`, `APPVPN_DNS`, `APPVPN_NAT`, `APPVPN_KILL`, `APPVPN_ONLY` (tunnel reserved to selected UIDs), `APPVPN_FWD`, `APPVPN_KILL6` (IPv6 block, local prefixes detected at runtime).
+- Chains `APPVPN_MARK`, `APPVPN_DNS`, `APPVPN_NAT`, `APPVPN_KILL`, `APPVPN_ONLY` (tunnel reserved to selected UIDs), `APPVPN_IN` (from the tunnel: replies only), `APPVPN_FWD`, `APPVPN_POST` (kill switch: rewritten DNS, mark `0x5c0`, dropped unless it leaves by `appvpn0`), `APPVPN_KILL6` (IPv6 block, also whenever the kill switch is on; local prefixes detected at runtime). Generated as text by `ruleset.go` and loaded with one `iptables-restore --noflush -w 5` per family, filter table first; jumps added only if missing, even when a later table failed.
+- Kill switch on: `unreachable default` (high metric) in tables 5180 and 5181, and port 53/853 refused outside `appvpn0`. Kill switch off: the apps fall back to the home connection when the tunnel is down. Stub DNS (127.x) is rewritten too: `route_localnet=1` on `appvpn0` only, set after `APPVPN_IN` is loaded.
+- `manager.go` changes the network only through the `network` interface (`network.go`), replaced by a fake in the tests that check the order. `connect` applies the rules before anything else when they are not in place.
+- The rules are applied again every 30 s, in case another program removed them. A failed apply (or removal, once signed out) is kept (`rulesErr`), retried at the next sample (2 s), sent to the UI as `rulesFailed`, and answered to the change that caused it (`ErrRulesFailed`, `ErrRulesRemain`).
 - Tailscale uses marks `0x80000/0xff0000` and rules 5210-5270: keep ours distinct and below 5210.
-- Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID at each apply and every 30 s.
-- Stop (`cmd/main stop`, SIGTERM) removes everything; `appvpn -cleanup` does the same (used if the server had to be killed, and on uninstall). Checked on nas01 (0.1.0-2): uninstalling while connected left the apps working without the VPN.
+- Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID every 2 s. The last known UID is saved (`appUids` in `config.json`) and keeps its rules while the app can't be read (update, volume not mounted, uninstalled).
+- **Fail closed**: with the kill switch on and apps selected, a stop (`cmd/main stop`, SIGTERM, update, server error) applies the rules from the saved UIDs, then removes the tunnel: the apps are blocked. `appvpn -down` does the same after a crash or a kill. `Start` replaces the rules, never cleans first. Everything is removed only by sign-out, uninstall and `appvpn -cleanup` (or a stop with the kill switch off). `uninstall_callback` also cleans in shell, in case the binary is gone: keep its chain prefix and tables in step with `firewall.go` and `routing.go`.
+- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in. The UIDs found in the rules (`lookup 5180`) are then saved as `recoveredUids` and keep their rules until their app is turned on or off, or a sign-out.
 
 ## Providers
 
 - NordVPN: token → `/v1/users/services/credentials` (NordLynx key); servers only from `/v1/servers/recommendations` (`filters[country_id]` or `filters[country_city_id]`, ids from `/v1/servers/countries`), first online one in NordVPN's order. Never the least loaded of `/v1/servers`: idle servers (load 0) never answer the handshake (seen on nas01). Address `10.5.0.2/32`, DNS `103.86.96.100`. No port forwarding.
-- WireGuard file: `[Interface]` PrivateKey, Address (IPv4), DNS; one `[Peer]` with PublicKey, PresharedKey, Endpoint. AllowedIPs ignored.
+- WireGuard file: `[Interface]` PrivateKey, Address, DNS (first IPv4 of each, over lists and repeated lines), MTU (1280-1500, else 1420); one `[Peer]` with PublicKey, PresharedKey, Endpoint. AllowedIPs ignored. Address always installed as /32: a `/24` would route the NAS's own network into the tunnel. Loopback, multicast and unspecified addresses are refused.
 - UI lists ProtonVPN, Surfshark, ExpressVPN, PIA, IPVanish, CyberGhost, OpenVPN file as "Coming soon".
 
 ## Known limits
 
+- Boot: the rules do not survive a reboot; nothing blocks the apps before App VPN starts (never, if it was stopped), and the package can't choose its place in the start order. To verify on nas01: app start order.
+- Updating from 0.1.0: the old version's stop still removes all rules, once.
 - Port forwarding not implemented. OpenVPN not implemented.
 - Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
 - Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP.

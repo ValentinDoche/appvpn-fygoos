@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>%TITLE%</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+.vpn{font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.vpn button{font:inherit;cursor:pointer}
+.vpn :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vpn .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-sizing:border-box}
+.vpn .lbl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.vpn .btn{height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.vpn .btn-p{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+.vpn .t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.vpn .t th,.vpn .t td{padding:0 20px;height:52px;text-align:left;border-bottom:1px solid var(--line)}
+.vpn .t thead th{height:40px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.vpn .t tbody tr:last-child td,.vpn .t tbody tr:last-child th{border-bottom:0}
+@media (prefers-reduced-motion:no-preference){.vpn button,.vpn a{transition:background-color .15s,border-color .15s,color .15s}}
+</style>
+</helmet>
+<div class="vpn" style="width: 1280px; height: 720px; box-sizing: border-box; overflow: hidden; display: flex; background: var(--bg); color: var(--text); {{vars}}">
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 72px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 40px; border-bottom: 1px solid var(--line); background: var(--card)">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+  <span style="font-size: 17px; font-weight: 700">App VPN</span>
+  <div style="flex-grow: 1"></div>
+  <span style="color: var(--muted)">{{stepLabel}}</span>
+</header>
+<sc-if value="{{isStep1}}" hint-placeholder-val="{{ true }}">
+  <div style="flex-grow: 1; min-height: 0; box-sizing: border-box; padding: 32px 40px 104px; display: flex; justify-content: center; align-items: center">
+    <div style="width: 100%; max-width: 900px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <h1 style="margin: 0 0 20px; font-size: 28px; font-weight: 700; letter-spacing: -0.01em">Choose your VPN provider</h1>
+      <div style="width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{providers}}" as="p" hint-placeholder-count="9">
+          <button type="button" onClick="{{p.pick}}" style="height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text)">
+            <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; background: var(--accentSoft); color: var(--accentText)">{{p.mono}}</span>
+            <span style="font-weight: 600">{{p.name}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+</sc-if>
+<sc-if value="{{isStep2}}" hint-placeholder-val="{{ false }}">
+  <div style="flex-grow: 1; min-height: 0; box-sizing: border-box; padding: 32px 40px 104px; display: flex; justify-content: center; align-items: center">
+    <section class="card" style="width: 520px; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <button type="button" onClick="{{back}}" aria-label="Back to providers" style="width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+        <span aria-hidden="true" style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; background: var(--accentSoft); color: var(--accentText)">{{mono}}</span>
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700">{{provName}}</h1>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: var(--muted)">{{help}}</p>
+      <sc-for list="{{fields}}" as="f" hint-placeholder-count="1">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label for="{{f.id}}" style="font-weight: 600">{{f.label}}</label>
+          <input id="{{f.id}}" type="{{f.type}}" placeholder="{{f.placeholder}}" autocomplete="off" style="height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit">
+        </div>
+      </sc-for>
+      <sc-if value="{{isFile}}" hint-placeholder-val="{{ false }}">
+        <div style="height: 96px; border: 1.5px dashed var(--line); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: var(--bg)">
+          <span style="color: var(--muted)">{{fileHint}}</span>
+          <button type="button" class="btn">Choose file</button>
+        </div>
+      </sc-if>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-weight: 600">Protocol</span>
+        <div style="display: inline-flex; align-self: flex-start; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line)">
+          <sc-for list="{{protocols}}" as="r" hint-placeholder-count="2">
+            <button type="button" onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 34px; padding: 0 14px; border: 0; border-radius: 8px; font-weight: 500; {{r.style}}">{{r.name}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <a class="btn btn-p" href="{{nextHref}}" style="height: 44px; width: 100%; margin-top: 4px">Connect</a>
+    </section>
+  </div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"step":{"editor":"int","default":1,"min":1,"max":2},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { prov: 3, proto: 0, step: null }; }
+  base(page, connected) {
+    const dark = this.props.dark ?? false;
+    const T = dark
+      ? { bg: '#111318', card: '#1A1D24', line: '#2C313B', text: '#E8EAEE', muted: '#A0A8B6', accent: '#6B9BFF', accentText: '#A9C4FF', accentSoft: 'rgba(107,155,255,0.16)', up: '#F0A35C', ok: '#4ADE80', okSoft: 'rgba(74,222,128,0.14)', bad: '#F87171', badSoft: 'rgba(248,113,113,0.14)', off: '#3A3F4A', sel: 'rgba(107,155,255,0.14)' }
+      : { bg: '#F4F5F7', card: '#FFFFFF', line: '#E2E5EA', text: '#15181D', muted: '#5A6372', accent: '#2563EB', accentText: '#1D4ED8', accentSoft: 'rgba(37,99,235,0.10)', up: '#C2620F', ok: '#15803D', okSoft: '#E6F4EA', bad: '#B91C1C', badSoft: '#FDECEC', off: '#C9CED6', sel: '#EAF0FD' };
+    const vars = Object.keys(T).map((k) => `--${k}:${T[k]}`).join(';');
+    const items = [
+      ['Overview', 'Main', 'Dark', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+      ['Location', 'Location', 'DarkLocation', 'M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+      ['Apps', 'Apps', 'DarkApps', 'M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z']
+    ];
+    const nav = items.map((n) => ({
+      label: n[0], icon: n[3], href: (dark ? n[2] : n[1]) + '.dc.html',
+      current: n[0] === page ? 'page' : 'false',
+      style: n[0] === page ? `background:${T.sel};color:${T.accentText}` : `color:${T.muted}`
+    }));
+    const sw = (v) => ({ track: `background:${v ? T.accent : T.off}`, knob: v ? 'left:23px' : 'left:3px' });
+    return {
+      T, sw, vars, nav,
+      sideLabel: connected ? 'Connected' : 'Disconnected',
+      sideStyle: `color:${connected ? T.ok : T.bad}`,
+      sideSub: connected ? 'France · NordVPN' : 'Apps are blocked'
+    };
+  }
+  renderVals() {
+    const b = this.base('', false);
+    const T = b.T;
+    const s = this.state;
+    const dark = this.props.dark ?? false;
+    const tok = (l, p) => ({ label: l, type: 'password', placeholder: p });
+    const usr = [{ label: 'Username', type: 'text', placeholder: '' }, { label: 'Password', type: 'password', placeholder: '' }];
+    const WG = 'WireGuard', OV = 'OpenVPN';
+    const list = [
+      ['ProtonVPN', 'P', [tok('WireGuard private key', 'From a Proton WireGuard file')], [WG, OV], 'Proton account › Downloads › WireGuard configuration. Port forwarding needs a paid plan.'],
+      ['Surfshark', 'S', [tok('WireGuard private key', 'Paste the private key')], [WG, OV], 'Surfshark account › Manual setup › WireGuard › create a key pair.'],
+      ['ExpressVPN', 'E', usr, [OV], 'ExpressVPN account › Set up other devices › Manual configuration.'],
+      ['NordVPN', 'N', [tok('Access token', 'Paste your access token')], ['NordLynx', OV], 'Nord Account › NordVPN › Set up NordVPN manually › Access token.'],
+      ['Private Internet Access', 'PIA', usr, [WG, OV], 'Your PIA username (p1234567) and password.'],
+      ['IPVanish', 'IP', usr, [OV], 'Your IPVanish email and password.'],
+      ['CyberGhost', 'CG', usr, [OV], 'CyberGhost account › Manual setup › OpenVPN username and password.'],
+      ['WireGuard file', 'WG', [], [WG], 'A .conf file from any provider.'],
+      ['OpenVPN file', 'OV', [], [OV], 'A .ovpn file from any provider. You are asked for its login if it needs one.']
+    ];
+    const cur = list[s.prov];
+    const step = s.step ?? (this.props.step ?? 1);
+    const providers = list.map((p, i) => ({
+      name: p[0], mono: p[1],
+      pick: () => this.setState({ prov: i, proto: 0, step: 2 })
+    }));
+    const protocols = cur[3].map((n, i) => ({
+      name: n, on: i === s.proto,
+      style: i === s.proto ? `background:${T.card};color:${T.text};box-shadow:0 1px 2px rgba(0,0,0,0.12)` : `background:transparent;color:${T.muted}`,
+      pick: () => this.setState({ proto: i })
+    }));
+    return {
+      vars: b.vars, providers, protocols,
+      provName: cur[0], mono: cur[1], help: cur[4],
+      isStep1: step === 1, isStep2: step === 2,
+      stepLabel: step === 1 ? 'Step 1 of 2: provider' : 'Step 2 of 2: sign in',
+      back: () => this.setState({ step: 1 }),
+      fields: cur[2].map((f, i) => Object.assign({ id: 'f' + s.prov + '-' + i }, f)),
+      isFile: cur[2].length === 0,
+      fileHint: cur[3][0] === WG ? 'Drop a .conf file here' : 'Drop a .ovpn file here',
+      nextHref: (dark ? 'Dark' : 'Main') + '.dc.html'
+    };
+  }
+}
+</script>
+</body>
+</html>

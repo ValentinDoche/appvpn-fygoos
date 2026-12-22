@@ -1,0 +1,2 @@
+ip -6 rule add priority 5100 uidrange 1001-1001 lookup 5182
+ip -6 rule add priority 5100 uidrange 1002-1002 lookup 5182

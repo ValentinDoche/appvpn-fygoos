@@ -32,6 +32,7 @@
 
   var app = document.getElementById("app");
   var state = null, lastJSON = "";
+  var failures = 0, loadError = ""; // polls failed in a row, why there is no state yet
   var ui = { step: 1, provider: null, token: "", conf: "", fileName: "", error: "", busy: false,
              countries: null, countriesError: "", search: "", pickCountry: null, pickCity: "" };
 
@@ -90,7 +91,11 @@
     };
     return fetch("api/" + path, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
-        if (!r.ok) throw new Error(data.error || "Request failed.");
+        if (!r.ok) {
+          var err = new Error(data.error || "Request failed.");
+          err.fromServer = !!data.error;
+          throw err;
+        }
         return data;
       });
     });
@@ -98,21 +103,49 @@
 
   function refresh() {
     return api("state").then(function (s) {
-      var json = JSON.stringify(s);
-      if (json === lastJSON) return;
+      var json = JSON.stringify(s), stale = isStale();
+      failures = 0;
+      if (json === lastJSON && !stale) return;
+      if (state && state.rulesFailed && !s.rulesFailed) ui.error = ""; // it was about these rules
       lastJSON = json;
       state = s;
       render();
-    }).catch(function () { /* keep the last state */ });
+    }, function (e) { // keep the last state
+      failures++;
+      if (!state) loadError = e.fromServer ? e.message : "App VPN is not responding.";
+      if (!state || failures === STALE_AFTER) render();
+    });
+  }
+  var STALE_AFTER = 3;
+  function isStale() { return failures >= STALE_AFTER; }
+
+  function notice(text, style) {
+    return '<p class="notice" role="alert"' + (style ? ' style="' + style + '"' : "") + ">" + esc(text) + "</p>";
+  }
+  // alerts go on top of every page.
+  function alerts() {
+    var list = [];
+    if (isStale()) list.push("App VPN is not responding. The status below may be out of date.");
+    if (state.rulesFailed) {
+      list.push(state.signedIn
+        ? "The protection rules could not be applied. Apps may not be protected. App VPN keeps trying."
+        : "The protection rules could not be removed. Apps may stay blocked. App VPN keeps trying.");
+    }
+    if (!state.signedIn && state.status.error) list.push(state.status.error);
+    if (state.signedIn && state.apps.some(function (a) { return a.recovered && !a.selected; })) {
+      list.push("Your app selection was lost. Select your apps again in Apps: until then, the ones that used the VPN stay protected.");
+    }
+    return list.map(function (text) { return notice(text, "margin:16px 24px 0"); }).join("");
   }
 
   // change POSTs an action and shows the new state, or the error.
   function change(path, body) {
     ui.busy = true; ui.error = ""; render();
     return api(path, body).then(function (s) {
-      ui.busy = false; state = s; lastJSON = JSON.stringify(s); render();
+      ui.busy = false; failures = 0; state = s; lastJSON = JSON.stringify(s); render();
     }).catch(function (e) {
       ui.busy = false; ui.error = e.message; render();
+      return refresh(); // the change may be saved all the same
     });
   }
 
@@ -122,7 +155,10 @@
   }
 
   function render() {
-    if (!state) { app.innerHTML = ""; return; }
+    if (!state) {
+      app.innerHTML = loadError ? '<div class="main"><div class="center">' + notice(loadError) + "</div></div>" : "";
+      return;
+    }
     var active = document.activeElement;
     if (active && active.tagName === "INPUT" && app.contains(active) && active.type !== "file") return;
     app.innerHTML = state.signedIn ? shell() : signIn();
@@ -132,7 +168,7 @@
   function signIn() {
     var top = '<div class="top brand">' + shield(26, "var(--accent)") + '<span>App VPN</span><div class="grow"></div>' +
       '<span class="muted">' + (ui.step === 1 ? "Step 1 of 2: provider" : "Step 2 of 2: sign in") + "</span></div>";
-    return '<div class="main">' + top + '<div class="center">' + (ui.step === 1 ? providerStep() : credentialStep()) + "</div></div>";
+    return '<div class="main">' + top + alerts() + '<div class="center">' + (ui.step === 1 ? providerStep() : credentialStep()) + "</div></div>";
   }
   function providerStep() {
     var tiles = PROVIDERS.map(function (p) {
@@ -171,7 +207,7 @@
       '" style="color:var(--' + (ok ? "ok" : "bad") + ')"><span></span></span>';
     var body = cur === "location" ? locationPage() : cur === "apps" ? appsPage() : overviewPage();
     return '<nav class="side" aria-label="App VPN">' + '<div class="logo">' + shield(26, "var(--accent)") + "</div>" + nav +
-      '<div class="grow"></div>' + dot + '</nav><div class="main">' + body + "</div>";
+      '<div class="grow"></div>' + dot + '</nav><div class="main">' + alerts() + body + "</div>";
   }
   function header(title, right) {
     return '<header class="top"><h1>' + title + '</h1><div class="grow"></div>' + (right || "") + "</header>";
@@ -214,6 +250,7 @@
     var apps = state.apps.map(function (a) {
       return "<div><b class=\"grow\">" + esc(a.title) + "</b>" + (a.selected
         ? '<span class="chip ok">' + icon("tick", 12, 2.6) + "Protected</span>"
+        : a.recovered ? '<span class="chip bad">Select again</span>'
         : '<span class="chip off">' + icon("dash", 12, 2.6) + (a.docker ? "Docker, not supported" : "Not using VPN") + "</span>") + "</div>";
     }).join("") || '<p class="muted">No app can use the VPN yet.</p>';
     var appsCard = '<section class="card"><div class="row"><div class="lbl">Apps</div><a class="link" href="#apps">Manage apps</a></div>' +
@@ -226,6 +263,8 @@
         (!anyApp ? "No app uses the VPN" : on ? "Testing…" : "Not tested") + "</div>";
     } else if (leak.error) {
       verdict = '<div class="verdict muted">' + shield(22, "currentColor") + esc(leak.error) + "</div>";
+    } else if (leak.inconclusive) {
+      verdict = '<div class="verdict muted">' + shield(22, "currentColor") + "Could not check. Try again.</div>";
     } else {
       verdict = '<div class="verdict" style="color:var(--' + (leak.noLeak ? "ok" : "bad") + ')">' + shield(22, "currentColor") +
         (leak.noLeak ? "No leak found" : "Leak found") + "</div>";
@@ -315,6 +354,7 @@
     var leakIP = state.status.state === "connected" && state.status.publicIP;
     var rows = state.apps.map(function (a) {
       var chip = a.selected ? '<span class="chip ok">Protected</span>'
+        : a.recovered ? '<span class="chip bad" title="Still protected, but your selection was lost.">Select again</span>'
         : a.docker ? '<span class="chip off" title="Its traffic goes through Docker, not through its user.">Docker, not supported</span>'
         : '<span class="chip off">Not using VPN</span>';
       return "<tr><th scope=\"row\">" + esc(a.title) + '</th><td class="muted">' + esc(a.docker ? "Docker" : a.user) + "</td><td>" + chip + "</td>" +
@@ -328,16 +368,17 @@
       '<th scope="col" style="width:18%">Public IP</th><th scope="col" style="width:14%;text-align:right">Use VPN</th></tr></thead><tbody>' +
       rows + "</tbody></table></section>"
       : '<p class="muted">No app can use the VPN: only apps that run as their own user are listed.</p>';
-    function setting(key, title, text) {
+    function setting(key, title, text, on, locked) {
       return '<div class="setting"><div class="grow"><b>' + title + '</b><span class="muted">' + text + "</span></div>" +
-        '<button type="button" class="switch" role="switch" aria-checked="' + state[key] + '" aria-label="' + title +
-        '" data-action="option" data-key="' + key + '"' + (state.canEdit ? "" : " disabled") + "></button></div>";
+        '<button type="button" class="switch" role="switch" aria-checked="' + on + '" aria-label="' + title +
+        '" data-action="option" data-key="' + key + '"' + (state.canEdit && !locked ? "" : " disabled") + "></button></div>";
     }
     return header("Apps", '<span class="muted">' + used + " of " + state.apps.length + " apps use the VPN</span>") +
       '<div class="content fit stack">' + readOnly() + problem() + table +
       '<section class="card" style="padding:4px 24px">' +
-      setting("killSwitch", "Kill switch", "Cuts these apps off the internet if the VPN drops.") +
-      setting("blockIPv6", "Block IPv6", "Stops these apps from using IPv6 outside the VPN.") + "</section></div>";
+      setting("killSwitch", "Kill switch", "Cuts these apps off the internet if the VPN drops.", state.killSwitch) +
+      setting("blockIPv6", "Block IPv6", state.killSwitch ? "Always on with the kill switch." : "Stops these apps from using IPv6 outside the VPN.",
+        state.ipv6Blocked, state.killSwitch) + "</section></div>";
   }
 
   // ---------- Events ----------

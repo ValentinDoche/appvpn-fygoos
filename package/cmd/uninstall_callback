@@ -1,12 +1,63 @@
 #!/bin/bash
-# Make sure no tunnel or firewall rule is left behind, then delete the
-# sign-in and settings if the user asked to.
+# Remove the tunnel and every network rule (a stop leaves the kill switch in
+# place), then delete the sign-in and settings if the user asked to.
 . "$(dirname "$0")/common"
+
+# Same as "appvpn -cleanup" without the binary, which may already be gone:
+# all APPVPN_* chains, tables 5180, 5181 and 5182 (IPv6) with the rules that
+# lead to them, the interface.
+remove_network() {
+  local ipt table rule chain family
+  for ipt in iptables ip6tables; do
+    for table in filter nat mangle raw; do
+      "$ipt" -w 5 -t "$table" -S | sed -n 's/^-A \(.* -j APPVPN_[A-Z0-9_]*\)$/\1/p' |
+        while read -r rule; do
+          # Split on purpose: these are our own rules, without quotes.
+          # shellcheck disable=SC2086
+          "$ipt" -w 5 -t "$table" -D $rule
+        done
+      for chain in $("$ipt" -w 5 -t "$table" -S | sed -n 's/^-N \(APPVPN_[A-Z0-9_]*\)$/\1/p'); do
+        "$ipt" -w 5 -t "$table" -F "$chain"
+        "$ipt" -w 5 -t "$table" -X "$chain"
+      done
+    done
+  done
+  for family in -4 -6; do
+    # By table: other software may use the same priorities.
+    for table in 5180 5181 5182; do
+      while ip "$family" rule del lookup "$table"; do :; done
+      ip "$family" route flush table "$table"
+    done
+  done
+  ip link del appvpn0
+}
+
+# Print the real folder behind TRIM_PKGVAR, which may be a symlink; fail
+# unless it belongs to App VPN.
+data_dir() {
+  local dir
+  dir="$(readlink -f -- "${TRIM_PKGVAR}")"
+  case "${dir}/" in
+    /vol*/appvpn/*|/var/apps/appvpn/*) [ -d "$dir" ] && echo "$dir" ;;
+    *) return 1 ;;
+  esac
+}
+
+delete_data() {
+  local dir
+  [ -e "${TRIM_PKGVAR}" ] || return 0
+  dir="$(data_dir)" || return 1
+  find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+  [ -z "$(ls -A -- "$dir")" ]
+}
+
+# A server still running would put its rules back.
+pid="$(server_pid)" && kill -KILL "$pid" && sleep 1
 bin="$(server_bin)"
 [ -x "$bin" ] && "$bin" -cleanup >/dev/null 2>&1
+remove_network >/dev/null 2>&1
+
 if [ "${wizard_delete_data:-false}" = "true" ]; then
-  case "${TRIM_PKGVAR}" in
-    /vol*|/var/apps/*) find "${TRIM_PKGVAR}" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ;;
-  esac
+  delete_data || fail "The VPN sign-in could not be deleted. Delete the files in ${TRIM_PKGVAR} yourself."
 fi
 exit 0
