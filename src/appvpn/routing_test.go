@@ -100,3 +100,14 @@ func TestProtocolNumbersAreRecognisedWithoutEtcProtocols(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestTheProtectedUsersAreReadBackFromTheRules(t *testing.T) {
+	shown := otherRules + ourRules + "5100:	from all uidrange 1003-1003 lookup 5180\n" +
+		"5100:	from all uidrange 2000-2999 lookup 5180\n"
+	if got := ruleUIDs(shown); !slices.Equal(got, []int{1001, 1003}) {
+		t.Errorf("users = %v, want 1001 and 1003", got)
+	}
+	if got := ruleUIDs(otherRules); len(got) != 0 {
+		t.Errorf("other software's users taken for ours: %v", got)
+	}
+}

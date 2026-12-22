@@ -79,7 +79,8 @@ type Manager struct {
 
 // New loads the saved config. When it cannot be read (ErrConfigUnreadable)
 // the manager still works, signed out, and leaves the network rules as they
-// are until the user signs in again.
+// are until the user signs in again. The users found in these rules then stay
+// protected until their apps are selected again.
 func New(opts Options) (*Manager, error) {
 	client := &http.Client{Timeout: 20 * time.Second}
 	m := &Manager{
@@ -96,7 +97,7 @@ func New(opts Options) (*Manager, error) {
 	m.cfg = cfg
 	if err != nil {
 		m.lost = true
-		m.status.Error = "The saved settings could not be read. Sign in again."
+		m.status.Error = "The saved settings could not be read. Sign in again, then select your apps again."
 	}
 	return m, err
 }

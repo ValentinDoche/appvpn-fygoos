@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 )
 
 const (
@@ -33,9 +34,12 @@ type Config struct {
 	Apps     []string `json:"apps"`    // appnames
 	// AppUIDs is the last known UID of each selected app: it stays blocked
 	// while the app cannot be read. Never changed in place (copies share it).
-	AppUIDs    map[string]int `json:"appUids,omitempty"`
-	KillSwitch bool           `json:"killSwitch"`
-	BlockIPv6  bool           `json:"blockIPv6"`
+	AppUIDs map[string]int `json:"appUids,omitempty"`
+	// RecoveredUIDs are the users found in the network rules after the settings
+	// were lost: they keep their rules until their app is selected again.
+	RecoveredUIDs []int `json:"recoveredUids,omitempty"`
+	KillSwitch    bool  `json:"killSwitch"`
+	BlockIPv6     bool  `json:"blockIPv6"`
 }
 
 func defaultConfig() Config {
@@ -55,7 +59,7 @@ func (c Config) signedIn() bool { return c.Provider != "" }
 // blocksWhenStopped reports whether the apps stay blocked while App VPN is
 // not running.
 func (c Config) blocksWhenStopped() bool {
-	return c.signedIn() && c.KillSwitch && len(c.Apps) > 0
+	return c.signedIn() && c.KillSwitch && len(c.Apps)+len(c.RecoveredUIDs) > 0
 }
 
 func (c Config) credentials() Credentials { return Credentials{Token: c.Token, Conf: c.Conf} }
@@ -84,6 +88,13 @@ func (c Config) withApp(name string, on bool) Config {
 		apps = append(apps, name)
 	}
 	c.Apps = apps
+	return c
+}
+
+// withoutRecovered returns the config once the user chose what to do with the
+// app of this user.
+func (c Config) withoutRecovered(uid int) Config {
+	c.RecoveredUIDs = slices.DeleteFunc(slices.Clone(c.RecoveredUIDs), func(u int) bool { return u == uid })
 	return c
 }
 

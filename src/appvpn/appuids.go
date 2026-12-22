@@ -19,7 +19,8 @@ func resolveUIDs(names []string, last map[string]int, lookup func(name string) (
 	return uids, missing
 }
 
-// uidList is the UIDs of the selected apps, in the config's order.
+// uidList is the UIDs of the selected apps, in the config's order, then the
+// recovered ones.
 func (c Config) uidList() []int {
 	var uids []int
 	for _, name := range c.Apps {
@@ -27,5 +28,5 @@ func (c Config) uidList() []int {
 			uids = append(uids, uid)
 		}
 	}
-	return uids
+	return append(uids, c.RecoveredUIDs...)
 }

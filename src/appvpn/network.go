@@ -10,6 +10,8 @@ type network interface {
 	apply(firewallRules) error
 	// removeRules deletes every rule: the apps use the home connection.
 	removeRules() error
+	// ruleUIDs returns the users that the rules in place send to the tunnel.
+	ruleUIDs() ([]int, error)
 	tunnelUp(TunnelConfig) error
 	tunnelDown()
 }
@@ -19,5 +21,6 @@ type kernel struct{}
 
 func (kernel) apply(fr firewallRules) error   { return applyRules(fr) }
 func (kernel) removeRules() error             { return removeRules() }
+func (kernel) ruleUIDs() ([]int, error)       { return currentRuleUIDs() }
 func (kernel) tunnelUp(tc TunnelConfig) error { return tunnelUp(tc) }
 func (kernel) tunnelDown()                    { tunnelDown() }

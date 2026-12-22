@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 )
 
@@ -33,6 +34,16 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	m.mu.Lock()
 	cfg := m.cfg
+	if m.lost {
+		// Which apps were selected is only known from the rules in place.
+		uids, err := m.net.ruleUIDs()
+		if err != nil {
+			m.mu.Unlock()
+			return fmt.Errorf("read the rules in place: %w", err)
+		}
+		log.Printf("settings lost: users %v keep their rules until their apps are selected again", uids)
+		cfg.RecoveredUIDs = uids
+	}
 	cfg.Provider, cfg.Token, cfg.Conf = provider, c.Token, c.Conf
 	if provider != ProviderNordVPN {
 		cfg.Country, cfg.City = "", ""
@@ -55,7 +66,7 @@ func (m *Manager) SignOut() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cfg := m.cfg
-	cfg.Provider, cfg.Token, cfg.Conf = "", "", ""
+	cfg.Provider, cfg.Token, cfg.Conf, cfg.RecoveredUIDs = "", "", "", nil
 	// Even without the saved settings: this removes the rules, whatever they are.
 	if err := m.storeLocked(cfg); err != nil {
 		return err
@@ -116,7 +127,11 @@ func (m *Manager) SetApp(name string, on bool) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := m.saveLocked(m.cfg.withApp(name, on)); err != nil {
+	cfg := m.cfg.withApp(name, on)
+	if app != nil {
+		cfg = cfg.withoutRecovered(app.UID)
+	}
+	if err := m.saveLocked(cfg); err != nil {
 		return err
 	}
 	m.resolveAppsLocked()

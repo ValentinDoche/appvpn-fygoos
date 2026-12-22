@@ -19,6 +19,7 @@ type fakeNetwork struct {
 	mu    sync.Mutex
 	calls []string
 	fail  error // returned by apply and removeRules
+	uids  []int // users of the rules in place
 }
 
 func (f *fakeNetwork) record(format string, args ...any) error {
@@ -31,8 +32,9 @@ func (f *fakeNetwork) record(format string, args ...any) error {
 func (f *fakeNetwork) apply(fr firewallRules) error {
 	return f.record("apply %v kill switch %v tunnel %v", fr.uids, fr.killSwitch, fr.dns.IsValid())
 }
-func (f *fakeNetwork) removeRules() error { return f.record("remove rules") }
-func (f *fakeNetwork) tunnelDown()        { f.record("tunnel down") }
+func (f *fakeNetwork) removeRules() error       { return f.record("remove rules") }
+func (f *fakeNetwork) ruleUIDs() ([]int, error) { return f.uids, nil }
+func (f *fakeNetwork) tunnelDown()              { f.record("tunnel down") }
 func (f *fakeNetwork) tunnelUp(TunnelConfig) error {
 	f.record("tunnel up")
 	return errors.New("no tunnel in the tests") // no leak test after it
@@ -219,4 +221,64 @@ func TestRulesLeftBySigningOutAreRemovedLater(t *testing.T) {
 	expectCalls(t, "next sample", net.take(), "remove rules")
 	m.tick(time.Now(), true)
 	expectCalls(t, "nothing left to remove", net.take())
+}
+
+func TestTheUsersFoundInTheRulesStayBlockedAfterTheSettingsAreLost(t *testing.T) {
+	dir := t.TempDir()
+	writeState(t, dir, configFile, "{")
+	m, err := New(Options{StateDir: dir, AppsDir: t.TempDir(), AppName: "appvpn"})
+	if !errors.Is(err, ErrConfigUnreadable) {
+		t.Fatalf("err = %v", err)
+	}
+	net := withFakes(t, m)
+	net.uids = []int{21001}
+	m.tick(time.Now(), true)
+	expectCalls(t, "signed out, settings lost", net.take())
+
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	m.wg.Wait()
+	if calls := net.take(); len(calls) == 0 || calls[0] != blocked {
+		t.Errorf("sign-in: calls = %q, want %q first", calls, blocked)
+	}
+	// Still true after a restart, and while App VPN is stopped.
+	cfg, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := takeDown(net, cfg, false); err != nil {
+		t.Fatal(err)
+	}
+	expectCalls(t, "stop", net.take(), blocked, "tunnel down")
+
+	if err := m.SignOut(); err != nil || len(m.cfg.uidList()) != 0 {
+		t.Errorf("sign-out: users %v still blocked, err %v", m.cfg.uidList(), err)
+	}
+}
+
+func TestARecoveredUserFollowsItsAppOnceTheUserDecides(t *testing.T) {
+	cfg := oneApp()
+	cfg.RecoveredUIDs = []int{21002, 21003}
+	if got := cfg.withoutRecovered(21002).uidList(); !slices.Equal(got, []int{21001, 21003}) {
+		t.Errorf("users = %v", got)
+	}
+	if len(cfg.RecoveredUIDs) != 2 || cfg.RecoveredUIDs[0] != 21002 {
+		t.Errorf("the original config changed: %v", cfg.RecoveredUIDs)
+	}
+}
+
+func TestSigningOutThatCannotBeSavedKeepsTheRules(t *testing.T) {
+	dir := t.TempDir()
+	writeState(t, dir, configFile, "{")
+	m, _ := New(Options{StateDir: dir, AppsDir: t.TempDir(), AppName: "appvpn"})
+	net := withFakes(t, m)
+	m.opts.StateDir = dir + "/missing"
+	if err := m.SignOut(); err == nil {
+		t.Error("no error though the settings cannot be saved")
+	}
+	if !m.lost {
+		t.Error("the lost settings are taken for read ones")
+	}
+	expectCalls(t, "failed sign-out", net.take())
 }

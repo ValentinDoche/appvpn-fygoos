@@ -224,6 +224,24 @@ func parseRule(family, line string) (ipRule, error) {
 	return r, nil
 }
 
+// currentRuleUIDs returns the users of the rules in place.
+func currentRuleUIDs() ([]int, error) {
+	out, err := output("", "ip", ipv4, "rule", "show")
+	return ruleUIDs(out), err
+}
+
+// ruleUIDs returns the users that "ip -4 rule show" sends to appsTable.
+func ruleUIDs(out string) []int {
+	var uids []int
+	for _, r := range parseRules(ipv4, out) {
+		first, last, _ := strings.Cut(r.uidrange, "-")
+		if uid, err := strconv.Atoi(first); err == nil && uid != 0 && first == last && r.table == appsTable {
+			uids = append(uids, uid)
+		}
+	}
+	return uniqueUIDs(uids)
+}
+
 // protoName: ip prints a number when the system has no /etc/protocols.
 func protoName(s string) string {
 	switch strings.TrimPrefix(s, "ipproto-") {

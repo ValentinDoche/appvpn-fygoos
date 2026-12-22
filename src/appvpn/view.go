@@ -2,12 +2,17 @@
 
 package appvpn
 
-import "sort"
+import (
+	"slices"
+	"sort"
+)
 
 // AppView is an app in the UI.
 type AppView struct {
 	App
 	Selected bool `json:"selected"`
+	// Recovered: not selected since the settings were lost, still protected.
+	Recovered bool `json:"recovered,omitempty"`
 }
 
 // View is everything the UI shows, from GET /api/state.
@@ -45,7 +50,8 @@ func (m *Manager) View(canEdit bool) View {
 	listed := map[string]bool{}
 	for _, a := range apps {
 		listed[a.Name] = true
-		v.Apps = append(v.Apps, AppView{App: a, Selected: m.cfg.hasApp(a.Name)})
+		v.Apps = append(v.Apps, AppView{App: a, Selected: m.cfg.hasApp(a.Name),
+			Recovered: slices.Contains(m.cfg.RecoveredUIDs, a.UID)})
 	}
 	// A selected app that cannot be read is still blocked: show it, so that it
 	// can be turned off (it may have been uninstalled).
@@ -57,7 +63,7 @@ func (m *Manager) View(canEdit bool) View {
 	// Protected apps first, Docker apps (not supported) last.
 	rank := func(a AppView) int {
 		switch {
-		case a.Selected:
+		case a.Selected, a.Recovered:
 			return 0
 		case a.Docker:
 			return 2
