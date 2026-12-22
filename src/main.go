@@ -39,7 +39,9 @@ func main() {
 		}
 		return
 	case *cleanup:
-		appvpn.Cleanup()
+		if err := appvpn.Cleanup(); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 

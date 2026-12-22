@@ -57,8 +57,7 @@ func (m *Manager) SignOut() error {
 	m.status, m.leak = Status{State: StateDisconnected}, nil
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
-	Cleanup()
-	return nil
+	return Cleanup()
 }
 
 // SetLocation saves the country and city, then reconnects.

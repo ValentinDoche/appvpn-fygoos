@@ -71,7 +71,8 @@ func remove(name string, args ...string) bool {
 	return run(name, args...) == nil
 }
 
-// exists runs an iptables -C check. Only exit code 1 means "no such rule":
+// exists runs an iptables -C (rule) or -S (chain) check. Only exit code 1
+// means "no such rule" or "no such chain":
 // anything else (lock, timeout) is an error, so that a rule is never added
 // twice.
 func exists(name string, args ...string) (bool, error) {

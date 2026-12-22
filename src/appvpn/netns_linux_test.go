@@ -325,7 +325,9 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	t.Logf("rules replaced %d times under load", applied)
 	l.apply(true, "", appUID)
 
-	removeFirewall()
+	if err := removeFirewall(); err != nil {
+		t.Fatal(err)
+	}
 	l.expect("unreachable route alone", appUID, "udp4", "1.1.1.1:80", "blocked")
 	l.expect("unreachable route alone", appUID, "udp4", "192.168.1.1:53", "blocked")
 
@@ -338,7 +340,9 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	l.expect("kill switch off, tunnel up", appUID, "udp4", "192.168.1.1:53", "tunnel")
 	l.expect("kill switch off, tunnel up", appUID, "udp4", "127.0.0.53:53", "tunnel")
 
-	Cleanup()
+	if err := Cleanup(); err != nil {
+		t.Error(err)
+	}
 	if left := l.sh("iptables-save; ip6tables-save; ip rule; ip route show table all"); strings.Contains(left, "APPVPN") || strings.Contains(left, "518") {
 		t.Errorf("left after the cleanup:\n%s", left)
 	}

@@ -116,7 +116,9 @@ func (m *Manager) Start(ctx context.Context) {
 		log.Print("the network rules of the previous run, if any, stay in place")
 	default:
 		m.netMu.Lock()
-		Cleanup()
+		if err := Cleanup(); err != nil {
+			log.Printf("network rules: %v", err)
+		}
 		m.netMu.Unlock()
 	}
 	m.mu.Unlock()
@@ -160,7 +162,9 @@ func takeDown(cfg Config, lost bool) {
 		tunnelDown()
 		log.Print("tunnel removed; kill switch on, the selected apps stay blocked")
 	default:
-		Cleanup()
+		if err := Cleanup(); err != nil {
+			log.Printf("network rules: %v", err)
+		}
 	}
 }
 
@@ -197,8 +201,7 @@ func (m *Manager) applyRulesLocked() (err error) {
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
 	if !m.cfg.signedIn() {
-		removeFirewall()
-		err = removeRouting()
+		err = errors.Join(removeFirewall(), removeRouting())
 		if err != nil {
 			log.Printf("network rules: %v", err)
 		}

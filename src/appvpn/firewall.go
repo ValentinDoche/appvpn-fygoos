@@ -4,10 +4,11 @@ package appvpn
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
-	"log"
 	"net/netip"
 	"os"
+	"os/exec"
 	"strings"
 )
 
@@ -32,12 +33,13 @@ func applyFirewall(fr firewallRules) error {
 }
 
 // loadRules fills our chains, then makes sure that each is called once from
-// its parent chain. The jumps are never removed by an update.
+// its parent chain. The jumps are never removed by an update. When a table
+// fails, the ones before it are loaded: their jumps are still needed, the kill
+// switch (filter table) first.
 func loadRules(cmd string, fr firewallRules) error {
-	if _, err := output(fr.ruleset(cmd), cmd+"-restore", "--noflush"); err != nil {
-		return err
-	}
 	var b batch
+	_, err := output(fr.ruleset(cmd), cmd+"-restore", "--noflush")
+	b.add(err)
 	for _, c := range chains {
 		if c.cmd != cmd {
 			continue
@@ -70,13 +72,32 @@ func hasIPv6() bool {
 	return err == nil
 }
 
-func removeFirewall() {
+// removeFirewall deletes our chains and their jumps. A chain that is gone has
+// no jump left: iptables refuses to delete a chain still in use.
+func removeFirewall() error {
+	var b batch
+	ipv6 := hasIPv6()
 	for _, c := range chains {
-		for remove(c.cmd, "-t", c.table, "-D", c.parent, "-j", c.name) {
+		if c.cmd == "ip6tables" && !ipv6 {
+			continue
 		}
-		remove(c.cmd, "-t", c.table, "-F", c.name)
-		remove(c.cmd, "-t", c.table, "-X", c.name)
+		found, err := exists(c.cmd, "-t", c.table, "-S", c.name)
+		if err == nil && found {
+			for remove(c.cmd, "-t", c.table, "-D", c.parent, "-j", c.name) {
+			}
+			remove(c.cmd, "-t", c.table, "-F", c.name)
+			remove(c.cmd, "-t", c.table, "-X", c.name)
+			found, err = exists(c.cmd, "-t", c.table, "-S", c.name)
+		}
+		switch {
+		case errors.Is(err, exec.ErrNotFound): // no iptables, no chain
+		case err != nil:
+			b.add(err)
+		case found:
+			b.add(fmt.Errorf("%s: chain %s is still there", c.cmd, c.name))
+		}
 	}
+	return b.err()
 }
 
 // localPrefixes6 lists the NAS's global IPv6 prefixes (the home network), so
@@ -106,10 +127,8 @@ func localPrefixes6() ([]string, error) {
 }
 
 // Cleanup removes the tunnel, the routing rules and the firewall chains.
-func Cleanup() {
-	removeFirewall()
-	if err := removeRouting(); err != nil {
-		log.Printf("network rules: %v", err)
-	}
+func Cleanup() error {
+	err := errors.Join(removeFirewall(), removeRouting())
 	tunnelDown()
+	return err
 }
