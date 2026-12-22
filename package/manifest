@@ -1,5 +1,5 @@
 appname=appvpn
-version=0.1.0-7
+version=0.1.0-8
 display_name=App VPN
 desc=<p>Send the internet traffic of the apps you choose, such as qBittorrent or Prowlarr, through a VPN. The rest of the NAS keeps its normal connection.</p><p><br><a href="https://github.com/ValentinDoche/appvpn-fygoos">Package repository</a></p>
 source=thirdparty
@@ -12,4 +12,4 @@ desktop_uidir=ui
 desktop_applaunchname=appvpn.main
 checkport=false
 ctl_stop=true
-changelog=First release: NordVPN and WireGuard files, per-app routing, kill switch, IPv6 block, leak test. Opens only in the FygoOS window (no port). The VPN routing itself is not covered by the automatic tests.
+changelog=First release. The automatic tests do not cover the VPN routing itself. Features: Per-app VPN with a kill switch and IPv6 blocking. NordVPN access tokens and WireGuard .conf files. Leak test of the IP, DNS and IPv6 used by an app. The VPN sign-in and settings can be kept or deleted at uninstall.

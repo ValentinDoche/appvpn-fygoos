@@ -9,12 +9,14 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - Tests: `go test ./...` (portable tests run on Windows), Linux tests with `GOOS=linux go test -c` then run in WSL. `tests/integration.sh` in WSL before tagging.
 - CI runs `tests/integration.sh` on x86-64 and on a native ARM64 runner (`ubuntu-24.04-arm`, job `test-arm64` in `release.yml`); both must pass before a release.
 - Release through CI only, tag `v<manifest version>`, no previews. CI also installs and upgrades the package on a real FygoOS (`fygoos-test.yml` of openspeedtest-fygoos).
+- Release notes: a `## <version>` section on top of `CHANGELOG.md`, published as is; a missing or malformed one stops the release. First line: the upstream version with a link to its release notes. Then `### Features`, `### Fixes`, `### Core` (upstream app update, gateway-fygoos) and `### CI/CD` (only when the build, test or release process changes, not the tests a version went through), in this order, only those with entries. One change per line, short and professional, ending with a link to the commit that makes it: `- Change. ([abc1234](https://github.com/<owner>/<repo>/commit/abc1234))`. List what changed since the last release, never a loose paragraph. `changelog` in the manifest (shown in the App Center): the same Features, Fixes and Core in one line.
+- gateway-fygoos is pinned in `src/go.mod`, like a `package.json`. `check-upstream.yml` (every 8 h) bumps it on `main` when gateway-fygoos has a new minor or patch tag: it ships with the next version of the app, no release for the gateway alone. Exception: a security version (a line `Security: ...` in the tag message) bumps the package revision, tags and releases by itself, tests included. A major version opens an issue. A failed release opens an issue.
 
 ## Manifest
 
 - `appname=appvpn`, `display_name=App VPN`, own versioning `x.y.z-r`, `maintainer=ValentinD`.
 - `run-as: root` (tunnel, ip rules, iptables). Refused in the official store for a long-running service; fine for manual install.
-- No port, no External access, no Window/New tab choice (unlike the common base): socket only, `cmd/main` passes `-settings /dev/null`, empty `wizard/install` and `wizard/config`. Desktop entry for admins only. `upgrade_callback` removes the `settings` of 0.1.0-1.
+- No port, no External access, no Window/New tab choice (unlike the common base): socket only, `cmd/main` passes `-settings /dev/null`, no `wizard/install` nor `wizard/config` (FygoOS 1.2.1010 refuses empty forms). Desktop entry for admins only. `upgrade_callback` removes the `settings` of 0.1.0-1.
 
 ## Differences from the common base
 
@@ -44,3 +46,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
 - Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP.
 - Network rules can't be tested in CI (root): test on nas01 with the torrent IP-leak magnet.
+
+## README images
+
+Every image in `docs/screenshots/` is taken on FygoOS and renewed by each release (`hero` is the app window on `background.png`, the bare FygoOS desktop); a missing one blocks the release.
