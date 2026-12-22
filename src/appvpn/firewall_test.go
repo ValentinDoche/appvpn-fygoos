@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -47,6 +48,7 @@ func TestRulesetMatchesTheGoldenFile(t *testing.T) {
 		"two_apps_kill_switch_on":       func(*firewallRules) {},
 		"kill_switch_off":               func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6 = false, false },
 		"kill_switch_on_ipv6_block_off": func(fr *firewallRules) { fr.blockIPv6 = false },
+		"kill_switch_off_tunnel_down":   func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6, fr.dns = false, false, netip.Addr{} },
 		"private_dns":                   func(fr *firewallRules) { fr.uids, fr.dns = []int{1001}, netip.MustParseAddr("10.2.0.1") },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -88,5 +90,17 @@ func TestAUserSharedByTwoAppsGetsItsRulesOnce(t *testing.T) {
 func TestTheKillSwitchTableIsLoadedFirst(t *testing.T) {
 	if got := testRules().ruleset("iptables"); !strings.HasPrefix(got, "*filter\n") {
 		t.Errorf("first table: %.20q", got)
+	}
+}
+func TestTheDNSOfTheAppsIsRewrittenEvenTowardsALoopbackStub(t *testing.T) {
+	for _, killSwitch := range []bool{true, false} {
+		fr := testRules()
+		fr.uids, fr.killSwitch = []int{1001}, killSwitch
+		for _, proto := range protocols {
+			want := "-m owner --uid-owner 1001 -p " + proto + " --dport 53 -j DNAT --to-destination 103.86.96.100"
+			if !slices.Contains(fr.chainRules()["APPVPN_DNS"], want) {
+				t.Errorf("kill switch %v: no rule %q", killSwitch, want)
+			}
+		}
 	}
 }

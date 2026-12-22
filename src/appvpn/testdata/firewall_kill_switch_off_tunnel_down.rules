@@ -1,0 +1,32 @@
+# iptables-restore
+*filter
+:APPVPN_KILL - [0:0]
+:APPVPN_ONLY - [0:0]
+:APPVPN_IN - [0:0]
+:APPVPN_FWD - [0:0]
+-A APPVPN_KILL -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_ONLY ! -o appvpn0 -j RETURN
+-A APPVPN_ONLY -m mark --mark 0x5c2/0xfff -j RETURN
+-A APPVPN_ONLY -m owner --uid-owner 1001 -j RETURN
+-A APPVPN_ONLY -m owner --uid-owner 1002 -j RETURN
+-A APPVPN_ONLY -j REJECT
+-A APPVPN_IN ! -i appvpn0 -j RETURN
+-A APPVPN_IN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+-A APPVPN_IN -j DROP
+-A APPVPN_FWD -i appvpn0 -j DROP
+-A APPVPN_FWD -o appvpn0 -j REJECT
+COMMIT
+*mangle
+:APPVPN_MARK - [0:0]
+-A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
+COMMIT
+*nat
+:APPVPN_DNS - [0:0]
+:APPVPN_NAT - [0:0]
+-A APPVPN_DNS -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_NAT -o appvpn0 -j MASQUERADE
+COMMIT
+# ip6tables-restore
+*filter
+:APPVPN_KILL6 - [0:0]
+COMMIT

@@ -25,14 +25,16 @@
 COMMIT
 *mangle
 :APPVPN_MARK - [0:0]
--A APPVPN_MARK -m owner --uid-owner 1001 ! -d 127.0.0.0/8 -p udp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
--A APPVPN_MARK -m owner --uid-owner 1001 ! -d 127.0.0.0/8 -p tcp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
+-A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_MARK -m owner --uid-owner 1001 -p udp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
+-A APPVPN_MARK -m owner --uid-owner 1001 -p tcp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
 COMMIT
 *nat
 :APPVPN_DNS - [0:0]
 :APPVPN_NAT - [0:0]
--A APPVPN_DNS -m owner --uid-owner 1001 ! -d 127.0.0.0/8 -p udp --dport 53 -j DNAT --to-destination 10.2.0.1
--A APPVPN_DNS -m owner --uid-owner 1001 ! -d 127.0.0.0/8 -p tcp --dport 53 -j DNAT --to-destination 10.2.0.1
+-A APPVPN_DNS -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_DNS -m owner --uid-owner 1001 -p udp --dport 53 -j DNAT --to-destination 10.2.0.1
+-A APPVPN_DNS -m owner --uid-owner 1001 -p tcp --dport 53 -j DNAT --to-destination 10.2.0.1
 -A APPVPN_NAT -o appvpn0 -j MASQUERADE
 COMMIT
 # ip6tables-restore

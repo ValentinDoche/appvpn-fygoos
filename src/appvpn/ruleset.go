@@ -14,7 +14,9 @@ import (
 //     (and to App VPN's own IP check, marked probeMark).
 //   - APPVPN_IN: from the tunnel, only the answers to the apps come in (and
 //     APPVPN_FWD forwards nothing). RETURN: the NAS's own firewall still applies.
-//   - APPVPN_MARK, APPVPN_DNS: the apps' DNS goes to the provider's resolver.
+//   - APPVPN_MARK, APPVPN_DNS: the apps' DNS goes to the provider's resolver,
+//     including what they send to a local stub (127.0.0.53, dnsmasq), which
+//     would ask over the home connection.
 //   - APPVPN_NAT: source NAT on the tunnel.
 //   - APPVPN_KILL6: IPv6 block, local prefixes allowed. Always on with the
 //     kill switch: the tunnel is IPv4 only.
@@ -33,11 +35,13 @@ var chains = []firewallChain{
 	{"ip6tables", "filter", "OUTPUT", "APPVPN_KILL6"},
 }
 
+var protocols = []string{"udp", "tcp"}
+
 var localNetworks6 = []string{"fe80::/10", "fc00::/7"}
 
 type firewallRules struct {
 	uids       []int
-	dns        netip.Addr // the provider's resolver
+	dns        netip.Addr // the provider's resolver; invalid: tunnel down
 	killSwitch bool
 	blockIPv6  bool
 
@@ -86,6 +90,9 @@ func (fr firewallRules) chainRules() map[string][]string {
 	}
 
 	add("APPVPN_KILL", "-m mark --mark %s -j RETURN", fr.encryptedMark)
+	// These two first: a VPN server may listen on port 53.
+	add("APPVPN_MARK", "-m mark --mark %s -j RETURN", fr.encryptedMark)
+	add("APPVPN_DNS", "-m mark --mark %s -j RETURN", fr.encryptedMark)
 	add("APPVPN_ONLY", "! -o %s -j RETURN", fr.tunnel)
 	add("APPVPN_ONLY", "-m mark --mark %s -j RETURN", probeMarkStr)
 	add("APPVPN_IN", "! -i %s -j RETURN", fr.tunnel)
@@ -97,9 +104,11 @@ func (fr firewallRules) chainRules() map[string][]string {
 
 	for _, uid := range uniqueUIDs(fr.uids) {
 		app := fmt.Sprintf("-m owner --uid-owner %d", uid)
-		for _, proto := range []string{"udp", "tcp"} {
-			add("APPVPN_MARK", "%s ! -d 127.0.0.0/8 -p %s --dport 53 -j MARK --set-xmark %s", app, proto, dnsMark)
-			add("APPVPN_DNS", "%s ! -d 127.0.0.0/8 -p %s --dport 53 -j DNAT --to-destination %s", app, proto, fr.dns)
+		if dns := fr.resolver(); dns.IsValid() {
+			for _, proto := range protocols {
+				add("APPVPN_MARK", "%s -p %s --dport 53 -j MARK --set-xmark %s", app, proto, dnsMark)
+				add("APPVPN_DNS", "%s -p %s --dport 53 -j DNAT --to-destination %s", app, proto, dns)
+			}
 		}
 		add("APPVPN_ONLY", "%s -j RETURN", app)
 		if fr.killSwitch {
@@ -120,6 +129,17 @@ func (fr firewallRules) chainRules() map[string][]string {
 	}
 	add("APPVPN_ONLY", "-j REJECT")
 	return rules
+}
+
+// resolver returns where the apps' DNS is sent. Tunnel down: with the kill
+// switch, the queries must still not reach the home resolver (they are
+// rewritten, then blocked); without it, the apps use the home connection as if
+// App VPN was not there (invalid address: no rewrite).
+func (fr firewallRules) resolver() netip.Addr {
+	if !fr.dns.IsValid() && fr.killSwitch {
+		return netip.MustParseAddr(nordDNS)
+	}
+	return fr.dns
 }
 
 // uniqueUIDs sorts the UIDs and drops duplicates: two apps may share a user.

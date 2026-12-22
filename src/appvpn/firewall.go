@@ -3,6 +3,8 @@
 package appvpn
 
 import (
+	"errors"
+	"io/fs"
 	"net/netip"
 	"os"
 	"strings"
@@ -14,7 +16,11 @@ import (
 func applyFirewall(fr firewallRules) error {
 	fr.tunnel, fr.encryptedMark = tunnelIf, encryptedMarkStr
 	var b batch
-	b.add(loadRules("iptables", fr))
+	if err := loadRules("iptables", fr); err != nil {
+		b.add(err)
+	} else {
+		b.add(allowLoopbackDNS())
+	}
 	if hasIPv6() {
 		var err error
 		fr.prefixes6, err = localPrefixes6()
@@ -42,6 +48,18 @@ func loadRules(cmd string, fr firewallRules) error {
 		}
 	}
 	return b.err()
+}
+
+// allowLoopbackDNS lets the DNS that APPVPN_DNS takes from a loopback stub
+// (source 127.0.0.1) use the tunnel; without this setting the kernel drops it.
+// It would also let the tunnel reach the services listening on 127.0.0.1:
+// APPVPN_IN must be in place first. The setting disappears with the interface.
+func allowLoopbackDNS() error {
+	err := os.WriteFile("/proc/sys/net/ipv4/conf/"+tunnelIf+"/route_localnet", []byte("1"), 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // tunnel down
+	}
+	return err
 }
 
 // hasIPv6 is false when the kernel runs without IPv6: ip6tables fails then,

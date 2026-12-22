@@ -144,10 +144,7 @@ func (m *Manager) applyRulesLocked() {
 		removeRouting()
 		return
 	}
-	dns, err := netip.ParseAddr(m.status.DNS)
-	if err != nil {
-		dns = netip.MustParseAddr(nordDNS)
-	}
+	dns, _ := netip.ParseAddr(m.status.DNS) // invalid: tunnel down
 	if err := applyRouting(uids); err != nil {
 		log.Print(err)
 	}
