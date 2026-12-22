@@ -83,6 +83,7 @@ func New(opts Options) (*Manager, error) {
 		},
 		status: Status{State: StateDisconnected},
 	}
+	removeStaleTemps(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
 	m.cfg = cfg
 	return m, err
