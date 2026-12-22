@@ -192,7 +192,7 @@ func (l lab) apply(killSwitch bool, dns string, uids ...int) {
 	l.t.Helper()
 	addr, _ := netip.ParseAddr(dns)
 	fr := firewallRules{uids: uids, dns: addr, killSwitch: killSwitch, blockIPv6: killSwitch}
-	if err := errors.Join(applyFirewall(fr), applyRouting(uids, killSwitch)); err != nil {
+	if err := applyRules(fr); err != nil {
 		l.t.Fatal(err)
 	}
 }
@@ -205,6 +205,15 @@ func (l lab) expect(when string, uid int, network, addr, want string) {
 	}
 	if string(out) != want {
 		l.t.Errorf("%s: uid %d, %s %s: got %q, want %q", when, uid, network, addr, out, want)
+	}
+}
+
+// route6 checks whether the routing alone lets uid reach an IPv6 address.
+func (l lab) route6(when string, uid int, addr string, want bool) {
+	l.t.Helper()
+	out, err := exec.Command("ip", "-6", "route", "get", addr, "uid", strconv.Itoa(uid)).CombinedOutput()
+	if (err == nil) != want {
+		l.t.Errorf("%s: uid %d, route to %s: %v, %s", when, uid, addr, err, out)
 	}
 }
 
@@ -227,6 +236,7 @@ func newLab(t *testing.T) lab {
 	l.sh("ip addr add 192.168.1.2/24 dev home0")
 	l.sh(fmt.Sprintf("nsenter -t %d -n sh -ec 'ip addr add 192.168.1.1/24 dev peer0; ip addr add 1.1.1.1/32 dev lo; ip addr add 10.2.0.1/32 dev lo; ip addr add 103.86.96.100/32 dev lo'", home))
 	l.sh("ip route add default via 192.168.1.1")
+	l.sh("ip -6 addr add 2001:db8:1::2/64 dev home0 nodad; ip -6 route add default via 2001:db8:1::1")
 	l.provider = l.namespace("tunnel", "setup0")
 	l.sh("ip link del setup0")
 	t.Cleanup(func() { Cleanup(); l.sh("ip link del home0") })
@@ -273,10 +283,11 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 		t.Errorf("connection from the tunnel: got %q", out)
 	}
 
-	before := l.sh("iptables-save | grep APPVPN; ip6tables-save | grep APPVPN; ip rule; ip route show table 5180; ip route show table 5181")
-	before = stripCounters(before)
+	const show = "iptables-save | grep APPVPN; ip6tables-save | grep APPVPN; ip rule; ip -6 rule; " +
+		"ip route show table 5180; ip route show table 5181; ip -6 route show table 5182"
+	before := stripCounters(l.sh(show))
 	l.apply(true, "10.2.0.1", appUID)
-	if after := stripCounters(l.sh("iptables-save | grep APPVPN; ip6tables-save | grep APPVPN; ip rule; ip route show table 5180; ip route show table 5181")); after != before {
+	if after := stripCounters(l.sh(show)); after != before {
 		t.Errorf("applying twice changes the rules:\n%s\nthen:\n%s", before, after)
 	}
 
@@ -330,8 +341,14 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	}
 	l.expect("unreachable route alone", appUID, "udp4", "1.1.1.1:80", "blocked")
 	l.expect("unreachable route alone", appUID, "udp4", "192.168.1.1:53", "blocked")
+	l.route6("unreachable route alone", appUID, "2001:db8:ffff::1", false)
+	l.route6("unreachable route alone", otherUID, "2001:db8:ffff::1", true)
+	for _, local := range []string{"::1", "2001:db8:1::2", "2001:db8:1::1"} {
+		l.route6("unreachable route alone", appUID, local, true)
+	}
 
 	l.apply(false, "", appUID)
+	l.route6("kill switch off", appUID, "2001:db8:ffff::1", true)
 	l.expect("kill switch off, tunnel down", appUID, "udp4", "1.1.1.1:80", "home")
 	l.expect("kill switch off, tunnel down", appUID, "udp4", "192.168.1.1:53", "home")
 	l.tunnelUp()
@@ -343,7 +360,7 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	if err := Cleanup(); err != nil {
 		t.Error(err)
 	}
-	if left := l.sh("iptables-save; ip6tables-save; ip rule; ip route show table all"); strings.Contains(left, "APPVPN") || strings.Contains(left, "518") {
+	if left := l.sh("iptables-save; ip6tables-save; ip rule; ip -6 rule; ip route show table all; ip -6 route show table all"); strings.Contains(left, "APPVPN") || strings.Contains(left, "518") {
 		t.Errorf("left after the cleanup:\n%s", left)
 	}
 	if !strings.Contains(l.sh("ip rule"), "5099:\tfrom all fwmark 0x1/0xff lookup 100") {

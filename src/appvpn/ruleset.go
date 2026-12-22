@@ -50,10 +50,10 @@ type firewallRules struct {
 	killSwitch bool
 	blockIPv6  bool
 
-	// Set by applyFirewall.
-	tunnel        string // tunnel interface
-	encryptedMark string // mark of the tunnel's own packets
-	prefixes6     []string
+	// Set by applyRules and applyFirewall.
+	tunnel        string   // tunnel interface
+	encryptedMark string   // mark of the tunnel's own packets
+	prefixes6     []string // the home network's global IPv6 prefixes
 }
 
 // ruleset returns the iptables-restore input (cmd "iptables" or "ip6tables")

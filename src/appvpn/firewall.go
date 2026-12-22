@@ -12,6 +12,27 @@ import (
 	"strings"
 )
 
+// applyRules sets the firewall, then the routing. The firewall first: it
+// blocks what the routing does not send to the tunnel.
+func applyRules(fr firewallRules) error {
+	if !hasIPv6() {
+		return errors.Join(applyFirewall(fr), applyRouting(fr.uids, fr.killSwitch))
+	}
+	var err error
+	fr.prefixes6, err = localPrefixes6()
+	return errors.Join(err, applyFirewall(fr), applyRouting(fr.uids, fr.killSwitch),
+		applyRouting6(fr.uids, fr.killSwitch, fr.prefixes6))
+}
+
+// removeRules deletes all that applyRules sets.
+func removeRules() error {
+	err := errors.Join(removeFirewall(), removeRouting())
+	if hasIPv6() {
+		err = errors.Join(err, removeRouting6())
+	}
+	return err
+}
+
 // applyFirewall replaces the content of our chains, one transaction per
 // table: the apps are never without their rules. On failure the previous
 // rules stay in place.
@@ -24,9 +45,6 @@ func applyFirewall(fr firewallRules) error {
 		b.add(allowLoopbackDNS())
 	}
 	if hasIPv6() {
-		var err error
-		fr.prefixes6, err = localPrefixes6()
-		b.add(err)
 		b.add(loadRules("ip6tables", fr))
 	}
 	return b.err()
@@ -76,9 +94,9 @@ func hasIPv6() bool {
 // no jump left: iptables refuses to delete a chain still in use.
 func removeFirewall() error {
 	var b batch
-	ipv6 := hasIPv6()
+	kernel6 := hasIPv6()
 	for _, c := range chains {
-		if c.cmd == "ip6tables" && !ipv6 {
+		if c.cmd == "ip6tables" && !kernel6 {
 			continue
 		}
 		found, err := exists(c.cmd, "-t", c.table, "-S", c.name)
@@ -128,7 +146,7 @@ func localPrefixes6() ([]string, error) {
 
 // Cleanup removes the tunnel, the routing rules and the firewall chains.
 func Cleanup() error {
-	err := errors.Join(removeFirewall(), removeRouting())
+	err := removeRules()
 	tunnelDown()
 	return err
 }

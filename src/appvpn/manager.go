@@ -201,17 +201,14 @@ func (m *Manager) applyRulesLocked() (err error) {
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
 	if !m.cfg.signedIn() {
-		err = errors.Join(removeFirewall(), removeRouting())
+		err = removeRules()
 		if err != nil {
 			log.Printf("network rules: %v", err)
 		}
 		return err
 	}
 	dns, _ := netip.ParseAddr(m.status.DNS) // invalid: tunnel down
-	// The firewall first: it blocks what the routing does not send to the tunnel.
-	err = errors.Join(
-		applyFirewall(firewallRules{uids: uids, dns: dns, killSwitch: m.cfg.KillSwitch, blockIPv6: m.cfg.BlockIPv6}),
-		applyRouting(uids, m.cfg.KillSwitch))
+	err = applyRules(firewallRules{uids: uids, dns: dns, killSwitch: m.cfg.KillSwitch, blockIPv6: m.cfg.BlockIPv6})
 	if err != nil {
 		log.Printf("network rules: %v", err)
 	}

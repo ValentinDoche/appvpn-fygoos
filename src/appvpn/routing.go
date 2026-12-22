@@ -14,12 +14,17 @@ import (
 // there if the kernel reroutes after the DNS rewrite. With the
 // kill switch, both tables end with an "unreachable" default route: without a
 // tunnel, the lookup stops there instead of going on to the main table.
+//
+// IPv6, which the tunnel does not carry: with the kill switch, a rule per app
+// leads to blockTable6, "throw" routes for the local prefixes and an
+// "unreachable" default. It holds without ip6tables.
 const (
-	appsTable = "5180"
-	dnsTable  = "5181"
-	appsPrio  = "5100"
-	dnsPrio   = "5099" // before Tailscale's rules (5210 and up)
-	dnsMark   = "0x5c0/0xfff"
+	appsTable   = "5180"
+	dnsTable    = "5181"
+	blockTable6 = "5182" // IPv6 only
+	appsPrio    = "5100"
+	dnsPrio     = "5099" // before Tailscale's rules (5210 and up)
+	dnsMark     = "0x5c0/0xfff"
 	// barrierMetric puts the unreachable route behind the tunnel's (metric 0).
 	barrierMetric = "4278198272"
 	// probeMark is set by App VPN's own public IP check: it may use the
@@ -46,13 +51,52 @@ func applyRouting(uids []int, killSwitch bool) error {
 			removeBarrier(table)
 		}
 	}
-	b.add(updateRules(wantedRules(uids)))
+	b.add(updateRules(ipv4, wantedRules(uids)))
 	return b.err()
 }
 
-// removeRouting deletes our rules and routes, and nothing else.
+// applyRouting6 sets or removes the IPv6 barrier. The table is complete before
+// the first rule leads to it: local IPv6 is not cut.
+func applyRouting6(uids []int, killSwitch bool, prefixes []string) error {
+	if !killSwitch {
+		return removeRouting6()
+	}
+	var b batch
+	b.run("ip", ipv6, "route", "replace", "unreachable", "default", "metric", barrierMetric, "table", blockTable6)
+	local := slices.Concat(localNetworks6, prefixes)
+	for _, n := range local {
+		b.run("ip", ipv6, "route", "replace", "throw", n, "table", blockTable6)
+	}
+	out, err := output("", "ip", ipv6, "route", "show", "table", blockTable6)
+	b.add(err)
+	for _, n := range staleThrows(out, local) { // the home prefix changed
+		b.run("ip", ipv6, "route", "del", "throw", n, "table", blockTable6)
+	}
+	b.add(updateRules(ipv6, wantedRules6(uids)))
+	return b.err()
+}
+
+// staleThrows returns the "throw" routes shown by "ip -6 route show" that are
+// not wanted any more.
+func staleThrows(out string, want []string) []string {
+	var stale []string
+	for _, line := range strings.Split(out, "\n") {
+		if f := strings.Fields(line); len(f) > 1 && f[0] == "throw" && !slices.Contains(want, f[1]) {
+			stale = append(stale, f[1])
+		}
+	}
+	return stale
+}
+
+func removeRouting6() error {
+	err := updateRules(ipv6, nil)
+	remove("ip", ipv6, "route", "flush", "table", blockTable6)
+	return err
+}
+
+// removeRouting deletes our IPv4 rules and routes, and nothing else.
 func removeRouting() error {
-	err := updateRules(nil)
+	err := updateRules(ipv4, nil)
 	for _, n := range localNetworks {
 		remove("ip", "route", "del", "throw", n, "table", appsTable)
 	}
@@ -65,14 +109,14 @@ func removeBarrier(table string) {
 	remove("ip", "route", "del", "unreachable", "default", "metric", barrierMetric, "table", table)
 }
 
-// updateRules adds the missing rules, then deletes our stale ones.
-func updateRules(want []ipRule) error {
-	out, err := output("", "ip", "-4", "rule", "show")
+// updateRules adds the missing rules of a family, then deletes our stale ones.
+func updateRules(family string, want []ipRule) error {
+	out, err := output("", "ip", family, "rule", "show")
 	if err != nil {
 		return err
 	}
 	var b batch
-	add, del := diffRules(parseRules(out), want)
+	add, del := diffRules(parseRules(family, out), want)
 	for _, r := range add {
 		b.run("ip", r.args("add")...)
 	}
@@ -82,11 +126,17 @@ func updateRules(want []ipRule) error {
 	return b.err()
 }
 
+// Families, as options of ip.
+const (
+	ipv4 = "-4"
+	ipv6 = "-6"
+)
+
 // ipRule is an "ip rule" in one of the forms App VPN adds. Empty: not set.
-type ipRule struct{ prio, fwmark, uidrange, proto, dport, table string }
+type ipRule struct{ family, prio, fwmark, uidrange, proto, dport, table string }
 
 func (r ipRule) args(action string) []string {
-	args := []string{"-4", "rule", action, "priority", r.prio}
+	args := []string{r.family, "rule", action, "priority", r.prio}
 	for _, f := range [][2]string{{"fwmark", r.fwmark}, {"uidrange", r.uidrange}, {"ipproto", r.proto}, {"dport", r.dport}} {
 		if f[1] != "" {
 			args = append(args, f[0], f[1])
@@ -97,37 +147,47 @@ func (r ipRule) args(action string) []string {
 
 func wantedRules(uids []int) []ipRule {
 	rules := []ipRule{
-		{prio: dnsPrio, fwmark: dnsMark, table: dnsTable},
-		{prio: dnsPrio, fwmark: probeMarkStr, table: dnsTable},
+		{family: ipv4, prio: dnsPrio, fwmark: dnsMark, table: dnsTable},
+		{family: ipv4, prio: dnsPrio, fwmark: probeMarkStr, table: dnsTable},
 	}
 	for _, uid := range uniqueUIDs(uids) {
 		r := strconv.Itoa(uid) + "-" + strconv.Itoa(uid)
 		for _, proto := range protocols {
-			rules = append(rules, ipRule{prio: dnsPrio, uidrange: r, proto: proto, dport: "53", table: dnsTable})
+			rules = append(rules, ipRule{family: ipv4, prio: dnsPrio, uidrange: r, proto: proto, dport: "53", table: dnsTable})
 		}
-		rules = append(rules, ipRule{prio: appsPrio, uidrange: r, table: appsTable})
+		rules = append(rules, ipRule{family: ipv4, prio: appsPrio, uidrange: r, table: appsTable})
 	}
 	return rules
 }
 
-// parseRules returns our rules among the output of "ip rule show", such as
+func wantedRules6(uids []int) []ipRule {
+	var rules []ipRule
+	for _, uid := range uniqueUIDs(uids) {
+		r := strconv.Itoa(uid) + "-" + strconv.Itoa(uid)
+		rules = append(rules, ipRule{family: ipv6, prio: appsPrio, uidrange: r, table: blockTable6})
+	}
+	return rules
+}
+
+// parseRules returns our rules among the output of "ip rule show" for a
+// family, such as
 //
 //	5099:	from all uidrange 1001-1001 ipproto udp dport 53 lookup 5181
 //
 // A rule with any other field, priority or table belongs to other software.
-func parseRules(out string) []ipRule {
+func parseRules(family, out string) []ipRule {
 	var rules []ipRule
 	for _, line := range strings.Split(out, "\n") {
-		if r, err := parseRule(line); err == nil {
+		if r, err := parseRule(family, line); err == nil {
 			rules = append(rules, r)
 		}
 	}
 	return rules
 }
 
-func parseRule(line string) (ipRule, error) {
+func parseRule(family, line string) (ipRule, error) {
 	prio, rest, _ := strings.Cut(line, ":")
-	r := ipRule{prio: strings.TrimSpace(prio)}
+	r := ipRule{family: family, prio: strings.TrimSpace(prio)}
 	f := strings.Fields(rest)
 	if len(f)%2 != 0 {
 		return r, fmt.Errorf("not our rule: %q", line)
@@ -149,11 +209,15 @@ func parseRule(line string) (ipRule, error) {
 			return r, fmt.Errorf("not our rule: %q", line)
 		}
 	}
-	dns := r.prio == dnsPrio && r.table == dnsTable
+	dns := family == ipv4 && r.prio == dnsPrio && r.table == dnsTable
+	table := appsTable
+	if family == ipv6 {
+		table = blockTable6
+	}
 	switch {
 	case dns && r.fwmark != "" && r.uidrange == "" && r.proto == "" && r.dport == "":
 	case dns && r.fwmark == "" && r.uidrange != "" && r.proto != "" && r.dport == "53":
-	case r.prio == appsPrio && r.table == appsTable && r.fwmark == "" && r.uidrange != "" && r.proto == "" && r.dport == "":
+	case r.prio == appsPrio && r.table == table && r.fwmark == "" && r.uidrange != "" && r.proto == "" && r.dport == "":
 	default:
 		return r, fmt.Errorf("not our rule: %q", line)
 	}

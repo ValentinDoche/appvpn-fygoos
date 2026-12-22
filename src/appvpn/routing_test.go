@@ -29,9 +29,12 @@ const ourRules = `5099:	from all fwmark 0x5c0/0xfff lookup 5181
 5100:	from all uidrange 1001-1001 lookup 5180
 `
 
+// ourRules6: the same for "ip -6 rule show".
+const ourRules6 = "5100:	from all uidrange 1001-1001 lookup 5182\n"
+
 // changes prints the "ip" commands that bring the rules shown to want.
-func changes(shown string, want []ipRule) string {
-	add, del := diffRules(parseRules(shown), want)
+func changes(family, shown string, want []ipRule) string {
+	add, del := diffRules(parseRules(family, shown), want)
 	var b strings.Builder
 	for _, r := range add {
 		b.WriteString("ip " + strings.Join(r.args("add"), " ") + "\n")
@@ -44,35 +47,56 @@ func changes(shown string, want []ipRule) string {
 
 func TestRuleChangesMatchTheGoldenFile(t *testing.T) {
 	for name, c := range map[string]struct {
-		shown string
-		want  []ipRule
+		family string
+		shown  string
+		want   []ipRule
 	}{
-		"first_start_two_apps":  {otherRules, wantedRules([]int{1002, 1001})},
-		"no_apps":               {otherRules, wantedRules(nil)},
-		"one_app_replaced":      {otherRules + ourRules, wantedRules([]int{1002})},
-		"one_app_added":         {otherRules + ourRules, wantedRules([]int{1001, 1002})},
-		"everything_removed":    {otherRules + ourRules, nil},
-		"duplicate_rule_erased": {ourRules + ourRules, wantedRules([]int{1001})},
+		"first_start_two_apps":      {ipv4, otherRules, wantedRules([]int{1002, 1001})},
+		"no_apps":                   {ipv4, otherRules, wantedRules(nil)},
+		"one_app_replaced":          {ipv4, otherRules + ourRules, wantedRules([]int{1002})},
+		"one_app_added":             {ipv4, otherRules + ourRules, wantedRules([]int{1001, 1002})},
+		"everything_removed":        {ipv4, otherRules + ourRules, nil},
+		"duplicate_rule_erased":     {ipv4, ourRules + ourRules, wantedRules([]int{1001})},
+		"ipv6_first_start_two_apps": {ipv6, otherRules, wantedRules6([]int{1002, 1001})},
+		"ipv6_one_app_replaced":     {ipv6, otherRules + ourRules6, wantedRules6([]int{1002})},
+		"ipv6_everything_removed":   {ipv6, otherRules + ourRules6, nil},
 	} {
-		t.Run(name, func(t *testing.T) { golden(t, "rules_"+name+".txt", changes(c.shown, c.want)) })
+		t.Run(name, func(t *testing.T) { golden(t, "rules_"+name+".txt", changes(c.family, c.shown, c.want)) })
 	}
 }
 
 func TestNothingChangesWhenTheRulesAreAlreadyThere(t *testing.T) {
-	if got := changes(otherRules+ourRules, wantedRules([]int{1001, 1001})); got != "" {
+	got := changes(ipv4, otherRules+ourRules, wantedRules([]int{1001, 1001})) +
+		changes(ipv6, otherRules+ourRules6, wantedRules6([]int{1001, 1001}))
+	if got != "" {
 		t.Errorf("unexpected changes:\n%s", got)
 	}
 }
 
+func TestOnlyTheLocalIPv6PrefixesThatAreGoneAreForgotten(t *testing.T) {
+	const shown = `throw 2001:db8:1::/64 dev lo metric 1024 error -11 pref medium
+throw 2001:db8:2::/64 dev lo metric 1024 error -11 pref medium
+throw fe80::/10 dev lo metric 1024 error -11 pref medium
+throw fc00::/7 dev lo metric 1024 error -11 pref medium
+unreachable default dev lo metric 4278198272 error -113 pref medium
+`
+	got := staleThrows(shown, slices.Concat(localNetworks6, []string{"2001:db8:2::/64"}))
+	if !slices.Equal(got, []string{"2001:db8:1::/64"}) {
+		t.Errorf("stale = %v", got)
+	}
+}
+
 func TestRulesOfOtherSoftwareAreNeverOurs(t *testing.T) {
-	if got := parseRules(otherRules); len(got) != 0 {
-		t.Errorf("taken for ours: %+v", got)
+	for _, family := range []string{ipv4, ipv6} {
+		if got := parseRules(family, otherRules); len(got) != 0 {
+			t.Errorf("%s: taken for ours: %+v", family, got)
+		}
 	}
 }
 
 func TestProtocolNumbersAreRecognisedWithoutEtcProtocols(t *testing.T) {
 	numbers := strings.NewReplacer("ipproto udp", "ipproto ipproto-17", "ipproto tcp", "ipproto 6").Replace(ourRules)
-	if !slices.Equal(parseRules(numbers), parseRules(ourRules)) {
-		t.Errorf("got %+v", parseRules(numbers))
+	if got := parseRules(ipv4, numbers); !slices.Equal(got, parseRules(ipv4, ourRules)) {
+		t.Errorf("got %+v", got)
 	}
 }
