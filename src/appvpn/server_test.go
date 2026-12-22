@@ -179,15 +179,26 @@ func TestStateIsReadableWithAndWithoutPrefix(t *testing.T) {
 	}
 }
 
-func TestThePageHasAContentSecurityPolicy(t *testing.T) {
+func TestEveryResponseHasTheSecurityHeaders(t *testing.T) {
 	srv, _ := testServer(t, fromFygoOS)
-	resp, err := http.Get(srv.URL + testPrefix + "/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
-		t.Errorf("code %d, CSP %q", resp.StatusCode, resp.Header.Get("Content-Security-Policy"))
+	for path, want := range map[string]int{
+		testPrefix:                http.StatusMovedPermanently,
+		testPrefix + "/":          http.StatusOK,
+		testPrefix + "/app.js":    http.StatusOK,
+		testPrefix + "/none":      http.StatusNotFound,
+		testPrefix + "/api/state": http.StatusForbidden, // no admin header
+	} {
+		resp := request(t, http.MethodGet, srv.URL+path)
+		if resp.StatusCode != want {
+			t.Errorf("%s: code %d, want %d", path, resp.StatusCode, want)
+		}
+		csp := resp.Header.Get("Content-Security-Policy")
+		if !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'self'") {
+			t.Errorf("%s: CSP %q", path, csp)
+		}
+		if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("Referrer-Policy") != "no-referrer" {
+			t.Errorf("%s: headers %v", path, resp.Header)
+		}
 	}
 }
 
