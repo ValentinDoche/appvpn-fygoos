@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -95,13 +96,14 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		cfg        Config
 		code, text string
 	}
+	provider := "NordVPN" // as the design writes it in these sentences
 	check := func(where string, list []sentence, message func(error, Config) string) {
 		t.Helper()
 		for _, c := range list {
 			if got := message(c.err, c.cfg); got != c.text || errorCode(c.err) != c.code {
 				t.Errorf("%s, %v: %q %q, want %q %q", where, c.err, errorCode(c.err), got, c.code, c.text)
 			}
-			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules).Replace(c.text)
+			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules, "NordVPN", provider).Replace(c.text)
 			if errors.Is(c.err, ErrTunnelKept) {
 				_, written, _ = strings.Cut(written, ". ")
 			}
@@ -153,6 +155,7 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{ErrNoServer, nord, "no_server", "No server is available now. App VPN keeps trying."},
 		{errNoHandshake, nord, "no_handshake", "The VPN server does not answer. App VPN keeps trying."},
 		{errNoHandshake, file, "no_handshake", "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."},
+		{ErrUnknownProvider, nord, "bad_request", "This provider is not supported. Choose NordVPN or a WireGuard file."},
 		{errTunnelLost, nord, "", "The VPN connection was lost. App VPN keeps trying."},
 		{errors.New("x"), nord, "", "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."},
 	}...), userMessage)
@@ -165,8 +168,9 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		func(error, Config) string { return textConfigLost })
 	check("rules, in the state", []sentence{{ErrRulesFailed, nord, "rules_failed", rules}}, func(error, Config) string { return textRulesFailed })
 
+	provider = "{provider}"
 	m := connectedManager(t, nord)
-	countries := func(error, Config) string { return m.countriesMessage() }
+	countries := func(err error, _ Config) string { return m.countriesMessage(err) }
 	check("countries, connected", []sentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not send the list. Your current connection is not affected."}}, countries)
 	m.status.State = StateError
 	check("countries, down", []sentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not send the list. Check the internet connection of your NAS, or try again later."}}, countries)
@@ -241,6 +245,13 @@ func TestOnlyTheEndOfALongTokenIsShown(t *testing.T) {
 		cfg.Token = token
 		if got := cfg.account().TokenEnd; got != want {
 			t.Errorf("%d characters: %q, want %q", len(token), got, want)
+		}
+	}
+	for _, p := range registry { // a key or a password is not a token
+		cfg := oneApp()
+		cfg.Provider, cfg.Token = p.id, strings.Repeat("a", 60)+"wxyz"
+		if got := cfg.account().TokenEnd; (got != "") != (p.sign == signToken) {
+			t.Errorf("%s: %q", p.id, got)
 		}
 	}
 	if defaultConfig().account() != nil {
@@ -457,6 +468,193 @@ func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
 		m.wg.Wait()
 		if cfg, err := loadConfig(m.opts.StateDir); err != nil || cfg.ConfName != c.want || cfg.Version != 1 {
 			t.Errorf("%s: name %q, version %d, err %v", c.provider, cfg.ConfName, cfg.Version, err)
+		}
+	}
+}
+
+func TestTheNameOfTheFileIsCleanedAtSignIn(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+	if err := m.SignIn(context.Background(), ProviderWireGuard, Credentials{Conf: "c", ConfName: "C:\\Users\\me\\fr\u202e.conf"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.View().Account.FileName; got != "fr.conf" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestTheSameFileUnderAnotherNameIsNotAnotherAccount(t *testing.T) {
+	cfg := oneApp()
+	cfg.Provider, cfg.Credentials = ProviderWireGuard, Credentials{Conf: "same", ConfName: "old.conf"}
+	for conf, kept := range map[string]bool{"same": true, "other": false} {
+		m, net := fakeManager(t, cfg)
+		m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+		m.connect()
+		m.wg.Wait()
+		m.lastLeak = &LastLeak{}
+		net.change(func() { net.providerErr = ErrProviderDown }) // so that only a kept tunnel stays
+		if err := m.SignIn(context.Background(), ProviderWireGuard, Credentials{Conf: conf, ConfName: "new.conf"}); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if v := m.View(); (v.LastLeak != nil) != kept || (v.Last != nil) != kept || (v.Status.State == StateConnected) != kept || v.Account.FileName != "new.conf" {
+			t.Errorf("%s: last %+v, leak %+v, status %+v, account %+v", conf, v.Last, v.LastLeak, v.Status, v.Account)
+		}
+	}
+}
+
+func TestTheSentencesNameTheProviderInUse(t *testing.T) {
+	cfg := oneApp()
+	cfg.Provider = "surfshark"
+	limited := &rateLimitError{12 * time.Second}
+	for _, c := range []struct{ got, want string }{
+		{userMessage(ErrBadCredentials, cfg), "Surfshark refused your token. Update it to connect again."},
+		{userMessage(limited, cfg), "Surfshark received too many requests."},
+		{userMessage(ErrProviderDown, cfg), "The request to Surfshark failed. Check the internet connection of your NAS."},
+		{actionMessage(ErrBadCredentials, cfg), "Surfshark did not accept this token. Check it or create a new one."},
+		{actionMessage(limited, cfg), "Surfshark received too many requests. Try again in 12 s."},
+		{actionMessage(&rateLimitError{}, cfg), "Surfshark received too many requests. Try again later."},
+		{actionMessage(fmt.Errorf("%w: %w", ErrTunnelKept, limited), cfg), "Surfshark received too many requests. Your current connection is kept."},
+	} {
+		if c.got != c.want {
+			t.Errorf("got %q, want %q", c.got, c.want)
+		}
+	}
+	m, _ := fakeManager(t, cfg)
+	if got := m.countriesMessage(ErrProviderDown); !strings.HasPrefix(got, "Surfshark did not send the list. Check") {
+		t.Errorf("countries: %q", got)
+	}
+	if v := m.View(); v.ProviderName != "Surfshark" || v.Providers != nil || v.Account.TokenEnd != "" {
+		t.Errorf("state: %+v, account %+v", v, v.Account)
+	}
+}
+
+func TestTheStateHasTheChoicesSignedOutAndTheNameSignedIn(t *testing.T) {
+	m, _ := fakeManager(t, oneApp().withoutCredentials())
+	if v := m.View(); len(v.Providers) == 0 || !slices.Equal(v.Providers, providerChoices(m.providers)) || v.ProviderName != "" {
+		t.Errorf("signed out: choices %+v, name %q", v.Providers, v.ProviderName)
+	}
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := m.View(); v.Providers != nil || v.ProviderName != "NordVPN" {
+		t.Errorf("signed in: choices %+v, name %q", v.Providers, v.ProviderName)
+	}
+}
+
+func TestARefusedSignInNamesTheProviderThatWasAsked(t *testing.T) {
+	signedOut := oneApp().withoutCredentials()
+	other := oneApp()
+	other.Provider = ProviderWireGuard
+	for name, cfg := range map[string]Config{"signed out": signedOut, "signed in with a file": other} {
+		m, _ := fakeManager(t, cfg)
+		m.providers[ProviderNordVPN] = refusingProvider{ErrBadCredentials}
+		code, body := post(t, managerServer(t, m), "signin", `{"provider":"nordvpn","token":"x"}`)
+		if want := `{"error":"NordVPN did not accept this token. Check it or create a new one.","code":"bad_credentials"}`; code != http.StatusBadRequest || strings.TrimSpace(body) != want {
+			t.Errorf("%s: %d %s", name, code, body)
+		}
+	}
+}
+
+// leavingProvider answers no countries, after the user signed out.
+type leavingProvider struct {
+	refusingProvider
+	leave func() error
+}
+
+func (p leavingProvider) Countries(context.Context) ([]Country, error) {
+	return nil, errors.Join(ErrProviderDown, p.leave())
+}
+
+func TestAListThatFailsAfterASignOutNamesTheProviderThatWasAsked(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.providers[ProviderNordVPN] = leavingProvider{leave: m.SignOut}
+	resp := request(t, http.MethodGet, managerServer(t, m).URL+"/api/countries", "true")
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"error":"NordVPN did not send the list. Check the internet connection of your NAS, or try again later.","code":"provider_down"}`
+	if resp.StatusCode != http.StatusBadGateway || strings.TrimSpace(string(body)) != want || m.config().signedIn() {
+		t.Errorf("%d %s", resp.StatusCode, body)
+	}
+}
+
+func TestAProviderThatDoesNotWorkYetIsRefusedLikeAnUnknownOne(t *testing.T) {
+	m, net := fakeManager(t, oneApp().withoutCredentials())
+	m.providers = newProviders(http.DefaultClient)
+	srv := managerServer(t, m)
+	ids := []string{"unknown", ""}
+	for _, p := range registry {
+		if _, ok := m.providers[p.id]; !ok {
+			ids = append(ids, p.id)
+		}
+	}
+	if len(ids) != 9 {
+		t.Fatalf("refused: %q", ids)
+	}
+	for _, id := range ids {
+		if err := m.SignIn(context.Background(), id, Credentials{Token: "x", Conf: "x"}); !errors.Is(err, ErrUnknownProvider) {
+			t.Errorf("%q: %v", id, err)
+		}
+		code, body := post(t, srv, "signin", `{"provider":"`+id+`","token":"x","conf":"x"}`)
+		if want := `{"error":"This provider is not supported. Choose NordVPN or a WireGuard file.","code":"bad_request"}`; code != http.StatusBadRequest || strings.TrimSpace(body) != want {
+			t.Errorf("%q: %d %s", id, code, body)
+		}
+	}
+	if m.config().signedIn() {
+		t.Error("signed in")
+	}
+	expectCalls(t, "refused", net.take())
+	// The sentence names what can be chosen.
+	for id := range m.providers {
+		if text := actionMessage(ErrUnknownProvider, Config{}); !strings.Contains(text, findProvider(id).name) {
+			t.Errorf("%s is not in %q", id, text)
+		}
+	}
+}
+
+func TestASavedProviderThatIsNotKnownIsNotTriedAgainAndTheAppsStayBlocked(t *testing.T) {
+	cfg := oneApp()
+	cfg.Provider = "newer"
+	m, net := fakeManager(t, cfg)
+	m.connect()
+	m.wg.Wait()
+	v := m.View()
+	if st := v.Status; st.State != StateError || st.Code != "bad_request" || st.Error != "This provider is not supported. Choose NordVPN or a WireGuard file." || !st.RetryAt.IsZero() {
+		t.Errorf("status %+v", st)
+	}
+	if v.Protection != "blocked" || v.ProviderName != "newer" {
+		t.Errorf("protection %s, name %q", v.Protection, v.ProviderName)
+	}
+	expectCalls(t, "connect", net.take(), blocked, "tunnel down", blocked)
+	for _, later := range []time.Duration{0, time.Minute, 24 * time.Hour} {
+		if m.tick(time.Now().Add(later), true) {
+			t.Errorf("tried again after %s", later)
+		}
+		expectCalls(t, "check", net.take(), blocked)
+	}
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	m.wg.Wait()
+	if st := m.View().Status; st.State != StateConnected {
+		t.Errorf("after a sign-in: %+v", st)
+	}
+}
+
+func TestASignInWithAnotherProviderForgetsTheLocation(t *testing.T) {
+	cfg := oneApp()
+	cfg.Country, cfg.City = "FR", "Paris"
+	m, _ := fakeManager(t, cfg)
+	m.providers["surfshark"] = m.providers[ProviderNordVPN]
+	for _, c := range []struct{ provider, country string }{{ProviderNordVPN, "FR"}, {"surfshark", ""}} {
+		if err := m.SignIn(context.Background(), c.provider, Credentials{Token: "new"}); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if v := m.View(); v.Country != c.country || v.Provider != c.provider {
+			t.Errorf("%s: %q %q", c.provider, v.Country, v.City)
 		}
 	}
 }

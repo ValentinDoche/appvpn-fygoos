@@ -46,15 +46,18 @@ Everything comes from the tokens at the top of `base.css`. No colour, radius, ga
 
 | Token | Values |
 | --- | --- |
-| Radius `--r-s`, `--r-m`, `--r-l`, `--r-pill` | 8 (buttons, inputs, rows), 10 (notices, options, tiles of the sidebar), 12 (cards, banner), pill (chips, switches) |
+| Radius `--r-s`, `--r-m`, `--r-l`, `--r-pill` | 8 (buttons, inputs, rows), 10 (notices, options, tiles of the sidebar), 12 (cards, banner, provider tiles), pill (chips, switches) |
 | Gap `--g-s`, `--g-m`, `--g-l` | 8 inside a component, 12 between components, 16 between cards |
 | Card padding `--pad-card` | 16 20, for every card, the sign-in form and the dialogs |
 | Font `--f-xs` to `--f-2xl` | 12 labels, 13 help and chips, 14 text, 16 card titles and verdict, 20 page, banner and dialog titles, 24 place |
 | Surfaces | `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
 
 - Icon strokes follow the size: 12 is 2.6, 16 and 18 are 2, 20 is 1.8, 22 is 2.2, 24 is 1.8, 26 is 2, 32 is 1.6. The warning triangle has one drawing: 12 in a chip, 16 in a field error or a row, 18 in a notice, 20 in a verdict, 22 in the banner.
+- Provider logos have two sizes: 40 in a tile, 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colour of the text beside them, and are hidden from screen readers. Letters, when there is no logo, have the same sizes.
+- Under the pointer, the edge of a button or an option becomes `--muted`. The two large zones of the sign-in, the provider tile and the file zone, take `--accent`.
+- "Soon" is not a disabled control: `--muted` text and a `--line` edge, no opacity. A real disabled control keeps its colours, with an opacity.
 - One icon per meaning: lock is "blocked", in the leak card too (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row. A verdict about an old test, or no test, has no icon.
-- The edge of a button, input, option or provider card is `--control`. `--line` is only for the edges of cards and the lines between rows, which carry no information.
+- The edge of a button, input, option or usable provider tile is `--control`. `--line` is only for the edges of cards and "Soon" tiles, and the lines between rows, which carry no information.
 - The button of a banner is always the main style, "Reconnect" too. On the red banner it is white.
 - A chosen switch that is disabled keeps an opacity of 0.7, so that "on" is still readable. Off is 0.55.
 
@@ -84,10 +87,10 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | Apps | Kill switch and IPv6 switches | Moved to Settings | They apply to all apps |
 | Apps | Intro sentence | Removed | Already absent from the shipped app. The full list needs the space |
 | Apps | No Docker group | Docker group, no switch | Docker apps are not supported yet |
-| Sign in | 9 provider tiles, 3x3 | 2 cards in the tile style, with one line of help | Only NordVPN and WireGuard files work |
+| Sign in | 9 provider tiles, 3x3, with letters | 5 square tiles in one row, with a logo and no help: NordVPN, WireGuard file, then 3 "Soon" | The other 4 need OpenVPN, which is not planned |
 | Sign in | Protocol selector | Removed | Only WireGuard exists |
 | Sign in | "Connect" | "Sign in", "Use this file" | Says what the button does |
-| Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch, setting row and badge | New in 0.4.0 |
+| Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch and setting row | New in 0.4.0 |
 
 The leak card holds a verdict and 4 rows, or a verdict and a sentence: both do not fit. `leak-blocked` is the only mix, with the sentence and 3 rows, without "Kill switch".
 
@@ -101,7 +104,7 @@ Each one can be accepted or refused alone. Contrast needed: 4.5 for text, 3 for 
 | Text on the accent, knob of a switch that is on (`--on-accent`) | Dark | `#FFFFFF` | `#111318` | 2.71 | 6.86 |
 | Switch off, empty radio (`--control`, was `--off`), on card | Light | `#C9CED6` | `#7F8794` | 1.58 | 3.62 |
 | Same | Dark | `#3A3F4A` | `#6F7787` | 1.60 | 3.75 |
-| Border of inputs, search, file zone, default buttons, options and provider cards (`--control`, was `--line`), on card | Light | `#E2E5EA` | `#7F8794` | 1.26 | 3.62 |
+| Border of inputs, search, file zone, default buttons, options and provider tiles (`--control`, was `--line`), on card | Light | `#E2E5EA` | `#7F8794` | 1.26 | 3.62 |
 | Same | Dark | `#2C313B` | `#6F7787` | 1.29 | 3.75 |
 | Neutral chip background (`--chip`, was `--bg`), muted text on it | Light | `#F4F5F7` | `#F0F2F5` | 5.56 | 5.41 |
 | Same | Dark | `#111318` | `#232730` | 7.76 | 6.25 |
@@ -142,6 +145,10 @@ WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios mea
 | Muted text on page | 5.56 | 7.76 |
 | Muted text on card | 6.07 | 7.04 |
 | Muted text on grey chip | 5.41 | 6.25 |
+| Logo and name of a "Soon" tile, and "Soon", on page | 5.56 | 7.76 |
+| Logo and name of a pressed tile (`--sel`) | 15.57 | 11.17 |
+| Edge of a tile under the pointer (`--accent`), on page | 4.74 | 6.86 |
+| Letters of a provider without a logo | 5.83 | 7.43 |
 | Muted text on selected row | 5.31 | 5.62 |
 | Text on the accent (main button) | 5.17 | 6.86 |
 | Link on card | 6.70 | 9.66 |
@@ -163,6 +170,6 @@ WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios mea
 
 The lowest text contrast found in the browser, on every state of the 6 pages, is 5.17 in light and 4.97 in dark.
 
-Under the threshold on purpose: `--line` on card (1.26 and 1.29), only for decorative lines, and disabled controls, exempt from AA. A disabled switch that is on still has 3.03 and 3.74.
+Under the threshold on purpose: `--line` on card (1.26 and 1.29) and on page (1.16 and 1.42, the edge of a "Soon" tile), only for decorative lines, and disabled controls, exempt from AA. A disabled switch that is on still has 3.03 and 3.74.
 
 To check again: for each colour, `c = v / 255`, linear `c / 12.92` up to 0.03928, else `((c + 0.055) / 1.055) ^ 2.4`; luminance `0.2126 R + 0.7152 G + 0.0722 B`; ratio `(lighter + 0.05) / (darker + 0.05)`.

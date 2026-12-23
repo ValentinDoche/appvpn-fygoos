@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"net/netip"
 	"path/filepath"
@@ -41,7 +40,7 @@ type Status struct {
 	Reconnecting bool      `json:"reconnecting"`
 	Error        string    `json:"error,omitempty"`
 	Code         string    `json:"code,omitempty"`    // class of the error
-	RetryAt      time.Time `json:"retryAt,omitzero"`  // next connection, in StateError
+	RetryAt      time.Time `json:"retryAt,omitzero"`  // next connection, in StateError; zero: none, see retryLaterLocked
 	Attempt      int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
 	Server       string    `json:"server,omitempty"`  // while connecting: the one tried now
 	Country      string    `json:"country,omitempty"`
@@ -105,18 +104,14 @@ type Manager struct {
 // are until the user signs in again. The users found in these rules then stay
 // protected until their apps are selected again.
 func New(opts Options) (*Manager, error) {
-	client := &http.Client{Timeout: 20 * time.Second}
 	m := &Manager{
-		opts:    opts,
-		version: unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
-		providers: map[string]Provider{
-			ProviderNordVPN:   newNordVPN(client),
-			ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
-		},
-		net:      kernel{},
-		publicIP: tunnelIP,
-		leakSlot: make(chan struct{}, 1),
-		status:   Status{State: StateDisconnected},
+		opts:      opts,
+		version:   unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
+		providers: newProviders(&http.Client{Timeout: 20 * time.Second}),
+		net:       kernel{},
+		publicIP:  tunnelIP,
+		leakSlot:  make(chan struct{}, 1),
+		status:    Status{State: StateDisconnected},
 	}
 	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
 	removeStaleTemps(opts.StateDir)

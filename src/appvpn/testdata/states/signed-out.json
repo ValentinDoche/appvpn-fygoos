@@ -3,6 +3,36 @@
   "signedIn": false,
   "protection": "none",
   "provider": "",
+  "providers": [
+    {
+      "id": "nordvpn",
+      "name": "NordVPN",
+      "sign": "token"
+    },
+    {
+      "id": "wireguard",
+      "name": "WireGuard file",
+      "sign": "file"
+    },
+    {
+      "id": "protonvpn",
+      "name": "Proton VPN",
+      "sign": "key",
+      "soon": true
+    },
+    {
+      "id": "surfshark",
+      "name": "Surfshark",
+      "sign": "key",
+      "soon": true
+    },
+    {
+      "id": "pia",
+      "name": "Private Internet Access",
+      "sign": "login",
+      "soon": true
+    }
+  ],
   "status": {
     "state": "disconnected",
     "reconnecting": false

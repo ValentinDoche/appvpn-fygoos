@@ -91,6 +91,8 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 			return m.tunnelLostLocked(now, err)
 		}
 		return false
+	case m.status.State == StateError && m.status.RetryAt.IsZero():
+		return false // trying again cannot help
 	}
 	return !now.Before(m.status.RetryAt)
 }

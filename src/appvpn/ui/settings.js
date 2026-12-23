@@ -1,13 +1,13 @@
 // Settings: the account, the options, the diagnostics and the version. The
 // texts are those of design/COPY.md, 3.8.
-import { changeError, esc, fieldError, fileButton, header, icon, isFile, notice, off } from "./parts.js";
+import { changeError, esc, fieldError, fileButton, header, icon, isFile, logo, notice, off, providerName, tokenHelp } from "./parts.js";
 import { fileChosen, killSwitchOffDialog, signOutDialog } from "./dialog.js";
 
 const REPOSITORY = "https://github.com/ValentinDoche/appvpn-fygoos";
 const COPIED_FOR = 3000;
 const NOT_DOWNLOADED = "The diagnostics could not be downloaded. Try again.";
 
-// refused: NordVPN does not take the saved token any more.
+// refused: the provider does not take the saved token any more.
 const refused = (state) => state.status.code === "bad_credentials" && !isFile(state);
 
 // ---------- Cards ----------
@@ -17,22 +17,24 @@ function card(name, title, body, kind = "") {
     `<h2 class="lbl" id="${name}-title">${title}</h2>${body}</section>`;
 }
 
+// cut is a text that may be too long for its line: the title has it whole.
+const cut = (tag, attrs, text) => `<${tag}${attrs} title="${esc(text)}">${esc(text)}</${tag}>`;
+
 function accountCard(state, ui) {
-  if (ui.settings.editing && !isFile(state)) return card("account", "Account", tokenForm(ui));
+  if (ui.settings.editing && !isFile(state)) return card("account", "Account", tokenForm(state, ui));
   const { tokenEnd, fileName } = state.account || {};
-  const [mono, name, saved, change] = isFile(state)
-    ? ["WG", "WireGuard file", fileName || "File saved",
-      fileButton(ui)]
-    : ["N", "NordVPN", tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
+  const [saved, change] = isFile(state)
+    ? [fileName || "File saved", fileButton(ui)]
+    : [tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
       `<button type="button" class="btn" data-action="update-token" data-key="update-token"${off(ui)}>Update token</button>`];
-  return card("account", "Account", `<div class="line"><span class="mono" aria-hidden="true">${mono}</span>` +
-    `<div class="grow who"><b>${name}</b><span class="muted small">${esc(saved)}</span></div>${change}` +
+  return card("account", "Account", `<div class="line">${logo(state.provider, providerName(state), 32)}` +
+    `<div class="grow who">${cut("b", "", providerName(state))}${cut("span", ' class="muted small"', saved)}</div>${change}` +
     `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off(ui)}>Sign out</button></div>`);
 }
 
 // What is typed stays in the field: it is never in ui, nor in this HTML.
-function tokenForm(ui) {
-  const { saving, tokenError } = ui.settings;
+function tokenForm(state, ui) {
+  const { saving, tokenError } = ui.settings, help = tokenHelp(state.provider);
   return '<form class="field" data-action="save-token" novalidate><label for="new-token">New access token</label>' +
     '<div class="line"><input class="input grow" id="new-token" type="password" autocomplete="off" spellcheck="false" data-action="new-token" data-key="new-token" ' +
     `aria-describedby="${tokenError ? "token-error " : ""}token-help"${tokenError ? ' aria-invalid="true"' : ""}${saving ? " readonly" : ""}>` +
@@ -40,7 +42,7 @@ function tokenForm(ui) {
     `${saving ? '<span class="busy spin" aria-hidden="true"></span>Checking…' : "Save"}</button>` +
     `<button type="button" class="btn" data-action="cancel-token" data-key="cancel-token"${saving ? " disabled" : ""}>Cancel</button></div>` +
     (saving ? '<span class="sr" data-live="polite">Checking the new token</span>' : "") + fieldError("token-error", tokenError) +
-    '<p class="help" id="token-help">Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p></form>';
+    `<p class="help" id="token-help">Your apps and location stay the same.${help ? " " + help : ""}</p></form>`;
 }
 
 function option(ui, key, title, text, on, locked = false) {
@@ -100,7 +102,7 @@ async function saveToken(form, ctx) {
   if (token) {
     Object.assign(mine, { saving: true, tokenError: "" });
     try {
-      await ctx.send("signin", { provider: "nordvpn", token });
+      await ctx.send("signin", { provider: ctx.state.provider, token });
       const field = control("new-token");
       if (field) field.value = "";
       mine.editing = false;

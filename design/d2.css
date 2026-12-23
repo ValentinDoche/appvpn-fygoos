@@ -6,13 +6,22 @@
 .top.brand span { font-size: var(--f-l); font-weight: 700; }
 .top.brand .logo { display: flex; color: var(--accent); }
 .center { flex-grow: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 40px 56px; }
-.providers { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: var(--g-l); }
-.providers h1 { font-size: var(--f-2xl); }
-.choices { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--g-m); }
-.choice { padding: var(--pad-card); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--g-m); text-align: center; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
-.choice b { font-weight: 600; }
-.choice .muted { font-size: var(--f-s); }
-.choice:hover { border-color: var(--accent); }
+/* margin auto, not only the centring of .center: a list taller than the window scrolls from its top. */
+.providers { width: 100%; max-width: 760px; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.providers h1 { font-size: var(--f-2xl); text-align: center; }
+/* Square tiles of 140: five in a row from 828, two at 400. They wrap, they never grow with the window.
+   min-height, not height: a name on three lines or a larger text makes its row taller, it is never cut. */
+.choices { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--g-m); }
+.choices > li { display: flex; }
+.choice { position: relative; width: 140px; min-height: 140px; padding: 20px 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; line-height: 18px; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
+.choice b { margin-top: var(--g-m); max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
+.choice .mono { width: 40px; height: 40px; border-radius: var(--r-m); font-size: var(--f-m); }
+button.choice:hover { border-color: var(--accent); }
+button.choice:active { border-color: var(--accent); background: var(--sel); }
+/* Not a control. No opacity: --muted keeps its contrast. */
+.choice.soon { border-color: var(--line); background: transparent; color: var(--muted); }
+.choice.soon .mono { background: var(--chip); color: var(--muted); }
+.choice .when { margin-top: auto; font-size: var(--f-xs); line-height: 16px; }
 .signin { width: 520px; max-width: 100%; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
 .signin .head { display: flex; align-items: center; gap: var(--g-m); }
 .square { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--control); border-radius: var(--r-s); background: var(--card); }
@@ -25,7 +34,7 @@
 .drop.over > svg { color: var(--accent-text); }
 .field > .drop.chosen { height: 64px; flex-direction: row; justify-content: flex-start; padding: 0 12px 0 16px; border: 1px solid var(--control); }
 .drop.chosen b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.field > .drop:has([aria-invalid="true"]) { border-color: var(--bad); }
+.field > .drop:not(.over):has([aria-invalid="true"]) { border-color: var(--bad); }
 .field > .drop:has(:disabled) { cursor: default; border-color: var(--line); }
 .drop:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Small busy mark inside a button, with .spin. */
@@ -54,7 +63,7 @@
 /* Solid, for the confirm button of a dialog. */
 .btn.danger { background: var(--alarm); border-color: var(--alarm-line); color: var(--on-alarm); }
 
-@media (max-width: 860px) { .settings, .choices { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .settings { grid-template-columns: minmax(0, 1fr); } }
 
 /* Mockup only: shows where focus starts */
 .mockfocus { outline: 2px solid var(--accent); outline-offset: 2px; }

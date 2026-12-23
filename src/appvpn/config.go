@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
+	"unicode"
 )
 
 const (
@@ -32,14 +34,16 @@ var errNewerConfig = errors.New("written by a newer version of App VPN")
 // Config is what the user chose. Saved as <state>/config.json, readable by
 // root only: it holds the credentials.
 type Config struct {
-	Version  int      `json:"version"`
-	Provider string   `json:"provider"` // "" when signed out
-	Token    string   `json:"token,omitempty"`
-	Conf     string   `json:"conf,omitempty"`
-	ConfName string   `json:"confName,omitempty"` // of the WireGuard file, only to show it
-	Country  string   `json:"country"`            // code, "" = recommended
-	City     string   `json:"city"`               // "" = fastest
-	Apps     []string `json:"apps"`               // appnames
+	Version  int    `json:"version"`
+	Provider string `json:"provider"` // "" when signed out
+	// Changed by withCredentials and withoutCredentials only, saved as fields
+	// of the config.
+	Credentials
+	Country string `json:"country"` // code, "" = recommended
+	City    string `json:"city"`    // "" = fastest
+	// LocationOf is the provider of the location above, while signed out.
+	LocationOf string   `json:"locationOf,omitempty"`
+	Apps       []string `json:"apps"` // appnames
 	// AppUIDs is the last known UID of each selected app: it stays blocked
 	// while the app cannot be read. Never changed in place (copies share it).
 	AppUIDs map[string]int `json:"appUids,omitempty"`
@@ -73,7 +77,65 @@ func (c Config) blocksWhenStopped() bool {
 // ipv6Blocked: the kill switch blocks IPv6 too, whatever the option.
 func (c Config) ipv6Blocked() bool { return c.KillSwitch || c.BlockIPv6 }
 
-func (c Config) credentials() Credentials { return Credentials{Token: c.Token, Conf: c.Conf} }
+// withCredentials returns the config signed in to a provider. The places of
+// another provider have other names: the location is not kept.
+func (c Config) withCredentials(provider string, cr Credentials) Config {
+	before := c.Provider
+	if !c.signedIn() {
+		before = c.LocationOf
+		if before == "" {
+			before = ProviderNordVPN // up to 0.4.0, the only one with locations
+		}
+	}
+	if provider != before {
+		c.Country, c.City = "", ""
+	}
+	if findProvider(provider).sign == signFile {
+		cr.ConfName = cleanFileName(cr.ConfName)
+	} else {
+		cr.ConfName = ""
+	}
+	c.Provider, c.Credentials, c.LocationOf = provider, cr, ""
+	return c
+}
+
+// withoutCredentials returns the config signed out. The location is kept for a
+// sign-in to the same provider.
+func (c Config) withoutCredentials() Config {
+	if c.signedIn() && c.Country != "" {
+		c.LocationOf = c.Provider
+	}
+	c.Provider, c.Credentials = "", Credentials{}
+	return c
+}
+
+// credentials are those the provider gets: the name of a file changes nothing.
+func (c Config) credentials() Credentials {
+	cr := c.Credentials
+	cr.ConfName = ""
+	return cr
+}
+
+// maxFileName is how many characters of a file's name are kept.
+const maxFileName = 64
+
+// cleanFileName is the name alone, without the folders nor any character that
+// is not shown.
+func cleanFileName(name string) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, name[strings.LastIndexAny(name, "/\\")+1:]))
+	if r := []rune(name); len(r) > maxFileName {
+		name = strings.TrimSpace(string(r[:maxFileName]))
+	}
+	return name
+}
+
+// providerName is the name to show of the current provider.
+func (c Config) providerName() string { return findProvider(c.Provider).name }
 
 func (c Config) location() Location { return Location{Country: c.Country, City: c.City} }
 

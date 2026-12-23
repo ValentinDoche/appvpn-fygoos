@@ -22,6 +22,16 @@ var (
 	errNotSaved    = errors.New("save settings")
 )
 
+// providerError is a request that a provider refused or did not answer: its
+// sentence names the provider that was asked, not the current one.
+type providerError struct {
+	provider string
+	err      error
+}
+
+func (e *providerError) Error() string { return e.err.Error() }
+func (e *providerError) Unwrap() error { return e.err }
+
 // SignIn checks the credentials, saves them, blocks the apps already selected
 // (kill switch) and connects.
 func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) error {
@@ -31,7 +41,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	c.Token = strings.TrimSpace(c.Token)
 	if err := p.Verify(ctx, c); err != nil {
-		return err
+		return &providerError{provider, err}
 	}
 	m.mu.Lock()
 	cfg := m.cfg
@@ -45,13 +55,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 		log.Printf("settings lost: users %v keep their rules until their apps are selected again", uids)
 		cfg.RecoveredUIDs = uids
 	}
-	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName = provider, c.Token, c.Conf, ""
-	if provider == ProviderWireGuard {
-		cfg.ConfName = cleanFileName(c.ConfName)
-	}
-	if provider != ProviderNordVPN {
-		cfg.Country, cfg.City = "", ""
-	}
+	cfg = cfg.withCredentials(provider, c)
 	other := cfg.Provider != m.cfg.Provider || cfg.credentials() != m.cfg.credentials()
 	if err := m.saveLocked(cfg); err != nil {
 		m.mu.Unlock()
@@ -78,8 +82,8 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 func (m *Manager) SignOut() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	cfg := m.cfg
-	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName, cfg.RecoveredUIDs = "", "", "", "", nil
+	cfg := m.cfg.withoutCredentials()
+	cfg.RecoveredUIDs = nil
 	// Even without the saved settings: this removes the rules, whatever they are.
 	if err := m.storeLocked(cfg); err != nil {
 		return err
@@ -217,22 +221,29 @@ func (m *Manager) retestLocked() {
 // Countries lists the current provider's locations (none for a file).
 func (m *Manager) Countries(ctx context.Context) ([]Country, error) {
 	m.mu.Lock()
-	p, ok := m.providers[m.cfg.Provider]
+	provider := m.cfg.Provider
 	m.mu.Unlock()
+	p, ok := m.providers[provider]
 	if !ok {
 		return nil, nil
 	}
-	return p.Countries(ctx)
+	list, err := p.Countries(ctx)
+	if err != nil {
+		return nil, &providerError{provider, err}
+	}
+	return list, nil
 }
 
-// countriesMessage says that the countries could not be loaded.
-func (m *Manager) countriesMessage() string {
+// countriesMessage turns the error of Countries into a sentence. The user may
+// have signed out meanwhile.
+func (m *Manager) countriesMessage(err error) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	text := askedConfig(err, m.cfg).providerName() + " did not send the list."
 	if m.status.State == StateConnected {
-		return "NordVPN did not send the list. Your current connection is not affected."
+		return text + " Your current connection is not affected."
 	}
-	return "NordVPN did not send the list. Check the internet connection of your NAS, or try again later."
+	return text + " Check the internet connection of your NAS, or try again later."
 }
 
 func (m *Manager) config() Config {

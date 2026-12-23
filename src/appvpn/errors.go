@@ -27,15 +27,17 @@ const (
 // errBadRequest: not something our page sends.
 var errBadRequest = errors.New("bad request")
 
-// The sentences of design/COPY.md used in several places.
+// The sentences of design/COPY.md used in several places. Some start with the
+// name of the provider.
 const (
 	textBadRequest     = "App VPN did not understand this request. Reload the window, then try again."
+	textUnknownVPN     = "This provider is not supported. Choose NordVPN or a WireGuard file."
 	textConfigLost     = "Your settings could not be read. Sign in again, then choose your apps again."
-	textRateLimited    = "NordVPN received too many requests."
+	textRateLimited    = " received too many requests."
 	textRulesFailed    = "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center."
 	textRulesRemain    = "You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them."
-	textTokenNotTaken  = "NordVPN did not accept this token. Check it or create a new one."
-	textTokenRefused   = "NordVPN refused your token. Update it to connect again."
+	textTokenNotTaken  = " did not accept this token. Check it or create a new one."
+	textTokenRefused   = " refused your token. Update it to connect again."
 	textUnexplained    = "Something went wrong. Try again. If it happens again, download the diagnostics in Settings."
 	textUnexplainedVPN = "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."
 )
@@ -81,20 +83,22 @@ func userMessage(err error, cfg Config) string {
 	switch {
 	case errors.As(err, &file):
 		return file.text
-	case errors.Is(err, errNoAccountKey):
+	case errors.Is(err, errNoAccountKey): // of provider_nordvpn.go only
 		return "NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again."
 	case errors.Is(err, ErrBadCredentials):
-		return textTokenRefused
+		return cfg.providerName() + textTokenRefused
 	case errors.Is(err, ErrRateLimited):
-		return textRateLimited // the window adds the time of the next try
+		return cfg.providerName() + textRateLimited // the window adds the time of the next try
 	case errors.Is(err, errServerNotFound):
 		return "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."
 	case errors.Is(err, ErrProviderDown):
-		return "The request to NordVPN failed. Check the internet connection of your NAS."
+		return "The request to " + cfg.providerName() + " failed. Check the internet connection of your NAS."
 	case errors.Is(err, ErrNoServer) && cfg.Country == "":
 		return "No server is available now. App VPN keeps trying."
 	case errors.Is(err, ErrNoServer):
 		return "No server is available in this location. Choose another location."
+	case errors.Is(err, ErrUnknownProvider): // saved by a newer version
+		return textUnknownVPN
 	case errors.Is(err, errTunnelLost):
 		return "The VPN connection was lost. App VPN keeps trying."
 	case errors.Is(err, errNoHandshake) && cfg.Provider == ProviderWireGuard:
@@ -105,9 +109,18 @@ func userMessage(err error, cfg Config) string {
 	return textUnexplainedVPN
 }
 
+// askedConfig is cfg with the provider that the failed request asked, if any.
+func askedConfig(err error, cfg Config) Config {
+	if asked := (*providerError)(nil); errors.As(err, &asked) {
+		cfg.Provider = asked.provider
+	}
+	return cfg
+}
+
 // actionMessage turns the error of an action of the user into a sentence:
 // textUnexplained when it is not one we know.
 func actionMessage(err error, cfg Config) string {
+	cfg = askedConfig(err, cfg)
 	var file *fileError
 	switch {
 	case errors.Is(err, ErrTunnelKept):
@@ -118,16 +131,16 @@ func actionMessage(err error, cfg Config) string {
 	case errors.Is(err, ErrRulesRemain):
 		return textRulesRemain
 	case errors.Is(err, ErrBadCredentials):
-		return textTokenNotTaken
+		return cfg.providerName() + textTokenNotTaken
 	case errors.Is(err, ErrRateLimited) && retryAfter(err) > 0:
-		return textRateLimited + " Try again in " + duration(retryAfter(err)) + "."
+		return cfg.providerName() + textRateLimited + " Try again in " + duration(retryAfter(err)) + "."
 	case errors.Is(err, ErrRateLimited):
-		return textRateLimited + " Try again later."
+		return cfg.providerName() + textRateLimited + " Try again later."
 	case errors.As(err, &file), errors.Is(err, errNoAccountKey), errors.Is(err, ErrProviderDown),
 		errors.Is(err, ErrNoServer):
 		return userMessage(err, cfg)
 	case errors.Is(err, ErrUnknownProvider):
-		return "This provider is not supported. Choose NordVPN or a WireGuard file."
+		return textUnknownVPN
 	case errors.Is(err, ErrUnknownApp):
 		return "This app can't use the VPN now. Reload the window."
 	case errors.Is(err, ErrDockerApp):

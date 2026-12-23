@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { location } from "../../src/appvpn/ui/location.js";
+import { countryNames, location } from "../../src/appvpn/ui/location.js";
 import { readState } from "./states.mjs";
 
 globalThis.document = { querySelectorAll: () => [] };
@@ -106,6 +106,14 @@ test("a failed load says so and is never repeated by itself", async () => {
   assert.match(view(ctx.state, ctx.ui), /aria-label="Country"/);
 });
 
+test("an empty list is a failure of the provider in use", async () => {
+  const ctx = newCtx([[], COUNTRIES], { ...readState("connected"), providerName: "Surfshark" });
+  await location.enter(ctx);
+  assert.match(text(view(ctx.state, ctx.ui)), /Can't load the countries Surfshark did not send the list\. Your current connection is not affected\./);
+  await location.on.click.reload(null, ctx);
+  assert.match(view(ctx.state, ctx.ui), /aria-label="Country"/);
+});
+
 test("NordVPN is not blamed when App VPN does not answer", async () => {
   const ctx = newCtx([refusal("App VPN is not responding. Try again.", 0)]);
   await location.enter(ctx);
@@ -134,6 +142,7 @@ test("each list is a group of native radio inputs", () => {
 test("a WireGuard file shows its name and server address, without a port", () => {
   const state = readState("wireguard"), html = view(state, newUI({ countries: null }));
   assert.match(html, new RegExp(`<b>${state.account.fileName}</b><span class="muted">WireGuard file</span>`));
+  assert.match(view({ ...state, providerName: "Another file" }, newUI()), /<\/b><span class="muted">Another file<\/span>/);
   assert.match(text(html), new RegExp(`Server address ${state.status.server} VPN IP address ${state.status.publicIP} `));
   assert.match(html, /Your WireGuard file sets the location\. To change it, replace the file\./);
   assert.doesNotMatch(html, /port|Connected to|Search countries/i);
@@ -172,4 +181,54 @@ test("nothing is said to be current once App VPN stops answering", () => {
   const html = view(readState("connected"), { ...newUI(), stale: true });
   assert.doesNotMatch(html, /Connected to|>Current</);
   assert.match(connect(html), /disabled/);
+});
+
+const OTHERS = [{ code: "FR", name: "Other France", cities: [] }], surfshark = () => ({ ...readState("connected"), provider: "surfshark", providerName: "Surfshark" });
+// later is an answer that comes when it is told to.
+function later() { const a = {}; a.promise = new Promise((yes, no) => Object.assign(a, { yes, no })); return a; }
+
+test("the countries of another provider are dropped, also when the VPN names a place", async () => {
+  for (const open of [location.enter, countryNames]) {
+    const ctx = newCtx([COUNTRIES, OTHERS]);
+    await open(ctx);
+    await open(ctx);
+    assert.deepEqual(ctx.calls, ["countries"], "once for the same provider");
+    ctx.state = surfshark();
+    const done = open(ctx);
+    assert.equal(ctx.ui.location.countries, null);
+    await done;
+    assert.deepEqual(ctx.ui.location.countries, OTHERS);
+  }
+  const ctx = newCtx([COUNTRIES, []]);
+  await countryNames(ctx);
+  ctx.state = surfshark();
+  await countryNames(ctx);
+  assert.equal(ctx.ui.location.countries, null);
+});
+
+test("an answer about another provider that comes late is ignored", async () => {
+  for (const open of [location.enter, countryNames]) {
+    for (const end of ["yes", "no"]) {
+      const [slow, quick] = [later(), later()], ctx = newCtx([slow.promise, quick.promise]);
+      const first = open(ctx);
+      ctx.state = surfshark();
+      const second = open(ctx);
+      slow[end](end === "yes" ? COUNTRIES : refusal("Too late.", 502));
+      await first;
+      assert.equal(ctx.ui.location.countries, null);
+      assert.equal(ctx.ui.location.error, "");
+      quick.yes(OTHERS);
+      await second;
+      assert.deepEqual(ctx.ui.location.countries, OTHERS);
+    }
+  }
+});
+
+test("the names of the file and of the provider are escaped", () => {
+  const evil = "<img src=x>", state = readState("wireguard");
+  for (const account of [{ fileName: evil }, {}]) {
+    const html = view({ ...state, providerName: evil, account, status: { ...state.status, server: evil, publicIP: evil } }, newUI());
+    assert.doesNotMatch(html, /<img/);
+    assert.equal(html.match(/&lt;img src=x&gt;/g).length, account.fileName ? 5 : 4); // header, card, server, address
+  }
 });
