@@ -382,7 +382,9 @@ func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
 	case r.HomeIP || r.DNSLeak || r.IPv6 && seen.ipv6Blocked: // leak
 	case r.IPv6:
 		r.Inconclusive, r.Cause = true, "IPv6 is open: this app can use your home IPv6 address."
-	case seen.homeIP.IsValid() && (cutOff || byVPN && proven):
+	case seen.homeIP.IsValid() && cutOff:
+		r.Blocked = true // not a pass: there is no VPN to test
+	case seen.homeIP.IsValid() && byVPN && proven:
 		r.NoLeak = true
 	default:
 		r.Inconclusive = true

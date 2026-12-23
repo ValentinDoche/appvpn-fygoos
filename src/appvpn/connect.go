@@ -264,6 +264,7 @@ func (m *Manager) route(ctx context.Context, handshake time.Time, gen int) error
 	m.applyRulesLocked()
 	m.status = Status{State: StateConnected, Server: t.Server, Country: t.Country, City: t.City,
 		DNS: t.DNS.String(), Since: now, Handshake: handshake}
+	m.leak = nil                                    // of a test made while connecting
 	m.cancelAttempt = nil                           // done
 	m.attempts, m.connectErr, m.failed = 0, "", nil // the backoff: once it has lasted
 	m.last = &LastTunnel{Server: t.Server, Country: t.Country, City: t.City}
@@ -296,6 +297,7 @@ func (m *Manager) attemptFailed(ctx context.Context, gen int, err error) {
 func (m *Manager) retryLaterLocked(now time.Time, err error) {
 	m.status = Status{State: StateError, Error: userMessage(err), Attempt: m.attempts,
 		RetryAt: now.Add(m.backoff.next(err))}
+	m.leak = nil // no verdict without its tunnel
 	if m.tunnel != nil {
 		m.leaking = false // it was about this one
 	}
@@ -310,6 +312,7 @@ func (m *Manager) tunnelLostLocked(now time.Time, err error) bool {
 	if now.Sub(m.tunnel.since) >= stableAfter {
 		m.backoff.reset()
 		m.tunnel.lost = true
+		m.leak = nil
 		return true
 	}
 	m.retryLaterLocked(now, err)
