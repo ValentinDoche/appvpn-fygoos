@@ -164,9 +164,13 @@ test("leak test passed", () => {
 });
 
 test("a passed leak test is not shown once the rules failed", () => {
-  const v = show("rules-failed", { leak: readState("leak-passed").leak });
-  assert.match(v.leak, /Not tested yet/);
-  assert.doesNotMatch(v.html, /No leak found|verdict ok/);
+  for (const leak of [null, readState("leak-passed").leak]) {
+    const v = show("rules-failed", { leak });
+    assert.equal(v.leak, "Leak test Run test Last result no longer applies App VPN will test again when the protection is back.");
+    assert.doesNotMatch(v.html, /No leak found|verdict ok/);
+  }
+  assert.match(show("rules-failed", { lastLeak: null }).leak, /Not tested yet/);
+  assert.match(show("rules-failed", { leak: readState("leak-found").leak }).leak, /leak found/);
 });
 
 test("leak found", () => {

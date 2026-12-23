@@ -116,7 +116,7 @@ Icons alone never carry the meaning: the word is always there.
 | IPv6 is not blocked | warning triangle | amber | sentence and button |
 | Test not conclusive | question mark | neutral | sentence |
 | No leak at the last test, Leak at the last test, Last test not conclusive | none | neutral | sentence |
-| Not tested yet, No app to test, The test could not run | none | neutral | sentence |
+| Not tested yet, Last result no longer applies, No app to test, The test could not run | none | neutral | sentence |
 | Testing… | spinner | neutral | sentence |
 
 The rule: the card shows 4 rows or a sentence, never both, because it can't hold both. A verdict that the rows explain shows the rows. A verdict that needs a reason or an action shows the sentence. "Blocked" is the only mix: its sentence already tells what the kill switch does, so that row is dropped.
@@ -269,6 +269,8 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | leak.oldbad | Leak at the last test | same, `leak` | New |
 | leak.oldunsure | Last test not conclusive | same, `inconclusive` | New |
 | leak.old.help | The VPN was connected then. You can test again when it is back. | with the 3 titles above and `leak.tested` ("Tested with {app}, {duration} ago"), button disabled | M: "... Test again once it is back." beside an active "Run again" |
+| leak.dropped | Last result no longer applies | rules-failed, connected, tested before, no leak shown | New |
+| leak.dropped.help | App VPN will test again when the protection is back. | with the title above | New |
 | leak.ok | No leak found | leak-passed | |
 | leak.blocked | Blocked | leak-blocked | M: "No internet, nothing leaks", then "No leak found" |
 | leak.blocked.help | {app} has no internet access while the VPN is down. | leak-blocked | New |
@@ -519,6 +521,7 @@ A file saved by an older version can still fail after the sign-in: the banner sh
 | Blocked, on the leak card | `leak.blocked`. It is not a pass: there was no VPN to test |
 | No leak at the last test, Leak at the last test, Last test not conclusive | `leak` is empty, the VPN is not connected, and `lastLeak.verdict` says so. `lastLeak` is only about tests made while connected; without it, write "Not tested yet" |
 | You can test when the VPN is connected | Not connected. With the kill switch off the server asks nothing then: the apps use the home connection on purpose, which is not a leak |
+| Last result no longer applies | `rulesFailed`, connected, and `lastLeak` is known or `leak.noLeak`. The server tests again by itself once the rules are in place |
 | IP address leak found | `homeIP` |
 | DNS leak found | `dnsLeak` |
 | IPv6 leak found | `ipv6` true and `ipv6Blocked` true |

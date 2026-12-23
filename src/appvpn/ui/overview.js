@@ -72,8 +72,11 @@ function leakView(state, ui) {
     }
     return { title: "Not tested yet", text: isConnecting(state) ? "You can test when the VPN is connected." : "The VPN is down. You can test when it is connected again." };
   }
-  // A pass says nothing about rules that failed since.
-  if (!leak || leak.noLeak && state.rulesFailed) return { title: "Not tested yet", text: "Checks what websites see when an app uses the VPN: its IP address, DNS and IPv6. Takes up to 40 s." };
+  // A pass says nothing about rules that failed since: the server drops it.
+  if (state.rulesFailed && (leak ? leak.noLeak : last)) {
+    return { title: "Last result no longer applies", text: "App VPN will test again when the protection is back." };
+  }
+  if (!leak) return { title: "Not tested yet", text: "Checks what websites see when an app uses the VPN: its IP address, DNS and IPv6. Takes up to 40 s." };
   if (leak.error) return { title: "The test could not run", text: "Try again. If it happens again, download the diagnostics in Settings.", again: true, live: true };
   return { result: leak, live: true, ...verdict(state, ui, leak) };
 }
