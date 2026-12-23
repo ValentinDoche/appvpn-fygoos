@@ -17,6 +17,9 @@ function card(name, title, body, kind = "") {
     `<h2 class="lbl" id="${name}-title">${title}</h2>${body}</section>`;
 }
 
+// cut is a text that may be too long for its line: the title has it whole.
+const cut = (tag, attrs, text) => `<${tag}${attrs} title="${esc(text)}">${esc(text)}</${tag}>`;
+
 function accountCard(state, ui) {
   if (ui.settings.editing && !isFile(state)) return card("account", "Account", tokenForm(state, ui));
   const { tokenEnd, fileName } = state.account || {};
@@ -25,7 +28,7 @@ function accountCard(state, ui) {
     : [tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
       `<button type="button" class="btn" data-action="update-token" data-key="update-token"${off(ui)}>Update token</button>`];
   return card("account", "Account", `<div class="line">${logo(state.provider, providerName(state), 32)}` +
-    `<div class="grow who"><b>${esc(providerName(state))}</b><span class="muted small">${esc(saved)}</span></div>${change}` +
+    `<div class="grow who">${cut("b", "", providerName(state))}${cut("span", ' class="muted small"', saved)}</div>${change}` +
     `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off(ui)}>Sign out</button></div>`);
 }
 

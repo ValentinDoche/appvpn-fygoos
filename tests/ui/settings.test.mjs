@@ -145,7 +145,7 @@ test("the token form replaces the provider, checks the token and never shows it"
 
 test("the account and its new token are those of the provider in use", async () => {
   const ctx = setup("connected", { change: { provider: "mullvad", providerName: "Mullvad" } });
-  assert.match(ctx.html, />M<\/span><div class="grow who"><b>Mullvad<\/b>/);
+  assert.match(ctx.html, />M<\/span><div class="grow who"><b title="Mullvad">Mullvad<\/b>/);
   ctx.click("update-token");
   assert.match(ctx.html, /id="token-help">Your apps and location stay the same\.<\/p>/);
   await ctx.save(TOKEN);
@@ -266,4 +266,15 @@ test("the same failure of the rules is not said twice", () => {
   assert.equal(plain(mainHTML(ctx.state, ctx.ui, "settings")).match(/The protection could not be applied/g).length, 1);
   Object.assign(ctx.ui, { error: "Your change could not be saved.", errorCode: "" });
   assert.match(mainHTML(ctx.state, ctx.ui, "settings"), /Your change could not be saved\./);
+});
+
+test("the provider and its token or file can be read whole, however narrow the window", () => {
+  assert.match(setup().html, /<b title="NordVPN">NordVPN<\/b><span class="muted small" title="Token ending in (\w{4})">Token ending in \1<\/span>/);
+  assert.match(setup("wireguard").html, /<b title="WireGuard file">WireGuard file<\/b><span class="muted small" title="office-fr\.conf">office-fr\.conf</);
+  const evil = setup("wireguard", { change: { providerName: '"><img src=x>', account: { fileName: '"><img src=x>' } } });
+  assert.doesNotMatch(evil.html, /<img/);
+  const css = readFileSync(new URL("../../src/appvpn/ui/app.css", import.meta.url), "utf8");
+  assert.match(css, /^\.setcard > \.line \{ flex-wrap: wrap; \}$/m);
+  assert.match(css, /^\.who \{ flex: 1 1 160px; min-width: 0; \}$/m);
+  assert.match(setup().html, /<\/p><div class="line"><button type="button" class="btn copy"/); // of the card itself: it wraps
 });
