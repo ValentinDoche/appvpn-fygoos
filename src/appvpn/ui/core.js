@@ -1,106 +1,140 @@
-// What every page shares: requests, the state (GET api/state every 2 s), the
-// theme and the current page.
+// The state of the NAS (GET api/state every 2 s), what the window adds to it
+// (ui), and the changes (POST). Nothing here touches the page.
 
-export var app = document.getElementById("app");
-export let state = null;
-let lastJSON = "", render = function () {};
-export let failures = 0, loadError = ""; // polls failed in a row, why there is no state yet
-export var ui = { step: 1, provider: null, token: "", conf: "", fileName: "", error: "", busy: false,
-           countries: null, countriesError: "", search: "", pickCountry: null, pickCity: "" };
+const EVERY = 2000; // between two reads of the state
+const READ_TIMEOUT = 8000;
+const CHANGE_TIMEOUT = 90000; // a leak test takes up to 40 s, a reconnection may ask the provider for a minute
+const STALE_AFTER = 3; // reads failed in a row
 
-// onRender sets what redraws the window.
-export function onRender(fn) { render = fn; }
-
-// forget redraws at the next poll even if the state is the same: durations change.
-export function forget() { lastJSON = ""; }
-
-// Theme: follow FygoOS (same origin through the gateway), else the browser.
-export function applyTheme() {
-  var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  try {
-    if (window.parent !== window) dark = window.parent.document.body.getAttribute("theme-mode") === "dark";
-  } catch (e) { /* not in a FygoOS window */ }
-  document.documentElement.classList.toggle("dark", dark);
-}
-export function watchTheme() {
-  applyTheme();
-  try {
-    if (window.parent !== window) {
-      new MutationObserver(applyTheme).observe(window.parent.document.body, { attributes: true, attributeFilter: ["theme-mode"] });
-      return;
-    }
-  } catch (e) { /* not in a FygoOS window */ }
-  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
-}
-
-export function request(path, body) {
-  var opts = body === undefined ? { cache: "no-store" } : {
-    method: "POST", cache: "no-store",
-    headers: { "Content-Type": "application/json", "X-Requested-With": "appvpn" },
-    body: JSON.stringify(body)
+// createStore returns the store. changed is called after each change of state
+// or ui.
+export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
+  const ui = {
+    stale: false,      // App VPN does not answer: nothing in state can be trusted
+    updatedAt: 0,      // when state was received (ms)
+    forbidden: false,  // this user is not an admin
+    loadFailed: false, // no state yet, and App VPN does not answer
+    busy: false,       // a change is running (leak test excluded)
+    testing: false,    // a leak test asked here is running
+    error: "",         // of the last change, and its code
+    errorCode: ""
   };
-  return fetch("api/" + path, opts).then(function (r) {
-    return r.ok ? r : r.json().catch(function () { return {}; }).then(function (data) {
-      var err = new Error(data.error || "Request failed.");
-      err.fromServer = !!data.error;
-      throw err;
-    });
-  });
-}
-export function api(path, body) {
-  return request(path, body).then(function (r) { return r.json(); });
-}
+  const store = { state: null, ui, request, refresh, send, change, start };
+  let failures = 0;
+  let reading = null;        // the read in progress: one at a time
+  let epoch = 0;             // changes when a POST starts or ends: a read from before says nothing
+  let sent = 0, applied = 0; // POSTs, and the last one whose answer is shown
+  const running = [];        // paths of the POSTs in progress
+  let started = false, timer;
 
-export function refresh() {
-  return api("state").then(function (s) {
-    var json = JSON.stringify(s), stale = isStale();
+  // request resolves to the answer, read as json, text or blob. It rejects with
+  // an Error that has the sentence of the server, status, code and retryAfter.
+  async function request(path, body, { read = "json", timeout = CHANGE_TIMEOUT, abort = new AbortController() } = {}) {
+    const limit = setTimeout(() => abort.abort(), timeout);
+    try {
+      const res = await fetch("api/" + path, {
+        cache: "no-store", signal: abort.signal,
+        ...(body === undefined ? {} : {
+          method: "POST", body: JSON.stringify(body),
+          headers: { "Content-Type": "application/json", "X-Requested-With": "appvpn" }
+        })
+      });
+      if (res.ok) return await res[read]();
+      const data = await res.json().catch(() => ({}));
+      throw failure(data.error, res.status, data.code, data.retryAfter);
+    } catch (e) {
+      throw "status" in e ? e : failure();
+    } finally {
+      clearTimeout(limit);
+    }
+  }
+
+  function failure(text, status = 0, code = "", retryAfter = 0) {
+    return Object.assign(new Error(text || "App VPN is not responding. Try again."), { status, code, retryAfter });
+  }
+
+  function accept(state) {
+    if (store.state && store.state.rulesFailed && !state.rulesFailed) ui.error = ui.errorCode = ""; // it was about these rules
     failures = 0;
-    if (json === lastJSON && !stale) return;
-    if (state && state.rulesFailed && !s.rulesFailed) ui.error = ""; // it was about these rules
-    lastJSON = json;
-    state = s;
-    render();
-  }, function (e) { // keep the last state
-    failures++;
-    if (!state) loadError = e.fromServer ? e.message : "App VPN is not responding.";
-    if (!state || failures === STALE_AFTER) render();
-  });
-}
-var STALE_AFTER = 3;
-export function isStale() { return failures >= STALE_AFTER; }
+    Object.assign(ui, { stale: false, forbidden: false, loadFailed: false, updatedAt: Date.now() });
+    store.state = state;
+  }
 
-// change POSTs an action and shows the new state, or the error.
-export function change(path, body) {
-  ui.busy = true; ui.error = ""; render();
-  return api(path, body).then(function (s) {
-    ui.busy = false; failures = 0; state = s; lastJSON = JSON.stringify(s); render();
-  }).catch(function (e) {
-    ui.busy = false; ui.error = e.message; render();
-    return refresh(); // the change may be saved all the same
-  });
-}
+  // refresh reads the state now, instead of the read in progress if any.
+  async function refresh() {
+    clearTimeout(timer);
+    if (reading) reading.abort();
+    const mine = reading = new AbortController(), from = epoch;
+    let state, error;
+    try {
+      state = await request("state", undefined, { abort: mine, timeout: readTimeout });
+    } catch (e) {
+      error = e;
+    }
+    if (mine !== reading) return; // a newer read replaced this one
+    reading = null;
+    if (from === epoch) {
+      if (state) {
+        accept(state);
+      } else if (error.status === 403) {
+        store.state = null;
+        ui.forbidden = true;
+      } else {
+        failures++;
+        ui.stale = failures >= STALE_AFTER;
+        ui.loadFailed = !store.state;
+      }
+      changed();
+    }
+    if (started) timer = setTimeout(refresh, EVERY);
+  }
 
-export function downloadDiagnostics() {
-  ui.error = "";
-  return request("diagnostics", {}).then(function (r) { return r.blob(); }).then(function (blob) {
-    var link = document.createElement("a"), url = URL.createObjectURL(blob);
-    link.href = url; link.download = "appvpn-diagnostics.txt";
-    link.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-  }).catch(function () {
-    ui.error = "The diagnostics could not be downloaded.";
-  }).then(render);
-}
+  function setRunning() {
+    ui.busy = running.some((p) => p !== "leaktest");
+    ui.testing = running.includes("leaktest");
+    changed();
+  }
 
-export function page() {
-  var h = location.hash.replace("#", "");
-  return h === "location" || h === "apps" ? h : "overview";
-}
+  // send POSTs a change and shows the state it answers. It rejects as request.
+  async function send(path, body = {}) {
+    const mine = ++sent;
+    epoch++;
+    running.push(path);
+    setRunning();
+    try {
+      const state = await request(path, body);
+      if (mine > applied) {
+        applied = mine;
+        accept(state);
+      } else {
+        setTimeout(refresh); // the answer to a later change is shown already
+      }
+    } finally {
+      epoch++;
+      running.splice(running.indexOf(path), 1);
+      setRunning();
+    }
+  }
 
-export function loadCountries() {
-  if (ui.loading) return;
-  ui.loading = true;
-  api("countries").then(function (list) { ui.countries = list; })
-    .catch(function (e) { ui.countriesError = e.message; })
-    .then(function () { ui.loading = false; render(); });
+  // change is send with its error in ui.error. True when it worked.
+  async function change(path, body) {
+    ui.error = ui.errorCode = "";
+    try {
+      await send(path, body);
+      return true;
+    } catch (e) {
+      ui.error = e.message;
+      ui.errorCode = e.code;
+      changed();
+      refresh(); // the change may be saved all the same
+      return false;
+    }
+  }
+
+  function start() {
+    started = true;
+    return refresh();
+  }
+
+  return store;
 }

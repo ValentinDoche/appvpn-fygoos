@@ -1,78 +1,80 @@
 // Overview: connection, speed, apps and leak test.
-import { state, ui } from "./core.js";
-import { ago, bytes, esc, header, icon, problem, providerName, readOnly, shield, trying } from "./parts.js";
+import { NONE, agoTime, appChip, bytes, changeError, countdown, esc, header, icon, isFile, notice, place, since } from "./parts.js";
 
-export function overviewPage() {
-  var st = state.status, on = st.state === "connected";
-  var place = on ? [st.country, st.city].filter(Boolean).join(", ") || st.server
-    : st.state === "connecting" ? "Connecting…" : "Not connected";
-  var leak = state.leak;
-  var pf = state.provider === "nordvpn" ? "Not available with NordVPN" : "Not available";
-  var right = '<span class="muted">' + providerName() + " · WireGuard</span>" +
-    '<button type="button" class="btn" data-action="signout"' + (state.canEdit ? "" : " disabled") + ">Disconnect</button>";
-
-  var action = state.provider === "nordvpn" ? '<a class="link" href="#location">Change location</a>'
-    : '<button type="button" class="link" data-action="reconnect"' + (state.canEdit ? "" : " disabled") + ">Reconnect</button>";
-  var connection = '<section class="card"><div class="row"><div class="lbl">Connection</div>' + action + '</div><div class="place">' + esc(place) + "</div><dl>" +
-    "<dt>IP</dt><dd class=\"num\">" + esc(on && st.publicIP ? st.publicIP : "—") + "</dd>" +
-    "<dt>Server</dt><dd>" + esc(on ? st.server : st.state === "connecting" ? trying(st) : "—") + "</dd>" +
-    "<dt>Connected for</dt><dd>" + (on ? ago(st.since) : "—") + "</dd>" +
-    "<dt>Port forwarding</dt><dd>" + pf + "</dd></dl></section>";
-
-  var sp = state.speed, last = sp.length ? sp[sp.length - 1] : [0, 0];
-  var speed = '<section class="card"><div class="lbl">Speed</div><div class="speeds">' +
-    '<div><div class="legend"><i></i>Download</div><div class="v num">' + bytes(last[0]) + "/s</div></div>" +
-    '<div><div class="legend"><i class="up"></i>Upload</div><div class="v num">' + bytes(last[1]) + "/s</div></div></div>" +
-    chart(sp) + '<p class="muted small">Last 10 minutes · this session: ' + bytes(state.totalDown) + " down, " + bytes(state.totalUp) + " up</p></section>";
-
-  var apps = state.apps.map(function (a) {
-    return "<div><b class=\"grow\">" + esc(a.title) + "</b>" + (a.selected
-      ? '<span class="chip ok">' + icon("tick", 12) + "Protected</span>"
-      : a.recovered ? '<span class="chip bad">Select again</span>'
-      : '<span class="chip">' + icon("dash", 12) + (a.docker ? "Docker, not supported" : "Not using VPN") + "</span>") + "</div>";
-  }).join("") || '<p class="muted">No app can use the VPN yet.</p>';
-  var appsCard = '<section class="card"><div class="row"><div class="lbl">Apps</div><a class="link" href="#apps">Manage apps</a></div>' +
-    '<div class="applist">' + apps + "</div></section>";
-
-  var verdict, rows = "";
-  var anyApp = state.apps.some(function (a) { return a.selected; });
-  if (!leak) {
-    verdict = '<div class="verdict muted">' + shield(20) +
-      (!anyApp ? "No app uses the VPN" : on ? "Testing…" : "Not tested") + "</div>";
-  } else if (leak.error) {
-    verdict = '<div class="verdict muted">' + shield(20) + esc(leak.error) + "</div>";
-  } else {
-    verdict = leak.inconclusive ? '<div class="verdict muted">' + shield(20) + "Not conclusive</div>" +
-        (leak.cause ? '<p class="muted small">' + esc(leak.cause) + "</p>" : "")
-      : '<div class="verdict ' + (leak.noLeak ? "ok" : "bad") + '">' + shield(20) +
-        (leak.noLeak ? "No leak found" : leak.dnsLeak && !leak.homeIP ? "DNS leak found" : "Leak found") + "</div>";
-    rows = "<dl><dt>IP</dt><dd class=\"num\">" + esc(leak.ip || "None") + "</dd>" +
-      "<dt>DNS</dt><dd class=\"num\">" + esc(leak.dnsLeak ? "Home connection" : leak.resolver || (leak.dns ? "Resolver not identified" : "Blocked")) + "</dd>" +
-      "<dt>IPv6</dt><dd>" + (leak.ipv6 ? "Open" : "Blocked") + "</dd>" +
-      "<dt>Kill switch</dt><dd>" + (state.killSwitch ? "On" : "Off") + "</dd></dl>";
-  }
-  var leakCard = '<section class="card"><div class="row"><div class="lbl">Leak test</div><span class="small">' +
-    (leak ? '<span class="muted">' + ago(leak.at) + " ago · </span>" : "") +
-    '<button type="button" class="link" data-action="leaktest"' + (state.canEdit && !ui.busy ? "" : " disabled") + ">" +
-    (ui.busy ? "Testing…" : "Run again") + "</button></span></div>" + verdict + rows + "</section>";
-
-  return header("Overview", right) + '<div class="content fit">' + readOnly() + problem() +
-    '<div class="grid2">' + connection + speed + appsCard + leakCard + "</div></div>";
+// trying says what a connection in progress is doing.
+function trying(st) {
+  if (!st.attempt) return "Waiting for " + st.server; // the connection was repaired
+  return (st.server ? "Trying " + st.server : "Looking for a server") + ", attempt " + st.attempt;
 }
 
-export function chart(sp) {
-  var w = 320, h = 96, max = 1;
-  sp.forEach(function (s) { max = Math.max(max, s[0], s[1]); });
-  function path(k) {
-    if (sp.length < 2) return "M0 " + (h - 1) + "L" + w + " " + (h - 1);
-    return sp.map(function (s, i) {
-      return (i ? "L" : "M") + (i * w / (sp.length - 1)).toFixed(1) + " " + (h - 2 - s[k] / max * (h - 8)).toFixed(1);
-    }).join("");
-  }
-  var down = path(0);
-  return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" role="img" aria-label="Speed over the last 10 minutes">' +
-    '<path class="gl" d="M0 24H320M0 60H320"></path>' +
-    '<path class="area" d="' + down + "L" + w + " " + h + "L0 " + h + 'Z"></path>' +
-    '<path class="down" d="' + down + '"></path>' +
-    '<path class="upl" d="' + path(1) + '"></path></svg>';
+function connection(state, ui) {
+  const st = state.status, on = st.state === "connected";
+  const title = on ? place(st) || st.server : st.state === "connecting" ? "Connecting…" : "Not connected";
+  const action = isFile(state)
+    ? `<button type="button" class="link" data-action="reconnect" data-key="reconnect"${ui.busy ? " disabled" : ""}>Reconnect</button>`
+    : '<a class="link" href="#location" data-key="change-location">Change location</a>';
+  return `<div class="row"><h2 class="lbl">Connection</h2>${action}</div><p class="place">${esc(title)}</p><dl>` +
+    `<dt>VPN IP address</dt><dd class="num">${on && st.publicIP ? esc(st.publicIP) : NONE}</dd>` +
+    `<dt>Server</dt><dd>${on ? esc(st.server) : st.state === "connecting" ? esc(trying(st)) : NONE}</dd>` +
+    `<dt>Connected for</dt><dd>${on ? since(st.since) : NONE}</dd></dl>`;
 }
+
+function speed(state) {
+  const [down, up] = state.speed.at(-1) || [0, 0];
+  return '<h2 class="lbl">Speed</h2><div class="speeds">' +
+    `<div><div class="legend"><i></i>Download</div><div class="v num">${bytes(down)}/s</div></div>` +
+    `<div><div class="legend"><i class="up"></i>Upload</div><div class="v num">${bytes(up)}/s</div></div></div>` +
+    chart(state.speed) + `<p class="muted small">Last 10 minutes. This connection: ${bytes(state.totalDown)} down, ${bytes(state.totalUp)} up.</p>`;
+}
+
+function chart(samples) {
+  const w = 320, h = 96, max = Math.max(1, ...samples.flat());
+  const path = (k) => samples.length < 2 ? `M0 ${h - 1}L${w} ${h - 1}` : samples.map((s, i) =>
+    (i ? "L" : "M") + (i * w / (samples.length - 1)).toFixed(1) + " " + (h - 2 - s[k] / max * (h - 8)).toFixed(1)).join("");
+  const down = path(0);
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Speed over the last 10 minutes">` +
+    `<path class="gl" d="M0 24H320M0 60H320"></path><path class="area" d="${down}L${w} ${h}L0 ${h}Z"></path>` +
+    `<path class="down" d="${down}"></path><path class="upl" d="${path(1)}"></path></svg>`;
+}
+
+function appsCard(state, ui) {
+  return '<div class="row"><h2 class="lbl">Apps</h2><a class="link" href="#apps" data-key="manage-apps">Manage apps</a></div><div class="applist" data-scroll="apps">' +
+    (state.apps.map((a) => `<div><b class="grow">${esc(a.title)}</b>${appChip(a, ui)}</div>`).join("") || '<p class="muted">No app can use the VPN yet.</p>') + "</div>";
+}
+
+function leakCard(state, ui) {
+  const leak = state.leak, testing = ui.testing || state.leakRunning;
+  const verdict = (tone, iconName, text) => `<p class="verdict ${tone}">${icon(iconName, 20)}${esc(text)}</p>`;
+  let html = `<div class="row"><h2 class="lbl">Leak test</h2><div class="grow"></div>${leak ? `<span class="muted small">${agoTime(leak.at)}</span>` : ""}` +
+    `<button type="button" class="link" data-action="leaktest" data-key="leaktest"${testing || ui.busy || ui.stale ? " disabled" : ""}>${testing ? "Testing…" : "Run again"}</button></div>`;
+  if (!leak) return html + verdict("muted", "dash", testing ? "Testing…" : "Not tested yet");
+  if (leak.error) return html + verdict("muted", "dash", leak.error);
+  if (leak.blocked) html += verdict("muted", "lock", "Blocked");
+  else if (leak.inconclusive) html += verdict("muted", "question", "Test not conclusive") + (leak.cause ? `<p class="muted small">${esc(leak.cause)}</p>` : "");
+  else if (leak.noLeak) html += verdict("ok", "tick", "No leak found");
+  else html += verdict("bad", "warning", leak.dnsLeak && !leak.homeIP ? "DNS leak found" : "Leak found");
+  return html + `<dl><dt>IP</dt><dd class="num">${esc(leak.ip || "None")}</dd>` +
+    `<dt>DNS</dt><dd class="num">${esc(leak.dnsLeak ? "Home connection" : leak.resolver || (leak.dns ? "Not confirmed" : "No answer"))}</dd>` +
+    `<dt>IPv6</dt><dd>${leak.ipv6 ? "Open" : "Blocked"}</dd><dt>Kill switch</dt><dd>${state.killSwitch ? "On" : "Off"}</dd></dl>`;
+}
+
+export const overview = {
+  title: "Overview",
+  init: () => ({}),
+  render(state, ui) {
+    const st = state.status, stale = ui.stale ? " stale" : "";
+    const problem = st.state === "error" ? notice(st.error, { more: st.retryAt ? countdown(st.retryAt) : "" }) : "";
+    const card = (name, html) => `<section class="card" data-region="${name}">${html}</section>`;
+    return header("Overview", `<span class="muted">${isFile(state) ? "WireGuard file" : "NordVPN · WireGuard"}</span>` +
+      `<button type="button" class="btn" data-region="signout" data-action="signout" data-key="signout"${ui.busy ? " disabled" : ""}>Disconnect</button>`) +
+      `<div class="content fit"><div class="alerts in" data-region="problem">${problem}${changeError(ui)}</div><div class="grid2${stale}">` +
+      card("connection", connection(state, ui)) + card("speed", speed(state)) + card("apps", appsCard(state, ui)) + card("leak", leakCard(state, ui)) + "</div></div>";
+  },
+  on: {
+    click: {
+      signout(el, ctx) { ctx.change("signout"); },
+      reconnect(el, ctx) { ctx.change("reconnect"); },
+      leaktest(el, ctx) { ctx.change("leaktest"); }
+    }
+  }
+};

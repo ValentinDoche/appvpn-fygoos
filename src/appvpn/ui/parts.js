@@ -1,94 +1,177 @@
-// Pieces of HTML shared by the pages.
-import { isStale, state, ui } from "./core.js";
+// Pieces shared by the pages. Everything here is pure: values in, HTML out.
+//
+// A page is an object:
+//
+//   export const overview = {
+//     title: "Overview",                 // sidebar
+//     ownStatus: true,                   // it shows the status itself: no notice about it under the header
+//     init: () => ({ open: false }),     // its own values, kept in ui.overview
+//     enter(ctx) {},                     // the page opens: load what it needs here, never in render
+//     render: (state, ui) => "<header>...", // pure
+//     on: { click: { reconnect(el, ctx, event) {} } } // by event, then by data-action
+//   };
+//
+// Events: click, input, change, submit, keydown, dragover, dragleave, drop, on
+// the closest [data-action]. A new page is added to PAGES in frame.js.
+//
+// ctx: state, ui, render(), refresh(), go("apps"),
+//   change(path, body)  POST; the error goes to ui.error; resolves to true or false
+//   send(path, body)    POST; rejects with { message, code, retryAfter, status }
+//   request(path, body, { read: "text" })  for an answer that is not the state
+//   confirm(content, run)  see dialog.js
+// ui: stale, busy, testing, error, errorCode, and one object by page.
+//
+// In the HTML:
+//   data-region="name"  replaced alone when it changes. Put each card in one.
+//   data-key="name"     on each control: keeps the focus, and what is typed
+//                       (never write a typed value in the HTML).
+//   data-scroll="name"  a list that scrolls inside a region.
+//   data-live="polite"  read by screen readers when its text changes, or
+//                       "assertive" for errors. Never aria-live nor role=alert.
+//   data-quiet          a part of it that is not read, such as a countdown.
+// Every text and attribute from outside goes through esc.
 
-export var ICONS = {
-  shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z",
-  check: "M9 12l2 2 4-4",
+const ICONS = {
+  shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM9 12l2 2 4-4",
   overview: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   location: "M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   apps: "M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z",
-  back: "M15 6l-6 6 6 6",
-  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5",
+  settings: "M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6" +
+    "L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6" +
+    "L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z",
   tick: "M5 12l5 5 9-10",
-  cross: "M10 10l4 4M14 10l-4 4",
-  dash: "M6 12h12"
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  warning: "M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1",
+  question: "M9 9a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.9M12 17.4v.1",
+  spinner: "M12 3a9 9 0 1 0 9 9",
+  dash: "M6 12h12",
+  stop: "M7 7h10v10H7z",
+  key: "M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12.2L19 4M16 7l3 3",
+  file: "M14 3H6v18h12V7zM14 3v4h4",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z",
+  back: "M15 6l-6 6 6 6",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"
 };
+// One stroke width per size: 12 in chips, 16 in controls, 20 in the sidebar
+// and the verdicts, 18 in notices, 22 in the banner, 26 for the logo, 32 in an
+// empty page.
+const STROKES = { 12: 2.6, 16: 2, 18: 2, 20: 1.8, 22: 2.2, 24: 1.8, 26: 2, 32: 1.6 };
 
 export function esc(s) {
-  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-  });
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
-// One stroke width per size.
-const STROKES = { 12: 2.6, 14: 2.2, 16: 2, 18: 2, 20: 1.8, 22: 2.2, 24: 1.8, 26: 2, 32: 1.6 };
 
+// icon is decorative: the word beside it says the same.
 export function icon(name, size) {
-  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" ' +
-    'stroke="currentColor" stroke-width="' + STROKES[size] + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="' + ICONS[name] + '"></path></svg>';
+  if (!ICONS[name] || !STROKES[size]) throw new Error("no icon " + name + " in size " + size);
+  return `<svg${name === "spinner" ? ' class="spin"' : ""} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
+    `stroke="currentColor" stroke-width="${STROKES[size]}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+    `<path d="${ICONS[name]}"></path></svg>`;
 }
-export function shield(size) {
-  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + STROKES[size] +
-    '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
-    ICONS.shield + '"></path><path d="' + ICONS.check + '"></path></svg>';
+
+// ---------- Status ----------
+
+// The protection word comes from the server, never from here (design/COPY.md, 2).
+const STATUS = {
+  protected: { tone: "ok", icon: "shield", title: "Protected" },
+  blocked: { tone: "warn", icon: "lock", title: "Apps blocked" },
+  exposed: { tone: "bad", icon: "warning", title: "Apps exposed" },
+  none: { tone: "", icon: "apps", title: "No app uses the VPN" },
+  unknown: { tone: "", icon: "question", title: "Status unknown" },
+  loading: { tone: "", icon: "spinner", title: "Loading" }
+};
+STATUS.connecting = STATUS.blocked; // sent only with the kill switch on
+
+// status is what the dot, the banner and the chips say: { tone, icon, title }.
+export function status(state, ui) {
+  if (!state) return STATUS.loading;
+  return !ui.stale && Object.hasOwn(STATUS, state.protection) ? STATUS[state.protection] : STATUS.unknown;
 }
+
+// tone: "" (neutral), ok, warn, bad or now.
+export function chip(tone, iconName, word) {
+  return `<span class="chip${tone ? " " + tone : ""}">${iconName ? icon(iconName, 12) : ""}${esc(word)}</span>`;
+}
+
+const APP_CHIPS = {
+  protected: ["ok", "tick", "Protected"], blocked: ["warn", "lock", "Blocked"], exposed: ["bad", "warning", "Exposed"],
+  stopped: ["", "stop", "Stopped"], off: ["", "dash", "Not using VPN"]
+};
+
+// appChip is the status of one app of state.apps.
+export function appChip(app, ui) {
+  if (app.docker) return '<span class="muted small">Docker app, not supported yet</span>';
+  if (app.recovered && !app.selected) return chip("warn", "warning", "Choose again");
+  if (app.missing) return chip("", "dash", "Not found");
+  if (!app.running) return chip(...APP_CHIPS.stopped);
+  if (!app.selected) return chip(...APP_CHIPS.off);
+  return !ui.stale && Object.hasOwn(APP_CHIPS, app.protection) ? chip(...APP_CHIPS[app.protection]) : chip("", "question", "Unknown");
+}
+
+// banner. status: from status(). text is escaped. next: a countdown(), not read
+// by screen readers. action: HTML of one button (.primary, except on red).
+// spinning: a connection is in progress. slim: one line.
+export function banner({ status: s, text = "", next = "", action = "", spinning = false, slim = false }) {
+  const tone = s.tone === "bad" ? "alarm" : s.tone;
+  return `<section class="banner${tone ? " " + tone : ""}${slim ? " slim" : ""}"><span class="sign">${icon(spinning ? "spinner" : s.icon, slim ? 16 : 22)}</span>` +
+    `<p class="say"><span data-live="polite"><b>${esc(s.title)}</b>${text ? ` <span>${esc(text)}</span>` : ""}</span>${next ? ` <span class="next">${next}</span>` : ""}</p>${action}</section>`;
+}
+
+// notice. tone: "" (red), warn or info. more: HTML after the text, not
+// read by screen readers. action: HTML of one button or link.
+export function notice(text, { tone = "", more = "", action = "" } = {}) {
+  return `<div class="notice${tone ? " " + tone : ""}">${icon(tone === "info" ? "question" : "warning", 18)}<p class="grow" data-live="${tone ? "polite" : "assertive"}">` +
+    `${esc(text)}${more ? ` <span data-quiet>${more}</span>` : ""}</p>${action}</div>`;
+}
+
+// changeError is the error of the last change, if any.
+export function changeError(ui) { return ui.error ? notice(ui.error) : ""; }
+
+// fieldError goes under a field that has aria-describedby="id".
+export function fieldError(id, text) {
+  return text ? `<p class="error" id="${id}" data-live="assertive">${icon("warning", 16)}<span>${esc(text)}</span></p>` : "";
+}
+
+// header is the first thing of a page: the notices of the window go under it.
+export function header(title, right = "") {
+  return `<header class="top"><h1>${esc(title)}</h1><div class="grow"></div>${right}</header>`;
+}
+
+// brand is the header of a page without a sidebar.
+export function brand(right = "") {
+  return `<header class="top brand"><span class="logo">${icon("shield", 26)}</span><span>App VPN</span><div class="grow"></div>${right}</header>`;
+}
+
+// ---------- Values ----------
+
+export const NONE = '<span aria-hidden="true">-</span><span class="sr">Not available</span>';
+
 export function bytes(n) {
-  var u = ["B", "KB", "MB", "GB", "TB"], i = 0;
-  while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
-  return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + " " + u[i];
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+  return (i === 0 ? Math.round(n) : Number(n.toFixed(1))) + " " + units[i];
 }
-export function ago(iso) {
-  if (!iso) return "";
-  var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+
+// count(2, "app") is "2 apps"; count(2, "city", "cities").
+export function count(n, one, many = one + "s") { return n + " " + (n === 1 ? one : many); }
+
+export function duration(seconds) {
+  const s = Math.max(0, Math.round(seconds)), m = Math.floor(s / 60);
   if (s < 60) return s + " s";
-  if (s < 3600) return Math.floor(s / 60) + " min";
-  return Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min";
+  if (m < 60) return m + " min" + (m < 10 && s % 60 ? " " + s % 60 + " s" : "");
+  return Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "");
 }
+export function ago(seconds) { return seconds < 10 ? "just now" : duration(seconds) + " ago"; }
+export function until(seconds) { return seconds <= 0 ? "Trying again…" : "Next try in " + duration(Math.ceil(seconds)) + "."; }
 
-export function until(iso) {
-  var s = Math.ceil((new Date(iso).getTime() - Date.now()) / 1000);
-  return s <= 0 ? "Trying again…" : "Next try in " + (s < 60 ? s + " s" : Math.floor(s / 60) + " min " + s % 60 + " s");
-}
+// Times that go on by themselves: "3 h 12 min", "12 min ago", "Next try in
+// 30 s.". The text is filled in the window; t is what the API sends, or ms.
+const time = (name, t) => `<span class="num" data-${name}="${esc(t)}" data-quiet></span>`;
+export function since(t) { return time("since", t); }
+export function agoTime(t) { return time("ago", t); }
+export function countdown(t) { return time("until", t); }
 
-export function notice(text) {
-  return '<p class="notice" role="alert">' + esc(text) + "</p>";
-}
-// alerts go on top of every page.
-export function alerts() {
-  var list = [];
-  if (isStale()) list.push("App VPN is not responding. The status below may be out of date.");
-  if (state.rulesFailed) {
-    list.push(state.signedIn
-      ? "The protection rules could not be applied. Apps may not be protected. App VPN keeps trying."
-      : "The protection rules could not be removed. Apps may stay blocked. App VPN keeps trying.");
-  }
-  if (!state.signedIn && state.status.error) list.push(state.status.error);
-  if (state.signedIn && state.apps.some(function (a) { return a.recovered && !a.selected; })) {
-    list.push("Your app selection was lost. Select your apps again in Apps: until then, the ones that used the VPN stay protected.");
-  }
-  return '<div class="alerts">' + list.map(notice).join("") + "</div>";
-}
-
-export function header(title, right) {
-  return '<header class="top"><h1>' + title + '</h1><div class="grow"></div>' + (right || "") + "</header>";
-}
-export function providerName() {
-  return state.provider === "nordvpn" ? "NordVPN" : "WireGuard file";
-}
-export function readOnly() {
-  return state.canEdit ? "" : '<p class="notice">Open App VPN from the FygoOS desktop, as an admin, to make changes.</p>';
-}
-export function problem() {
-  var st = state.status, html = "";
-  if (st.state === "error") {
-    html = '<p class="notice" role="alert">' + esc(st.error) +
-      (st.retryAt ? ' <span aria-live="off" data-until="' + esc(st.retryAt) + '">' + until(st.retryAt) + "</span>" : "") + "</p>";
-  }
-  return html + (ui.error ? notice(ui.error) : "");
-}
-// trying says what a connection in progress is doing.
-export function trying(st) {
-  if (!st.attempt) return "Waiting for " + st.server; // the tunnel was repaired
-  return (st.server ? "Trying " + st.server : "Looking for a server") + ", attempt " + st.attempt;
-}
-
+// place is "France, Paris", "" when not known.
+export function place({ country, city } = {}) { return [country, city].filter(Boolean).join(", "); }
+export function isFile(state) { return state.provider === "wireguard"; }
