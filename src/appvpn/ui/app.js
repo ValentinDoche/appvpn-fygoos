@@ -289,7 +289,8 @@
     } else if (leak.error) {
       verdict = '<div class="verdict muted">' + shield(22, "currentColor") + esc(leak.error) + "</div>";
     } else {
-      verdict = leak.inconclusive ? '<div class="verdict muted">' + shield(22, "currentColor") + "Not conclusive</div>"
+      verdict = leak.inconclusive ? '<div class="verdict muted">' + shield(22, "currentColor") + "Not conclusive</div>" +
+          (leak.cause ? '<p class="muted small">' + esc(leak.cause) + "</p>" : "")
         : '<div class="verdict" style="color:var(--' + (leak.noLeak ? "ok" : "bad") + ')">' + shield(22, "currentColor") +
           (leak.noLeak ? "No leak found" : leak.dnsLeak && !leak.homeIP ? "DNS leak found" : "Leak found") + "</div>";
       rows = "<dl><dt>IP</dt><dd class=\"num\">" + esc(leak.ip || "None") + "</dd>" +

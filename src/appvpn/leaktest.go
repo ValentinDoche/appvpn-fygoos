@@ -49,12 +49,13 @@ type LeakResult struct {
 	IPv6    bool      `json:"ipv6"`
 	HomeIP  bool      `json:"homeIP"` // the app shows the NAS's own IP
 	NoLeak  bool      `json:"noLeak"`
-	// Resolver that asked for the app. Left empty when it is the home one, or
-	// when that cannot be excluded: the home addresses are never shown here.
+	// Resolver that asked for the app, once proven to be the tunnel's: another one
+	// may be a home address, never shown here.
 	Resolver string `json:"resolver"`
 	DNSLeak  bool   `json:"dnsLeak"` // the app's DNS uses the home connection
 	// Inconclusive: no leak seen, but an answer is missing or proves nothing.
 	Inconclusive bool   `json:"inconclusive"`
+	Cause        string `json:"cause,omitempty"` // of an inconclusive test, when there is one to act on
 	Error        string `json:"error,omitempty"`
 }
 
@@ -238,6 +239,7 @@ func (m *Manager) freeLeakSlot() { <-m.leakSlot }
 
 // runLeakTest is one test, with the slot taken.
 func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
+	caller := ctx
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	m.mu.Lock()
@@ -284,6 +286,9 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 		return // the tunnel may be gone: do not ask as the app
 	}
 	p, err := probes.app(ctx, *app, askResolver)
+	if caller.Err() != nil {
+		return // the window was closed, or App VPN stops: this says nothing
+	}
 	if err != nil {
 		res.Error = "The test could not run."
 		m.setLeak(cond, res)
@@ -337,27 +342,34 @@ func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
 		(sameNetwork(resolver, seen.expected) || resolver == seen.vpnIP)
 	r.DNSLeak = atHome || nearHome && !expected && !seen.sharedDNS
 	homeKnown := seen.homeIP.IsValid() && seen.homeResolver.IsValid()
-	if homeKnown && !atHome && !nearHome {
+	proven := expected && homeKnown && !atHome && !nearHome
+	if proven {
 		r.Resolver = addrString(resolver)
 	}
-	proven := expected && homeKnown && !atHome && !nearHome
+	byVPN := ip.IsValid() && (!seen.vpnIP.IsValid() || sameNetwork(ip, seen.vpnIP))
 	cutOff := !seen.connected && seen.killSwitch && !ip.IsValid() && !r.DNS && !resolver.IsValid()
 	switch {
 	case r.HomeIP || r.DNSLeak || r.IPv6 && seen.ipv6Blocked: // leak
-	case seen.homeIP.IsValid() && (cutOff || ip.IsValid() && proven):
+	case r.IPv6:
+		r.Inconclusive, r.Cause = true, "IPv6 is open: this app can use your home IPv6 address."
+	case seen.homeIP.IsValid() && (cutOff || byVPN && proven):
 		r.NoLeak = true
 	default:
 		r.Inconclusive = true
 	}
 }
 
-// sameNetwork: the same address, or IPv4 addresses of the same /24. A resolver
-// service answers from several neighbouring addresses.
+// sameNetwork: addresses of the same /24, or /64 in IPv6. A resolver service
+// answers from several neighbouring addresses.
 func sameNetwork(a, b netip.Addr) bool {
 	if !a.IsValid() || !b.IsValid() {
 		return false
 	}
-	return a == b || a.Is4() && b.Is4() && netip.PrefixFrom(a, 24).Masked().Contains(b)
+	bits := 64
+	if a.Is4() {
+		bits = 24
+	}
+	return netip.PrefixFrom(a, bits).Contains(b) // false for the other family
 }
 
 // isPublic reports whether an address can be reached without the tunnel.

@@ -43,7 +43,11 @@ func TestTheLeakVerdictNeedsTheHomeAddressAndTheResolver(t *testing.T) {
 		{name: "home address unknown", cond: on, ip: vpn, resolver: vpnDNS, homeDNS: homeDNS, expectedDNS: vpnDNS, want: inconclusive},
 		{name: "home address unknown, IPv6 open", cond: on, ip: vpn, resolver: vpnDNS, homeDNS: homeDNS, expectedDNS: vpnDNS, ipv6: true, want: leak},
 		{name: "IPv6 open though blocked", cond: on, ip: vpn, resolver: vpnDNS, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, ipv6: true, want: leak, shown: vpnDNS},
-		{name: "IPv6 open, not blocked", cond: open, ip: vpn, resolver: vpnDNS, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, ipv6: true, want: noLeak, shown: vpnDNS},
+		{name: "IPv6 open, not blocked", cond: open, ip: vpn, resolver: vpnDNS, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, ipv6: true, want: inconclusive, shown: vpnDNS},
+		{name: "address of neither home nor the VPN", cond: on, ip: "198.51.99.1", resolver: vpnDNS, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, want: inconclusive, shown: vpnDNS},
+		{name: "another address of the VPN's network", cond: on, ip: "198.51.100.9", resolver: vpnDNS, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, want: noLeak, shown: vpnDNS},
+		{name: "IPv6 resolver of the home network", cond: on, ip: vpn, resolver: "2001:db8:1:1::9", home: home, homeDNS: "2001:db8:1:1::1", expectedDNS: vpnDNS, want: dnsLeak},
+		{name: "IPv6 resolver of another network", cond: on, ip: vpn, resolver: "2001:db8:1:2::9", home: home, homeDNS: "2001:db8:1:1::1", expectedDNS: vpnDNS, want: inconclusive},
 		{name: "no address while connected", cond: on, resolver: vpnDNS, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, want: inconclusive, shown: vpnDNS},
 
 		{name: "a resolver equal to the home address is a leak", cond: on, ip: vpn, resolver: home, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, want: dnsLeak},
@@ -58,8 +62,8 @@ func TestTheLeakVerdictNeedsTheHomeAddressAndTheResolver(t *testing.T) {
 		{name: "the home address is a leak even as the tunnel's answer", cond: on, ip: vpn, resolver: home, home: home, homeDNS: homeDNS, expectedDNS: home, want: dnsLeak},
 		{name: "a missing resolver answer is never no leak", cond: on, ip: vpn, lookups: true, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, want: inconclusive},
 		{name: "a missing home resolver is never no leak", cond: on, ip: vpn, resolver: vpnDNS, home: home, expectedDNS: vpnDNS, want: inconclusive},
-		{name: "a missing expected answer is never no leak", cond: on, ip: vpn, resolver: vpn, home: home, homeDNS: homeDNS, want: inconclusive, shown: vpn},
-		{name: "an unknown resolver is never no leak", cond: on, ip: vpn, resolver: other, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, want: inconclusive, shown: other},
+		{name: "a missing expected answer is never no leak", cond: on, ip: vpn, resolver: vpn, home: home, homeDNS: homeDNS, want: inconclusive},
+		{name: "an unknown resolver is never no leak", cond: on, ip: vpn, resolver: other, home: home, homeDNS: homeDNS, expectedDNS: vpnDNS, want: inconclusive},
 
 		{name: "cut off by the kill switch", cond: cut, home: home, homeDNS: homeDNS, want: noLeak},
 		{name: "cut off, home resolver unknown", cond: cut, home: home, want: noLeak},
@@ -86,6 +90,9 @@ func TestTheLeakVerdictNeedsTheHomeAddressAndTheResolver(t *testing.T) {
 			}
 			if got != c.want || r.Resolver != c.shown {
 				t.Errorf("%s, resolver %q; want %s, %q", got, r.Resolver, c.want, c.shown)
+			}
+			if (r.Cause != "") != (c.ipv6 && c.want == inconclusive) {
+				t.Errorf("cause %q", r.Cause)
 			}
 		})
 	}
@@ -380,4 +387,25 @@ func TestAtMostOneLeakTestWaitsForTheRunningOne(t *testing.T) {
 			t.Errorf("%d tests ran, want the first and the last; result %+v", runs, m.leak)
 		}
 	})
+}
+
+func TestATestCutByTheClosedWindowKeepsTheLastResult(t *testing.T) {
+	m := connectedManager(t, oneApp())
+	last := &LeakResult{App: "Mine", NoLeak: true}
+	m.leak = last
+	for _, killed := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(context.Background())
+		probes := goodProbes()
+		probes.app = func(context.Context, App, bool) (ProbeResult, error) {
+			cancel()
+			if killed {
+				return ProbeResult{}, errors.New("killed")
+			}
+			return ProbeResult{}, nil
+		}
+		m.leakTest(ctx, probes)
+		if m.leak != last {
+			t.Errorf("probe killed %v: result %+v", killed, m.leak)
+		}
+	}
 }
