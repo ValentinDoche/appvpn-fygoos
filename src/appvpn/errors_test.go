@@ -213,6 +213,8 @@ func TestEachUnusableFileSaysWhy(t *testing.T) {
 		key + address + peer + "Endpoint=h:99999":     errBadEndpoint,
 		key + address + peer + "Endpoint=[fd00::1]:1": errEndpointIPv6,
 		key + address + peer + end + peer:             errManyPeers,
+		key + address + peer + end + "[Peer]\n":       errManyPeers,
+		key + address + peer + "Endpoint=0.0.0.0:1":   errBadEndpoint,
 	} {
 		err := wireGuardFile{}.Verify(context.Background(), Credentials{Conf: conf})
 		var got *fileError

@@ -187,8 +187,8 @@ var (
 	ipv4PortPattern = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3}){3}:\d+:$`)
 
 	// Our log messages that name a server: "connected to H (IP:port)", "no
-	// handshake from H for", "endpoint H: error" (a host, quoted with its port
-	// or not), and those of a repair.
+	// handshake from H for", those of a repair, and "endpoint H: error" (a
+	// host, quoted with its port or not) of the versions up to 0.4.0.
 	connectedPattern = regexp.MustCompile(`connected to (\S+) \((\S+)\)`)
 	serverPatterns   = []*regexp.Regexp{
 		regexp.MustCompile(`(?:connected to|no handshake from|no answer from|repaired, waiting for) (\S+)`),
@@ -253,6 +253,13 @@ func (s *scrubber) addKeys(tc TunnelConfig) {
 	}
 }
 
+// literalPattern matches this text. A pattern must be valid UTF-8,
+// the text of a file or of the log may not be: each wrong byte is replaced by
+// U+FFFD, which matches any wrong byte.
+func literalPattern(flags, text string) *regexp.Regexp {
+	return regexp.MustCompile(flags + regexp.QuoteMeta(string([]rune(text))))
+}
+
 func (s *scrubber) addSecret(text string) {
 	if text != "" {
 		s.secrets = append(s.secrets, text)
@@ -267,7 +274,7 @@ func (s *scrubber) addHost(endpoint string) string {
 		host = h
 	}
 	if _, err := netip.ParseAddr(host); err != nil && host != "" {
-		s.hosts = append(s.hosts, regexp.MustCompile(`(?i)`+regexp.QuoteMeta(host)))
+		s.hosts = append(s.hosts, literalPattern(`(?i)`, host))
 	}
 	return host
 }
