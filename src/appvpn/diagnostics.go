@@ -187,8 +187,8 @@ var (
 	ipv4PortPattern = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3}){3}:\d+:$`)
 
 	// Our log messages that name a server: "connected to H (IP:port)", "no
-	// handshake from H for", "endpoint H: error" (a host, quoted with its port
-	// or not), and those of a repair.
+	// handshake from H for", those of a repair, and "endpoint H: error" (a
+	// host, quoted with its port or not) of the versions up to 0.4.0.
 	connectedPattern = regexp.MustCompile(`connected to (\S+) \((\S+)\)`)
 	serverPatterns   = []*regexp.Regexp{
 		regexp.MustCompile(`(?:connected to|no handshake from|no answer from|repaired, waiting for) (\S+)`),

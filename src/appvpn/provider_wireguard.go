@@ -86,30 +86,31 @@ func (w wireGuardFile) Tunnels(ctx context.Context, c Credentials, _ Location, _
 	if err != nil {
 		ips, lerr := w.resolver.LookupNetIP(ctx, "ip4", host)
 		if lerr != nil || len(ips) == 0 {
-			return nil, fmt.Errorf("endpoint %s: %w", host, errServerNotFound)
+			return nil, errServerNotFound
 		}
 		ip = ips[0]
 	}
 	if ip = ip.Unmap(); !ip.Is4() {
-		return nil, fmt.Errorf("endpoint %s must be IPv4: %w", host, errEndpointIPv6)
+		return nil, errEndpointIPv6
 	}
 	tc.Endpoint = netip.AddrPortFrom(ip, port)
 	tc.Server = host
 	return []TunnelConfig{tc}, nil
 }
 
-// splitEndpoint reads host:port. The host is a name or an IPv4 address.
+// splitEndpoint reads host:port. The host is a name or an IPv4 address. Its
+// errors, as those of the parser, never quote a value of the file.
 func splitEndpoint(endpoint string) (host string, port uint16, err error) {
 	host, p, err := net.SplitHostPort(endpoint)
 	if err != nil || host == "" {
-		return "", 0, fmt.Errorf("endpoint %q: %w", endpoint, errBadEndpoint)
+		return "", 0, errBadEndpoint
 	}
 	n, err := strconv.ParseUint(p, 10, 16)
 	if err != nil || n == 0 {
-		return "", 0, fmt.Errorf("endpoint port %q: %w", p, errBadEndpoint)
+		return "", 0, errBadEndpoint
 	}
 	if ip, err := netip.ParseAddr(host); err == nil && !ip.Unmap().Is4() {
-		return "", 0, fmt.Errorf("endpoint %s must be IPv4: %w", host, errEndpointIPv6)
+		return "", 0, errEndpointIPv6
 	}
 	return host, uint16(n), nil
 }

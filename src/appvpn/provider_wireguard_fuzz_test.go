@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -18,6 +19,10 @@ const maxParseTime = 5 * time.Second
 
 var fileErrors = []*fileError{errFileTooLarge, errNotWireGuard, errNoPrivateKey, errBadKey, errNoAddress, errBadAddress,
 	errNoPeer, errNoEndpoint, errBadEndpoint, errEndpointIPv6, errManyPeers}
+
+// fileErrorPrefixes are all that an error may add to its reason: the line, never
+// its value.
+var fileErrorPrefixes = []string{"", "privatekey: ", "address: ", "dns: ", "publickey: ", "presharedkey: "}
 
 // wireGuardSeeds are the cases of the other tests, and hostile ones.
 func wireGuardSeeds() []string {
@@ -87,6 +92,8 @@ func checkWireGuardFile(t *testing.T, conf string) bool {
 			t.Errorf("error without its code: %v", verified)
 		} else if !slices.Contains([]string{codeInvalidFile, codeFileNoEndpoint, codeFileManyPeers}, file.code) {
 			t.Errorf("code %q", file.code) // codeFileTooLarge is the API's, before the parser
+		} else if at, ok := strings.CutSuffix(verified.Error(), file.Error()); !ok || !slices.Contains(fileErrorPrefixes, at) {
+			t.Errorf("error with something of the file: %v", verified)
 		}
 	}
 	if err != nil {
@@ -188,11 +195,18 @@ func TestTheErrorOfAFileNeverQuotesAKey(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	t.Run("key as endpoint", func(t *testing.T) {
-		t.Skip("TODO: bug, splitEndpoint quotes the Endpoint line, which goes to server.log: a key pasted there is logged")
-		err := wireGuardFile{}.Verify(context.Background(), Credentials{Conf: start + "Endpoint=" + secret})
-		if err == nil || strings.Contains(err.Error(), secret) {
-			t.Error("the key is in the error")
+	// No DNS query leaves the test.
+	offline := &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+		return nil, errors.New("offline")
+	}}
+	bare := strings.Repeat("Ab1", 14) // could be a host name
+	for _, value := range []string{secret, bare} {
+		for _, endpoint := range []string{value, value + ":51820", value + ":" + value, ":" + value, "1.2.3.4:" + value,
+			"[" + value, "[" + value + "]:1", "[fd00::1%" + value + "]:51820", "vpn.example:1:" + value} {
+			_, err := wireGuardFile{resolver: offline}.Tunnels(context.Background(), Credentials{Conf: start + "Endpoint=" + endpoint}, Location{}, nil)
+			if err == nil || strings.Contains(strings.ToLower(err.Error()), strings.ToLower(value)) {
+				t.Errorf("Endpoint=%s: %v", endpoint, err)
+			}
 		}
-	})
+	}
 }
