@@ -49,8 +49,8 @@ test("nord-checking: the field is read-only and the button waits", () => {
 });
 
 test("nord-unreachable: a notice and a button, no promise to try again", () => {
-  const h = nord({ notice: "Can't reach NordVPN. Check the internet connection of your NAS." });
-  assert.match(words(h), /\|Can&#39;t reach NordVPN\. Check the internet connection of your NAS\.\|Try again\|$/);
+  const h = nord({ notice: "The request to NordVPN failed. Check the internet connection of your NAS." });
+  assert.match(words(h), /\|The request to NordVPN failed\. Check the internet connection of your NAS\.\|Try again\|$/);
   assert.doesNotMatch(h, /aria-invalid|Trying again|data-until/);
 });
 
@@ -181,15 +181,14 @@ test("the file is sent with its name, and its content is not kept", async () => 
   assert.doesNotMatch(ctx.shown + JSON.stringify(ctx.ui), /mock-key/);
 });
 
-test("a code with one sentence does not need the one of the server", async () => {
-  for (const [code, text] of [["file_too_large", "This file is too large for a WireGuard file. Choose another one."],
-    ["file_no_endpoint", "This file has no server address. Download it again from your provider."],
-    ["file_many_peers", "This file has more than one server. Use a file with one server."]]) {
+test("what is wrong with the file is said under it, with the sentence of the server", async () => {
+  for (const code of ["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"]) {
     pick("wireguard");
     chooseFiles(confFile());
-    refuse("Raw.", code);
+    refuse("From the server.", code);
     await submit();
-    assert.equal(ctx.ui.signin.error, text);
+    assert.equal(ctx.ui.signin.error, "From the server.", code);
+    assert.equal(ctx.ui.signin.notice, "");
   }
 });
 
@@ -218,7 +217,7 @@ test("only one file is taken, dropped or chosen", () => {
   assert.equal(ctx.ui.signin.over, false);
   on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile(), confFile()] } });
   assert.equal(ctx.ui.signin.file, null);
-  assert.equal(ctx.ui.signin.error, "Choose a WireGuard file.");
+  assert.equal(ctx.ui.signin.error, "You dropped several files. Drop only one.");
   on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile()] } });
   assert.equal(ctx.ui.signin.file.name, "office-fr.conf");
   assert.equal(ctx.ui.signin.error, "");

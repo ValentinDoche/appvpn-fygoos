@@ -20,12 +20,6 @@ const PROVIDERS = {
 // Errors about the token or the file itself: shown under the field. The others
 // are not its fault: a notice, and "Try again".
 const FIELD_ERRORS = ["bad_credentials", "invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
-// invalid_file has several causes: only the server has the right sentence.
-const SENTENCES = {
-  file_too_large: FILE_TOO_LARGE,
-  file_no_endpoint: "This file has no server address. Download it again from your provider.",
-  file_many_peers: "This file has more than one server. Use a file with one server."
-};
 
 function providerStep() {
   return '<div class="providers"><h1>Choose your VPN provider</h1><div class="choices">' + Object.entries(PROVIDERS).map(([id, p]) =>
@@ -91,7 +85,7 @@ function fail(ctx, change) {
 function choose(ctx, files) {
   const my = ctx.ui.signin;
   if (my.checking || !files.length) return;
-  if (files.length > 1) return fail(ctx, { file: null, error: PROVIDERS.wireguard.empty });
+  if (files.length > 1) return fail(ctx, { file: null, error: "You dropped several files. Drop only one." });
   Object.assign(my, { file: files[0], notice: "", error: files[0].size > MAX_FILE ? FILE_TOO_LARGE : "" });
   ctx.render();
 }
@@ -122,8 +116,7 @@ async function send(ctx) {
     await ctx.request("signin", body, { abort });
   } catch (e) {
     if (my.checking === abort) {
-      const text = SENTENCES[e.code] || e.message;
-      fail(ctx, FIELD_ERRORS.includes(e.code) ? { error: text } : { notice: text });
+      fail(ctx, FIELD_ERRORS.includes(e.code) ? { error: e.message } : { notice: e.message });
     }
     ctx.refresh(); // it may be saved all the same
     return;
