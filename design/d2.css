@@ -1,81 +1,58 @@
-/* Designer 2: sign in, Settings and dialogs. Loaded after base.css, to merge into app.css.
-
-   New components
-     .choices .choice       the two provider cards: the canvas tile, with one more line (replace .grid3 .tile .soon)
-     .drop .over .chosen    file drop zone, a <label> around a .sr file input
-     .help                  helper text under a field
-     .busy                  small busy mark inside a button, with base .spin
-     .settings .setcol .setcard .who .line .events .about    Settings page
-     .btn.danger            solid, for the confirm button of a dialog
-     .btn.danger-text       quiet, for "Sign out" on a page
-     .overlay .dialog .dlgtext .dlgbtns .backdrop    confirmation dialog
-   Extended
-     .notice (icon), .error (icon), .input[aria-invalid]
-   Mockup only, do not port: .mockfocus */
-
-.vpn { position: relative; }
-.line { display: flex; align-items: center; gap: 10px; }
-
-/* Messages */
-.notice { display: flex; align-items: center; gap: 10px; }
-.error { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
-.error svg { margin-top: 1px; }
-.help { font-size: 13px; color: var(--muted); }
-.input[aria-invalid="true"] { border-color: var(--bad); }
-
-/* Buttons */
-.btn.danger { background: var(--alarm); border-color: var(--alarm-line); color: var(--on-alarm); }
-.btn.danger-text { color: var(--bad); }
-.drop:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.busy { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+/* Sign in, Settings and dialogs. Loaded after base.css, which holds the tokens and the shared parts: no rule is in both.
+   Merge both files into app.css when porting. Mockup only, do not port: .mockfocus */
 
 /* Sign in */
+.top.brand { padding: 0 40px; background: var(--card); gap: var(--g-m); }
+.top.brand span { font-size: var(--f-l); font-weight: 700; }
 .top.brand .logo { display: flex; color: var(--accent); }
-.providers { max-width: 760px; }
-.providers h1 { font-size: 28px; }
-.choices { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.choice { min-height: 168px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); }
+.center { flex-grow: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 40px 56px; }
+.providers { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: var(--g-l); }
+.providers h1 { font-size: var(--f-2xl); }
+.choices { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--g-m); }
+.choice { padding: var(--pad-card); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--g-m); text-align: center; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
 .choice b { font-weight: 600; }
-.choice .muted { font-size: 13px; }
-.choice:hover:not(:disabled) { border-color: var(--accent); }
-.choice:disabled { opacity: 0.55; cursor: default; }
-.field > .drop { position: relative; font-weight: 400; cursor: pointer; }
+.choice .muted { font-size: var(--f-s); }
+.choice:hover { border-color: var(--accent); }
+.signin { width: 520px; max-width: 100%; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
+.signin .head { display: flex; align-items: center; gap: var(--g-m); }
+.square { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--control); border-radius: var(--r-s); background: var(--card); }
+.square:hover { border-color: var(--muted); }
+/* File zone: a <label> around a .sr file input. Rare states: .over (a file is above it), .chosen. */
+.field > .drop { position: relative; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--g-m); border: 2px dashed var(--control); border-radius: var(--r-l); background: var(--bg); font-weight: 400; cursor: pointer; }
 .drop > svg { color: var(--muted); }
-.drop:hover { border-color: var(--accent); }
-.drop.over { border: 2px solid var(--accent); background: var(--sel); }
+.field > .drop:hover { border-color: var(--accent); }
+.field > .drop.over { border: 2px solid var(--accent); background: var(--sel); }
 .drop.over > svg { color: var(--accent-text); }
-.drop.chosen { height: 64px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px 0 16px; border-style: solid; }
+.field > .drop.chosen { height: 64px; flex-direction: row; justify-content: flex-start; padding: 0 12px 0 16px; border: 1px solid var(--control); }
 .drop.chosen b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drop:has([aria-invalid="true"]) { border-color: var(--bad); }
-.drop:has(:disabled) { cursor: default; border-color: var(--line); }
-.signin .notice { margin: 0; }
+.field > .drop:has([aria-invalid="true"]) { border-color: var(--bad); }
+.field > .drop:has(:disabled) { cursor: default; border-color: var(--line); }
+.drop:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Small busy mark inside a button, with .spin. */
+.busy { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
 
 /* Settings */
-.settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.setcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.setcard { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
-.setcard .notice { margin: 0; }
-.setcard .setting { padding: 14px 0; }
-.setcard .setting:first-of-type { padding-top: 0; }
-.setcard .setting + .setting { margin-top: -10px; }
-.setcard .setting:last-of-type { border-bottom: 1px solid var(--line); }
+.settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--g-l); align-items: start; }
+.setcol { display: flex; flex-direction: column; gap: var(--g-l); min-width: 0; }
+.setcard { padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-m); }
+.setting { display: flex; align-items: center; gap: var(--g-l); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.setting b { display: block; }
 .who { min-width: 0; }
 .who b, .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.events { list-style: none; margin: -6px 0 0; padding: 0; }
-.events li { display: flex; align-items: center; gap: 12px; min-height: 30px; border-bottom: 1px solid var(--line); font-size: 13px; }
-.events .when { width: 112px; flex-shrink: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
-.btn.copy { min-width: 142px; }
-.about .line { gap: 16px; }
+.btn.copy { min-width: 144px; }
+.about .line { gap: var(--g-l); }
+/* Quiet, for "Sign out" on the page. */
+.btn.danger-text { color: var(--bad); }
 
 /* Dialog */
 .backdrop { display: flex; width: 100%; height: 100%; }
-.overlay { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(10, 12, 16, 0.5); }
-:root.dark .overlay { background: rgba(0, 0, 0, 0.62); }
-.dialog { width: 420px; max-width: 100%; max-height: 100%; overflow: auto; padding: 24px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28); }
-.dialog h2 { margin: 0 0 8px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-.dlgtext { display: flex; flex-direction: column; gap: 8px; }
-.dlgtext .notice { margin: 4px 0; }
-.dlgbtns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.overlay { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); }
+.dialog { width: 420px; max-width: 100%; max-height: 100%; overflow: auto; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-m); border-color: var(--dialog-line); box-shadow: var(--shadow); }
+.dialog h2 { font-size: var(--f-xl); font-weight: 700; letter-spacing: -0.01em; }
+.dlgtext { display: flex; flex-direction: column; gap: var(--g-m); }
+.dlgbtns { display: flex; justify-content: flex-end; gap: var(--g-m); margin-top: var(--g-s); }
+/* Solid, for the confirm button of a dialog. */
+.btn.danger { background: var(--alarm); border-color: var(--alarm-line); color: var(--on-alarm); }
 
 @media (max-width: 860px) { .settings, .choices { grid-template-columns: minmax(0, 1fr); } }
 

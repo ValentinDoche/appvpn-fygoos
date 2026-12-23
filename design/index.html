@@ -8,11 +8,11 @@
   /* This gallery only, not shipped. */
   html, body { height: auto; }
   main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
-  h1 { font-size: 26px; }
+  h1 { font-size: var(--f-2xl); }
   .intro { margin: 6px 0 24px; }
   .pages { columns: 2; column-gap: 16px; }
   .page { break-inside: avoid; padding: 18px 20px 10px; margin-bottom: 16px; }
-  .page h2 { font-size: 18px; }
+  .page h2 { font-size: var(--f-l); }
   .page h2 a { color: var(--accent-text); }
   ul { list-style: none; margin: 10px 0 0; padding: 0; }
   li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 3px 0; }
@@ -21,15 +21,15 @@
 </head>
 <body>
 <main>
-  <h1>App VPN 1.0.0 mockups</h1>
-  <p class="intro muted">6 pages, 53 states, each in light and dark. A link opens the state in light; "Dark" opens it in dark.</p>
+  <h1>App VPN 0.4.0 mockups</h1>
+  <p class="intro muted">6 pages, 54 states, each in light and dark. A link opens the state in light; "Dark" opens it in dark.</p>
   <div class="pages">
   <section class="card page">
     <h2><a href="signin.html">Sign in</a></h2>
     <p class="muted">Choose a provider, then paste a token or choose a file.</p>
     <ul>
       <li><a class="link" href="signin.html#state=provider">1. Provider</a><a class="link dk" href="signin.html#state=provider&amp;theme=dark" aria-label="1. Provider, dark theme">Dark</a></li>
-      <li><a class="link" href="signin.html#state=provider-view-only">1. View only</a><a class="link dk" href="signin.html#state=provider-view-only&amp;theme=dark" aria-label="1. View only, dark theme">Dark</a></li>
+      <li><a class="link" href="signin.html#state=not-admin">Not an admin</a><a class="link dk" href="signin.html#state=not-admin&amp;theme=dark" aria-label="Not an admin, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=nord-empty">NordVPN: empty</a><a class="link dk" href="signin.html#state=nord-empty&amp;theme=dark" aria-label="NordVPN: empty, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=nord-error-empty">NordVPN: no token</a><a class="link dk" href="signin.html#state=nord-error-empty&amp;theme=dark" aria-label="NordVPN: no token, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=nord-checking">NordVPN: checking</a><a class="link dk" href="signin.html#state=nord-checking&amp;theme=dark" aria-label="NordVPN: checking, dark theme">Dark</a></li>
@@ -49,20 +49,22 @@
     <ul>
       <li><a class="link" href="overview.html#state=connected">Connected</a><a class="link dk" href="overview.html#state=connected&amp;theme=dark" aria-label="Connected, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=connecting">Connecting</a><a class="link dk" href="overview.html#state=connecting&amp;theme=dark" aria-label="Connecting, dark theme">Dark</a></li>
+      <li><a class="link" href="overview.html#state=connecting-exposed">Connecting, apps exposed</a><a class="link dk" href="overview.html#state=connecting-exposed&amp;theme=dark" aria-label="Connecting, apps exposed, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=reconnecting">Reconnecting</a><a class="link dk" href="overview.html#state=reconnecting&amp;theme=dark" aria-label="Reconnecting, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=blocked">Down, apps blocked</a><a class="link dk" href="overview.html#state=blocked&amp;theme=dark" aria-label="Down, apps blocked, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=exposed">Down, apps exposed</a><a class="link dk" href="overview.html#state=exposed&amp;theme=dark" aria-label="Down, apps exposed, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=no-app">No app</a><a class="link dk" href="overview.html#state=no-app&amp;theme=dark" aria-label="No app, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=not-responding">Not responding</a><a class="link dk" href="overview.html#state=not-responding&amp;theme=dark" aria-label="Not responding, dark theme">Dark</a></li>
+      <li><a class="link" href="overview.html#state=rules-failed">Protection not applied</a><a class="link dk" href="overview.html#state=rules-failed&amp;theme=dark" aria-label="Protection not applied, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=bad-token">Token refused</a><a class="link dk" href="overview.html#state=bad-token&amp;theme=dark" aria-label="Token refused, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=no-server">No server</a><a class="link dk" href="overview.html#state=no-server&amp;theme=dark" aria-label="No server, dark theme">Dark</a></li>
-      <li><a class="link" href="overview.html#state=paused">Paused</a><a class="link dk" href="overview.html#state=paused&amp;theme=dark" aria-label="Paused, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=loading">Loading</a><a class="link dk" href="overview.html#state=loading&amp;theme=dark" aria-label="Loading, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=leak-running">Leak test: running</a><a class="link dk" href="overview.html#state=leak-running&amp;theme=dark" aria-label="Leak test: running, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=leak-passed">Leak test: passed</a><a class="link dk" href="overview.html#state=leak-passed&amp;theme=dark" aria-label="Leak test: passed, dark theme">Dark</a></li>
       <li><a class="link" href="overview.html#state=leak-found">Leak test: leak found</a><a class="link dk" href="overview.html#state=leak-found&amp;theme=dark" aria-label="Leak test: leak found, dark theme">Dark</a></li>
-      <li><a class="link" href="overview.html#state=leak-blocked">Leak test: blocked</a><a class="link dk" href="overview.html#state=leak-blocked&amp;theme=dark" aria-label="Leak test: blocked, dark theme">Dark</a></li>
-      <li><a class="link" href="overview.html#state=leak-inconclusive">Leak test: inconclusive</a><a class="link dk" href="overview.html#state=leak-inconclusive&amp;theme=dark" aria-label="Leak test: inconclusive, dark theme">Dark</a></li>
+      <li><a class="link" href="overview.html#state=leak-ipv6-open">Leak test: IPv6 not blocked</a><a class="link dk" href="overview.html#state=leak-ipv6-open&amp;theme=dark" aria-label="Leak test: IPv6 not blocked, dark theme">Dark</a></li>
+      <li><a class="link" href="overview.html#state=leak-blocked">Leak test: passed while down</a><a class="link dk" href="overview.html#state=leak-blocked&amp;theme=dark" aria-label="Leak test: passed while down, dark theme">Dark</a></li>
+      <li><a class="link" href="overview.html#state=leak-inconclusive">Leak test: not conclusive</a><a class="link dk" href="overview.html#state=leak-inconclusive&amp;theme=dark" aria-label="Leak test: not conclusive, dark theme">Dark</a></li>
     </ul>
   </section>
   <section class="card page">
@@ -84,14 +86,14 @@
       <li><a class="link" href="apps.html#state=default">Default</a><a class="link dk" href="apps.html#state=default&amp;theme=dark" aria-label="Default, dark theme">Dark</a></li>
       <li><a class="link" href="apps.html#state=down-blocked">Down, apps blocked</a><a class="link dk" href="apps.html#state=down-blocked&amp;theme=dark" aria-label="Down, apps blocked, dark theme">Dark</a></li>
       <li><a class="link" href="apps.html#state=down-exposed">Down, apps exposed</a><a class="link dk" href="apps.html#state=down-exposed&amp;theme=dark" aria-label="Down, apps exposed, dark theme">Dark</a></li>
-      <li><a class="link" href="apps.html#state=empty">No compatible app</a><a class="link dk" href="apps.html#state=empty&amp;theme=dark" aria-label="No compatible app, dark theme">Dark</a></li>
+      <li><a class="link" href="apps.html#state=empty">No app can use the VPN</a><a class="link dk" href="apps.html#state=empty&amp;theme=dark" aria-label="No app can use the VPN, dark theme">Dark</a></li>
       <li><a class="link" href="apps.html#state=with-docker">With Docker apps</a><a class="link dk" href="apps.html#state=with-docker&amp;theme=dark" aria-label="With Docker apps, dark theme">Dark</a></li>
-      <li><a class="link" href="apps.html#state=view-only">View only</a><a class="link dk" href="apps.html#state=view-only&amp;theme=dark" aria-label="View only, dark theme">Dark</a></li>
+      <li><a class="link" href="apps.html#state=choose-again">Choose again</a><a class="link dk" href="apps.html#state=choose-again&amp;theme=dark" aria-label="Choose again, dark theme">Dark</a></li>
     </ul>
   </section>
   <section class="card page">
     <h2><a href="settings.html">Settings</a></h2>
-    <p class="muted">Account, kill switch, IPv6 and sign out.</p>
+    <p class="muted">Account, kill switch, IPv6, diagnostics and sign out.</p>
     <ul>
       <li><a class="link" href="settings.html#state=default">Default</a><a class="link dk" href="settings.html#state=default&amp;theme=dark" aria-label="Default, dark theme">Dark</a></li>
       <li><a class="link" href="settings.html#state=wireguard">WireGuard</a><a class="link dk" href="settings.html#state=wireguard&amp;theme=dark" aria-label="WireGuard, dark theme">Dark</a></li>
@@ -99,7 +101,6 @@
       <li><a class="link" href="settings.html#state=update-token-rejected">Token rejected</a><a class="link dk" href="settings.html#state=update-token-rejected&amp;theme=dark" aria-label="Token rejected, dark theme">Dark</a></li>
       <li><a class="link" href="settings.html#state=kill-switch-off">Kill switch off</a><a class="link dk" href="settings.html#state=kill-switch-off&amp;theme=dark" aria-label="Kill switch off, dark theme">Dark</a></li>
       <li><a class="link" href="settings.html#state=copied">Copied</a><a class="link dk" href="settings.html#state=copied&amp;theme=dark" aria-label="Copied, dark theme">Dark</a></li>
-      <li><a class="link" href="settings.html#state=view-only">View only</a><a class="link dk" href="settings.html#state=view-only&amp;theme=dark" aria-label="View only, dark theme">Dark</a></li>
     </ul>
   </section>
   <section class="card page">

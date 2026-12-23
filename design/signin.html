@@ -27,21 +27,14 @@
 </div>
 </div>
 
-<!-- ===== 1. View only ===== -->
-<div class="vpn" data-state="provider-view-only" data-label="1. View only">
-<div class="main">
-  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 1 of 2: provider</p></div>
-  <div class="center">
-    <div class="providers">
-      <p class="notice info">Open App VPN from the FygoOS desktop, as an admin, to sign in.</p>
-      <h1>Choose your VPN provider</h1>
-      <div class="choices">
-        <button type="button" class="choice" data-action="provider" data-id="nordvpn" disabled><span class="mono" aria-hidden="true">N</span><b>NordVPN</b><span class="muted">Sign in with an access token from your Nord Account.</span></button>
-        <button type="button" class="choice" data-action="provider" data-id="wireguard" disabled><span class="mono" aria-hidden="true">WG</span><b>WireGuard file</b><span class="muted">Works with any provider that gives you a WireGuard .conf file.</span></button>
-      </div>
+<!-- ===== Not an admin ===== -->
+<div class="vpn" data-state="not-admin" data-label="Not an admin">
+  <div class="main">
+    <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span></div>
+    <div class="center">
+      <div class="empty" role="alert"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg><b>Open App VPN from the FygoOS desktop, as an admin.</b></div>
     </div>
   </div>
-</div>
 </div>
 
 <!-- ===== NordVPN: empty ===== -->
@@ -72,7 +65,7 @@
       <div class="field">
         <label for="token-noval">Access token</label>
         <input class="input" id="token-noval" type="password" autocomplete="off" spellcheck="false" aria-describedby="token-error-noval token-help-noval" aria-invalid="true">
-        <p class="error" id="token-error-noval" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"></path></svg><span>Paste your access token.</span></p>
+        <p class="error" id="token-error-noval" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>Paste your access token.</span></p>
         <p class="help" id="token-help-noval">Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p>
       </div>
       <button type="submit" class="btn primary lg">Sign in</button>
@@ -109,7 +102,7 @@
       <div class="field">
         <label for="token-rejected">Access token</label>
         <input class="input" id="token-rejected" type="password" autocomplete="off" spellcheck="false" value="mock-token-not-a-real-one-0000" aria-describedby="token-error-rejected token-help-rejected" aria-invalid="true">
-        <p class="error" id="token-error-rejected" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"></path></svg><span>NordVPN did not accept this token. Check it or create a new one.</span></p>
+        <p class="error" id="token-error-rejected" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>NordVPN did not accept this token. Check it or create a new one.</span></p>
         <p class="help" id="token-help-rejected">Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p>
       </div>
       <button type="submit" class="btn primary lg">Sign in</button>
@@ -130,7 +123,7 @@
         <input class="input" id="token-down" type="password" autocomplete="off" spellcheck="false" value="mock-token-not-a-real-one-0000" aria-describedby="token-help-down">
         <p class="help" id="token-help-down">Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p>
       </div>
-      <p class="notice" role="alert">Can't reach NordVPN. Trying again in a minute.</p>
+      <p class="notice" role="alert"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>Can't reach NordVPN. Check the internet connection of your NAS.</span></p>
       <button type="submit" class="btn primary lg">Try again</button>
     </form>
   </div>
@@ -140,7 +133,7 @@
 <!-- ===== WireGuard: empty ===== -->
 <div class="vpn" data-state="wg-empty" data-label="WireGuard: empty">
 <div class="main">
-  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
   <div class="center">
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">WG</span><h1>WireGuard file</h1></div>
@@ -157,13 +150,13 @@
 <!-- ===== WireGuard: no file ===== -->
 <div class="vpn" data-state="wg-error-empty" data-label="WireGuard: no file">
 <div class="main">
-  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
   <div class="center">
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">WG</span><h1>WireGuard file</h1></div>
       <div class="field">
         <label class="drop"><input type="file" class="sr" id="file-nofile" accept=".conf,text/plain" data-action="file" aria-describedby="file-error-nofile file-help-nofile" aria-invalid="true"><span class="muted">Drop a .conf file here</span><span class="btn">Choose file</span></label>
-        <p class="error" id="file-error-nofile" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"></path></svg><span>Choose a WireGuard file.</span></p>
+        <p class="error" id="file-error-nofile" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>Choose a WireGuard file.</span></p>
         <p class="help" id="file-help-nofile">Your VPN provider gives you this file. It stays on your NAS.</p>
       </div>
       <button type="submit" class="btn primary lg">Use this file</button>
@@ -175,7 +168,7 @@
 <!-- ===== WireGuard: drag over ===== -->
 <div class="vpn" data-state="wg-drag-over" data-label="WireGuard: drag over">
 <div class="main">
-  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
   <div class="center">
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">WG</span><h1>WireGuard file</h1></div>
@@ -192,12 +185,12 @@
 <!-- ===== WireGuard: file chosen ===== -->
 <div class="vpn" data-state="wg-file-chosen" data-label="WireGuard: file chosen">
 <div class="main">
-  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
   <div class="center">
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">WG</span><h1>WireGuard file</h1></div>
       <div class="field">
-        <label class="drop chosen"><input type="file" class="sr" id="file-chosen" accept=".conf,text/plain" data-action="file" aria-describedby="file-help-chosen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><b class="grow">office-fr.conf</b><span class="btn">Replace</span></label>
+        <label class="drop chosen"><input type="file" class="sr" id="file-chosen" accept=".conf,text/plain" data-action="file" aria-describedby="file-help-chosen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><b class="grow">office-fr.conf</b><span class="btn">Replace file</span></label>
         <p class="help" id="file-help-chosen">Your VPN provider gives you this file. It stays on your NAS.</p>
       </div>
       <button type="submit" class="btn primary lg">Use this file</button>
@@ -209,13 +202,13 @@
 <!-- ===== WireGuard: invalid ===== -->
 <div class="vpn" data-state="wg-invalid" data-label="WireGuard: invalid">
 <div class="main">
-  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
   <div class="center">
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">WG</span><h1>WireGuard file</h1></div>
       <div class="field">
-        <label class="drop chosen"><input type="file" class="sr" id="file-invalid" accept=".conf,text/plain" data-action="file" aria-describedby="file-error-invalid file-help-invalid" aria-invalid="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><b class="grow">office-fr.conf</b><span class="btn">Replace</span></label>
-        <p class="error" id="file-error-invalid" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"></path></svg><span>This file has no private key. Download it again from your provider.</span></p>
+        <label class="drop chosen"><input type="file" class="sr" id="file-invalid" accept=".conf,text/plain" data-action="file" aria-describedby="file-error-invalid file-help-invalid" aria-invalid="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><b class="grow">office-fr.conf</b><span class="btn">Replace file</span></label>
+        <p class="error" id="file-error-invalid" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This file has no private key. Download it again from your provider.</span></p>
         <p class="help" id="file-help-invalid">Your VPN provider gives you this file. It stays on your NAS.</p>
       </div>
       <button type="submit" class="btn primary lg">Use this file</button>
@@ -227,7 +220,7 @@
 <!-- ===== WireGuard: checking ===== -->
 <div class="vpn" data-state="wg-checking" data-label="WireGuard: checking">
 <div class="main">
-  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
   <div class="center">
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">WG</span><h1>WireGuard file</h1></div>
@@ -242,6 +235,6 @@
 </div>
 
 </main>
-<p class="mocknote">Focus goes to the token field (or the file input) when step 2 opens, and back to it after an error. Enter submits the form, so it shows the same errors as the button. Ids carry a state suffix here only because all states share one page. More in <code>NOTES-d2.md</code>.</p>
+<p class="mocknote">Focus goes to the token field (or the file input) when step 2 opens, and back to it after an error. Enter submits the form, so it shows the same errors as the button. Ids carry a state suffix here only because all states share one page. <code>not-admin</code> replaces the whole window, on every page. More in <code>NOTES-d2.md</code>, texts in <code>COPY.md</code>.</p>
 </body>
 </html>

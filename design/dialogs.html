@@ -34,31 +34,24 @@
     <section class="card setcard" aria-labelledby="protection-bg-signout">
       <h2 class="lbl" id="protection-bg-signout">Protection</h2>
       <div class="setting">
-        <div class="grow"><b id="killSwitch-label-bg-signout">Kill switch</b><span class="muted" id="killSwitch-text-bg-signout">If the VPN drops, blocks internet access for the apps that use it.</span></div>
+        <div class="grow"><b id="killSwitch-label-bg-signout">Kill switch</b><span class="muted" id="killSwitch-text-bg-signout">Blocks internet access for the apps that use the VPN when it is down.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-signout" aria-describedby="killSwitch-text-bg-signout" data-action="option" data-key="killSwitch"></button>
       </div>
       <div class="setting">
         <div class="grow"><b id="blockIPv6-label-bg-signout">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-signout">Always on while the kill switch is on.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-signout" aria-describedby="blockIPv6-text-bg-signout" data-action="option" data-key="blockIPv6" disabled></button>
       </div>
-      <p class="muted small">App VPN connects by itself when the NAS starts.</p>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
     </section>
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-signout">
       <h2 class="lbl" id="diag-bg-signout">Diagnostics</h2>
-      <ul class="events" aria-label="Last 5 events">
-        <li><span class="when">Today, 14:02</span><span>VPN reconnected to France #482</span></li>
-        <li><span class="when">Today, 14:01</span><span>VPN dropped, 2 apps blocked</span></li>
-        <li><span class="when">Today, 09:15</span><span>Leak test passed</span></li>
-        <li><span class="when">Yesterday, 22:40</span><span>qBittorrent added to the VPN</span></li>
-        <li><span class="when">Yesterday, 22:38</span><span>NAS started, VPN connected</span></li>
-      </ul>
-      <p class="muted small">A report has the version, VPN state, last handshake, last errors and network rules. Your token, keys and home IP are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-signout">
       <h2 class="lbl" id="about-bg-signout">About</h2>
-      <div class="line"><b class="grow">App VPN 1.0.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
       <p class="muted small">Not affiliated with any VPN provider.</p>
     </section>
     </div></div>
@@ -68,7 +61,7 @@
 <div class="overlay">
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signout" aria-describedby="dlg-text-signout">
     <h2 id="dlg-title-signout">Sign out of NordVPN?</h2>
-    <div class="dlgtext" id="dlg-text-signout"><p>Your token is deleted and 2 apps will use your home connection.</p></div>
+    <div class="dlgtext" id="dlg-text-signout"><p>Your token is deleted from the NAS and 3 apps will use your home connection.</p></div>
     <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
   </div>
 </div>
@@ -92,36 +85,29 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-bg-signoutwg">
       <h2 class="lbl" id="account-bg-signoutwg">Account</h2>
-      <div class="line"><span class="mono" aria-hidden="true">WG</span><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><label class="btn">Replace file<input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file"></label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><span class="mono" aria-hidden="true">WG</span><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-bg-signoutwg">
       <h2 class="lbl" id="protection-bg-signoutwg">Protection</h2>
       <div class="setting">
-        <div class="grow"><b id="killSwitch-label-bg-signoutwg">Kill switch</b><span class="muted" id="killSwitch-text-bg-signoutwg">If the VPN drops, blocks internet access for the apps that use it.</span></div>
+        <div class="grow"><b id="killSwitch-label-bg-signoutwg">Kill switch</b><span class="muted" id="killSwitch-text-bg-signoutwg">Blocks internet access for the apps that use the VPN when it is down.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-signoutwg" aria-describedby="killSwitch-text-bg-signoutwg" data-action="option" data-key="killSwitch"></button>
       </div>
       <div class="setting">
         <div class="grow"><b id="blockIPv6-label-bg-signoutwg">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-signoutwg">Always on while the kill switch is on.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-signoutwg" aria-describedby="blockIPv6-text-bg-signoutwg" data-action="option" data-key="blockIPv6" disabled></button>
       </div>
-      <p class="muted small">App VPN connects by itself when the NAS starts.</p>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
     </section>
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-signoutwg">
       <h2 class="lbl" id="diag-bg-signoutwg">Diagnostics</h2>
-      <ul class="events" aria-label="Last 5 events">
-        <li><span class="when">Today, 14:02</span><span>VPN reconnected with office-fr.conf</span></li>
-        <li><span class="when">Today, 14:01</span><span>VPN dropped, 2 apps blocked</span></li>
-        <li><span class="when">Today, 09:15</span><span>Leak test passed</span></li>
-        <li><span class="when">Yesterday, 22:40</span><span>qBittorrent added to the VPN</span></li>
-        <li><span class="when">Yesterday, 22:38</span><span>NAS started, VPN connected</span></li>
-      </ul>
-      <p class="muted small">A report has the version, VPN state, last handshake, last errors and network rules. Your token, keys and home IP are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-signoutwg">
       <h2 class="lbl" id="about-bg-signoutwg">About</h2>
-      <div class="line"><b class="grow">App VPN 1.0.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
       <p class="muted small">Not affiliated with any VPN provider.</p>
     </section>
     </div></div>
@@ -130,8 +116,8 @@
 </div>
 <div class="overlay">
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signoutwg" aria-describedby="dlg-text-signoutwg">
-    <h2 id="dlg-title-signoutwg">Sign out?</h2>
-    <div class="dlgtext" id="dlg-text-signoutwg"><p>Your WireGuard file is deleted from the NAS and 2 apps will use your home connection.</p></div>
+    <h2 id="dlg-title-signoutwg">Remove your WireGuard file?</h2>
+    <div class="dlgtext" id="dlg-text-signoutwg"><p>You are signed out, the file is deleted from the NAS and 3 apps will use your home connection.</p></div>
     <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
   </div>
 </div>
@@ -160,31 +146,24 @@
     <section class="card setcard" aria-labelledby="protection-bg-ks">
       <h2 class="lbl" id="protection-bg-ks">Protection</h2>
       <div class="setting">
-        <div class="grow"><b id="killSwitch-label-bg-ks">Kill switch</b><span class="muted" id="killSwitch-text-bg-ks">If the VPN drops, blocks internet access for the apps that use it.</span></div>
+        <div class="grow"><b id="killSwitch-label-bg-ks">Kill switch</b><span class="muted" id="killSwitch-text-bg-ks">Blocks internet access for the apps that use the VPN when it is down.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-ks" aria-describedby="killSwitch-text-bg-ks" data-action="option" data-key="killSwitch"></button>
       </div>
       <div class="setting">
         <div class="grow"><b id="blockIPv6-label-bg-ks">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-ks">Always on while the kill switch is on.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-ks" aria-describedby="blockIPv6-text-bg-ks" data-action="option" data-key="blockIPv6" disabled></button>
       </div>
-      <p class="muted small">App VPN connects by itself when the NAS starts.</p>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
     </section>
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-ks">
       <h2 class="lbl" id="diag-bg-ks">Diagnostics</h2>
-      <ul class="events" aria-label="Last 5 events">
-        <li><span class="when">Today, 14:02</span><span>VPN reconnected to France #482</span></li>
-        <li><span class="when">Today, 14:01</span><span>VPN dropped, 2 apps blocked</span></li>
-        <li><span class="when">Today, 09:15</span><span>Leak test passed</span></li>
-        <li><span class="when">Yesterday, 22:40</span><span>qBittorrent added to the VPN</span></li>
-        <li><span class="when">Yesterday, 22:38</span><span>NAS started, VPN connected</span></li>
-      </ul>
-      <p class="muted small">A report has the version, VPN state, last handshake, last errors and network rules. Your token, keys and home IP are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-ks">
       <h2 class="lbl" id="about-bg-ks">About</h2>
-      <div class="line"><b class="grow">App VPN 1.0.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
       <p class="muted small">Not affiliated with any VPN provider.</p>
     </section>
     </div></div>
@@ -194,7 +173,7 @@
 <div class="overlay">
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-ks" aria-describedby="dlg-text-ks">
     <h2 id="dlg-title-ks">Turn off the kill switch?</h2>
-    <div class="dlgtext" id="dlg-text-ks"><p>If the VPN drops, these apps will use your home connection:</p><p><b>qBittorrent, Prowlarr</b></p></div>
+    <div class="dlgtext" id="dlg-text-ks"><p>If the VPN drops, these apps will use your home connection:</p><p><b>qBittorrent, Prowlarr, Sonarr</b></p></div>
     <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Turn off</button></div>
   </div>
 </div>
@@ -223,31 +202,24 @@
     <section class="card setcard" aria-labelledby="protection-bg-ksdown">
       <h2 class="lbl" id="protection-bg-ksdown">Protection</h2>
       <div class="setting">
-        <div class="grow"><b id="killSwitch-label-bg-ksdown">Kill switch</b><span class="muted" id="killSwitch-text-bg-ksdown">If the VPN drops, blocks internet access for the apps that use it.</span></div>
+        <div class="grow"><b id="killSwitch-label-bg-ksdown">Kill switch</b><span class="muted" id="killSwitch-text-bg-ksdown">Blocks internet access for the apps that use the VPN when it is down.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-ksdown" aria-describedby="killSwitch-text-bg-ksdown" data-action="option" data-key="killSwitch"></button>
       </div>
       <div class="setting">
         <div class="grow"><b id="blockIPv6-label-bg-ksdown">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-ksdown">Always on while the kill switch is on.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-ksdown" aria-describedby="blockIPv6-text-bg-ksdown" data-action="option" data-key="blockIPv6" disabled></button>
       </div>
-      <p class="muted small">App VPN connects by itself when the NAS starts.</p>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
     </section>
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-ksdown">
       <h2 class="lbl" id="diag-bg-ksdown">Diagnostics</h2>
-      <ul class="events" aria-label="Last 5 events">
-        <li><span class="when">Today, 14:20</span><span>VPN dropped, 2 apps blocked</span></li>
-        <li><span class="when">Today, 14:02</span><span>VPN reconnected to France #482</span></li>
-        <li><span class="when">Today, 09:15</span><span>Leak test passed</span></li>
-        <li><span class="when">Yesterday, 22:40</span><span>qBittorrent added to the VPN</span></li>
-        <li><span class="when">Yesterday, 22:38</span><span>NAS started, VPN connected</span></li>
-      </ul>
-      <p class="muted small">A report has the version, VPN state, last handshake, last errors and network rules. Your token, keys and home IP are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-ksdown">
       <h2 class="lbl" id="about-bg-ksdown">About</h2>
-      <div class="line"><b class="grow">App VPN 1.0.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
       <p class="muted small">Not affiliated with any VPN provider.</p>
     </section>
     </div></div>
@@ -257,7 +229,7 @@
 <div class="overlay">
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-ksdown" aria-describedby="dlg-text-ksdown">
     <h2 id="dlg-title-ksdown">Turn off the kill switch?</h2>
-    <div class="dlgtext" id="dlg-text-ksdown"><p class="notice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.01"></path></svg><span>The VPN is down. Turning this off exposes 2 apps now.</span></p><p><b>qBittorrent, Prowlarr</b> will use your home connection until the VPN is back.</p></div>
+    <div class="dlgtext" id="dlg-text-ksdown"><p class="notice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>The VPN is down. Turning off the kill switch exposes 3 apps now.</span></p><p><b>qBittorrent, Prowlarr, Sonarr</b> will use your home connection until the VPN is back.</p></div>
     <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Turn off now</button></div>
   </div>
 </div>
@@ -281,36 +253,29 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-bg-replace">
       <h2 class="lbl" id="account-bg-replace">Account</h2>
-      <div class="line"><span class="mono" aria-hidden="true">WG</span><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><label class="btn">Replace file<input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file"></label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><span class="mono" aria-hidden="true">WG</span><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-bg-replace">
       <h2 class="lbl" id="protection-bg-replace">Protection</h2>
       <div class="setting">
-        <div class="grow"><b id="killSwitch-label-bg-replace">Kill switch</b><span class="muted" id="killSwitch-text-bg-replace">If the VPN drops, blocks internet access for the apps that use it.</span></div>
+        <div class="grow"><b id="killSwitch-label-bg-replace">Kill switch</b><span class="muted" id="killSwitch-text-bg-replace">Blocks internet access for the apps that use the VPN when it is down.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-replace" aria-describedby="killSwitch-text-bg-replace" data-action="option" data-key="killSwitch"></button>
       </div>
       <div class="setting">
         <div class="grow"><b id="blockIPv6-label-bg-replace">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-replace">Always on while the kill switch is on.</span></div>
         <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-replace" aria-describedby="blockIPv6-text-bg-replace" data-action="option" data-key="blockIPv6" disabled></button>
       </div>
-      <p class="muted small">App VPN connects by itself when the NAS starts.</p>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
     </section>
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-replace">
       <h2 class="lbl" id="diag-bg-replace">Diagnostics</h2>
-      <ul class="events" aria-label="Last 5 events">
-        <li><span class="when">Today, 14:02</span><span>VPN reconnected with office-fr.conf</span></li>
-        <li><span class="when">Today, 14:01</span><span>VPN dropped, 2 apps blocked</span></li>
-        <li><span class="when">Today, 09:15</span><span>Leak test passed</span></li>
-        <li><span class="when">Yesterday, 22:40</span><span>qBittorrent added to the VPN</span></li>
-        <li><span class="when">Yesterday, 22:38</span><span>NAS started, VPN connected</span></li>
-      </ul>
-      <p class="muted small">A report has the version, VPN state, last handshake, last errors and network rules. Your token, keys and home IP are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-replace">
       <h2 class="lbl" id="about-bg-replace">About</h2>
-      <div class="line"><b class="grow">App VPN 1.0.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
       <p class="muted small">Not affiliated with any VPN provider.</p>
     </section>
     </div></div>
@@ -320,13 +285,13 @@
 <div class="overlay">
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-replace" aria-describedby="dlg-text-replace">
     <h2 id="dlg-title-replace">Replace office-fr.conf?</h2>
-    <div class="dlgtext" id="dlg-text-replace"><p>The VPN will reconnect with <b>office-nl.conf</b> and the old file is deleted from the NAS. Your apps stay the same. They may lose internet access for a few seconds.</p></div>
+    <div class="dlgtext" id="dlg-text-replace"><p>The VPN reconnects with <b>office-nl.conf</b> and the old file is deleted from the NAS. Your choice of apps stays the same.</p><p>Your apps have no internet access until the VPN is connected.</p></div>
     <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn primary" data-action="dialog-confirm">Replace file</button></div>
   </div>
 </div>
 </div>
 
 </main>
-<p class="mocknote">Focus starts on Cancel (its ring is drawn on purpose here). Tab stays inside the dialog, Escape and a click on the dimmed area do the same as Cancel, and focus goes back to the control that opened it. More in <code>NOTES-d2.md</code>.</p>
+<p class="mocknote">Focus starts on Cancel (its ring is drawn on purpose here). Tab stays inside the dialog, Escape and a click on the dimmed area do the same as Cancel, and focus goes back to the control that opened it. The dialogs count and list every chosen app, stopped ones too. More in <code>NOTES-d2.md</code>, texts in <code>COPY.md</code>.</p>
 </body>
 </html>
