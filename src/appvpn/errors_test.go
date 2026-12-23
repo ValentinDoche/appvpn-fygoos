@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -493,6 +494,19 @@ func TestTheSentencesNameTheProviderInUse(t *testing.T) {
 	}
 	if v := m.View(); v.ProviderName != "Surfshark" || v.Providers != nil || v.Account.TokenEnd != "" {
 		t.Errorf("state: %+v, account %+v", v, v.Account)
+	}
+}
+
+func TestTheStateHasTheChoicesSignedOutAndTheNameSignedIn(t *testing.T) {
+	m, _ := fakeManager(t, oneApp().withoutCredentials())
+	if v := m.View(); len(v.Providers) == 0 || !slices.Equal(v.Providers, providerChoices(m.providers)) || v.ProviderName != "" {
+		t.Errorf("signed out: choices %+v, name %q", v.Providers, v.ProviderName)
+	}
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := m.View(); v.Providers != nil || v.ProviderName != "NordVPN" {
+		t.Errorf("signed in: choices %+v, name %q", v.Providers, v.ProviderName)
 	}
 }
 
