@@ -89,6 +89,7 @@ What the server applies:
 - A leak found gives "Apps exposed", and "Exposed" on every chosen app that runs, even while connected. It lasts until a test passes or the VPN connects again.
 - Open IPv6 with both options off (kill switch and Block IPv6) is not a leak: the test is inconclusive and the status stays "Protected".
 - Rules that failed give "Status unknown", and "Unknown" on every chosen app that runs.
+- Apps are chosen, but the rules cover none of them (not found, or now run by Docker): "Status unknown" too, with `banner.unknown`.
 
 ### App chips
 
@@ -169,6 +170,7 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | file.help | Your VPN provider gives you this file. It stays on your NAS. | wg-* | |
 | file.submit | Use this file | wg-* | S: "Connect" |
 | file.empty | Choose a WireGuard file. | wg-error-empty | |
+| file.several | You dropped several files. Drop only one. | several files dropped at once: nothing is read, a file already chosen is removed | New |
 | file.invalid | see 4, WireGuard file | wg-invalid | |
 
 Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a placeholder, the state `provider-view-only`.
@@ -183,6 +185,8 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | banner.ok | **Protected** {n} apps use the VPN in {place}. | connected, leak-* | |
 | banner.okfile | **Protected** {n} apps use the VPN. | connected, WireGuard file | New |
 | banner.okidle | **Protected** None of your chosen apps is running. | connected, no chosen app running | New |
+| banner.idleblocked | Your chosen apps will have no internet access if they start now. | blocked or connecting, no chosen app running: replaces "{n} apps have no internet access ...", after the same first sentence ("The VPN is down.", "Connecting to {place}.") | New |
+| banner.idleexposed | Your chosen apps will use your home connection if they start now. | exposed without a leak, no chosen app running: replaces "{n} apps use ..." and "{n} apps may use ...", after the same first sentence | New |
 | banner.connecting | **Apps blocked** Connecting to {place}. {n} apps have no internet access until the VPN is connected. | connecting | M: "Connecting to France, Paris… 2 apps are blocked until the VPN is ready." |
 | banner.connectingany | **Apps blocked** Connecting. {n} apps have no internet access until the VPN is connected. | connecting, place unknown | New |
 | banner.connectingfile | **Apps blocked** Connecting with your WireGuard file. {n} apps have no internet access until the VPN is connected. | connecting, WireGuard file | New |
@@ -196,6 +200,7 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | banner.none | **No app uses the VPN** Choose the apps that should use it. | no-app | M: "No app uses the VPN yet", "The VPN is connected. Choose the apps that should use it." |
 | banner.stale | **Status unknown** App VPN is not responding. The information below is from {duration} ago. | not-responding | M: "The status below may be out of date. Last update 2 min ago." |
 | banner.rules | **Status unknown** see 4, `rules_failed` | rules-failed | S: "The protection rules could not be applied. Apps may not be protected. App VPN keeps trying." |
+| banner.unknown | **Status unknown** App VPN can't protect your chosen apps now. Check that they are still installed. | `unknown` without `rulesFailed`, button "Choose apps" on Overview, no button on Apps | New |
 | banner.leakip | **Apps exposed** The leak test found that {app} shows your home IP address. | leak found | New |
 | banner.leakdns | **Apps exposed** The leak test found that the DNS requests of {app} use your home connection. | leak-found | New |
 | banner.leakipv6 | **Apps exposed** The leak test found that {app} can use IPv6 outside the VPN. | leak found although IPv6 is blocked | M: "Leak found", "qBittorrent can reach the internet over IPv6, outside the VPN." |
@@ -337,10 +342,10 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | apps.ip.vpn | {ip} | Protected | |
 | apps.ip.home | Home connection | Exposed | M: "198.51.100.7 (home)" |
 | apps.switch | {app} uses the VPN | switch, for screen readers | |
-| apps.banner.* | the banner of Overview, same words | down-blocked, down-exposed | M: "VPN is down. 2 apps are blocked until it is back.", "Not protected. 2 apps are using your home connection." |
+| apps.banner.* | the banner of Overview, same words, `banner.idleblocked` and `banner.idleexposed` included | down-blocked, down-exposed | M: "VPN is down. 2 apps are blocked until it is back.", "Not protected. 2 apps are using your home connection." |
 | apps.docker | Docker apps | with-docker | |
 | apps.docker.chip | Docker app, not supported yet | with-docker | S: "Docker, not supported" |
-| apps.again.help | This app is still protected, but your choice was lost. Turn its switch on or off. | choose-again | S: "Still protected, but your selection was lost." |
+| apps.again.help | Your choice for this app was lost. Turn its switch on to use the VPN. To stop using it, turn the switch on, then off. | choose-again. Its switch is off, so it can only be turned on. A "Remove" button is not needed in 0.4.0 | S: "Still protected, but your selection was lost." |
 | apps.missing.help | App VPN can't find this app now. Its protection stays in place. Turn its switch off if you uninstalled it. | choose-again, app not found | New |
 | apps.system | {n} apps with full access to the NAS can't use the VPN. | with-docker | M: "3 apps run as root and can't use the VPN." |
 | apps.empty | No app can use the VPN yet | empty | M: "No compatible app installed" |
@@ -406,8 +411,9 @@ Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the
 | dlg.outfile.textnone | You are signed out and the file is deleted from the NAS. | no chosen app | New |
 | dlg.out.ok | Sign out | both | |
 | dlg.kill.title | Turn off the kill switch? | kill-switch-off* | |
-| dlg.kill.text | If the VPN drops, these apps will use your home connection: | kill-switch-off | |
-| dlg.kill.list | {app}, {app}, {app} and {n} more | kill-switch-off* | |
+| dlg.kill.text | If the VPN drops, these apps will use your home connection: | kill-switch-off, 2 apps or more | |
+| dlg.kill.textone | If the VPN drops, {app} will use your home connection. | kill-switch-off, 1 app: no list under it | New |
+| dlg.kill.list | {app}, {app}, {app} and {n} more | kill-switch-off*, 2 apps or more | |
 | dlg.kill.textnone | If the VPN drops, the apps you choose later will use your home connection. | no chosen app | New |
 | dlg.kill.ok | Turn off | kill-switch-off | |
 | dlg.killdown.notice | The VPN is down. Turning off the kill switch exposes {n} apps now. For one: "... exposes 1 app now." | kill-switch-off-while-down, at least one of these apps runs | M: "The VPN is down. Turning this off exposes 2 apps now." |
