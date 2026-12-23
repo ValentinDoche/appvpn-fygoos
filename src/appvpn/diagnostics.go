@@ -1,0 +1,314 @@
+package appvpn
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/netip"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+)
+
+const (
+	diagnosticsLogLines = 200
+	diagnosticsLogBytes = 256 << 10 // read from each log file, at most
+)
+
+// diagnostics is all that an export shows. The fields are chosen one by one:
+// never put Config, View or a WireGuard dump here, they hold secrets.
+type diagnostics struct {
+	Version     string
+	State       string
+	Provider    string
+	Server      string
+	KillSwitch  bool
+	IPv6Blocked bool
+	RulesFailed bool
+	Apps        []string // names of the selected apps
+	Network     []commandResult
+	Log         []string
+}
+
+// commandResult is what a command that shows our rules printed.
+type commandResult struct{ command, output string }
+
+// commandRunner is output, replaced in the tests.
+type commandRunner func(stdin, name string, args ...string) (string, error)
+
+// text returns the export, scrubbed as a whole, log and commands included.
+func (d diagnostics) text(s *scrubber) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "App VPN %s, %s/%s\n\n", orNone(d.Version), runtime.GOOS, runtime.GOARCH)
+	fmt.Fprintf(&b, "State: %s\nProvider: %s\nServer: %s\n", d.State, orNone(d.Provider), orNone(d.Server))
+	fmt.Fprintf(&b, "Kill switch: %s\nIPv6 blocked: %s\nRules failed: %s\n", yesNo(d.KillSwitch), yesNo(d.IPv6Blocked), yesNo(d.RulesFailed))
+	fmt.Fprintf(&b, "Apps: %s\n", orNone(strings.Join(d.Apps, ", ")))
+	for _, r := range d.Network {
+		fmt.Fprintf(&b, "\n$ %s\n%s\n", r.command, orNone(strings.TrimSpace(r.output)))
+	}
+	fmt.Fprintf(&b, "\nLast %d log lines\n%s\n", len(d.Log), strings.Join(d.Log, "\n"))
+	return s.scrub(b.String())
+}
+
+func orNone(s string) string {
+	if s == "" {
+		return "(none)"
+	}
+	return s
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
+}
+
+// networkState shows our rules, routes and chains, and nothing of the other
+// software. A command that fails shows its error.
+func networkState(run commandRunner) []commandResult {
+	var res []commandResult
+	show := func(filter func(string) string, name string, args ...string) {
+		out, err := run("", name, args...)
+		if err != nil {
+			out = "failed: " + err.Error()
+		} else if filter != nil {
+			out = filter(out)
+		}
+		res = append(res, commandResult{name + " " + strings.Join(args, " "), out})
+	}
+	show(ourRuleLines, "ip", ipv4, "rule", "show")
+	show(ourRuleLines, "ip", ipv6, "rule", "show")
+	show(nil, "ip", ipv4, "route", "show", "table", appsTable)
+	show(nil, "ip", ipv4, "route", "show", "table", dnsTable)
+	show(nil, "ip", ipv6, "route", "show", "table", blockTable6)
+	for _, c := range chains {
+		show(nil, c.cmd, "-t", c.table, "-S", c.name)
+	}
+	return res
+}
+
+// ourRuleLines keeps the lines of "ip rule show" that lead to our tables, even
+// those parseRule does not know.
+func ourRuleLines(out string) string {
+	var lines []string
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if i := slices.Index(f, "lookup"); i >= 0 && i+1 < len(f) && slices.Contains([]string{appsTable, dnsTable, blockTable6}, f[i+1]) {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// lastLogLines returns the last n complete lines of the log, going back to the
+// previous file after a rotation.
+func lastLogLines(dir string, n int) ([]string, error) {
+	var lines []string
+	var errs []error
+	for _, name := range []string{logFiles[1], logFiles[0]} {
+		l, err := readLogLines(filepath.Join(dir, name))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+		lines = append(lines, l...)
+	}
+	return lines[max(0, len(lines)-n):], errors.Join(errs...)
+}
+
+// readLogLines leaves out an unfinished last line: half an address would not
+// be recognised.
+func readLogLines(path string) ([]string, error) {
+	r, err := openLogEnd(path, diagnosticsLogBytes)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	var lines []string
+	for size := 0; size < 2*diagnosticsLogBytes; { // the log may grow meanwhile
+		line, err := r.ReadString('\n')
+		if err != nil {
+			break // the end: an error here only shortens the log
+		}
+		size += len(line)
+		lines = append(lines, strings.TrimRight(line, "\r\n"))
+	}
+	return lines, nil
+}
+
+// scrubber replaces what must not leave the NAS by placeholders. The same
+// address always gets the same one, so the text can still be followed.
+type scrubber struct {
+	secrets []*regexp.Regexp // of the current settings
+	hosts   []*regexp.Regexp // servers of the user's WireGuard files
+	homeIP  netip.Addr
+	public  map[netip.Addr]bool // of the VPN provider: kept
+	labels  map[string]string   // address: placeholder
+	count   map[string]int      // placeholders of each kind
+}
+
+var (
+	// Any WireGuard key (32 bytes in base64), and any 64-digit hex string: a
+	// NordVPN token. The NordLynx key is not in the settings, and the log may
+	// tell about an account that is signed out now: both are only known by
+	// their form.
+	keyPattern   = regexp.MustCompile(`[A-Za-z0-9+/]{43}=`)
+	tokenPattern = regexp.MustCompile(`[0-9A-Fa-f]{64,}`)
+
+	ipv4Pattern = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
+	// Also matches the time in the log, see ipv6Label.
+	ipv6Pattern = regexp.MustCompile(`[0-9A-Fa-f:.]*:[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*`)
+	// 10:11:12, or the 01:00 of a time zone.
+	timePattern = regexp.MustCompile(`^\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$`)
+	// "dial tcp 1.2.3.4:443: refused", left to ipv4Pattern.
+	ipv4PortPattern = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3}){3}:\d+:$`)
+
+	// Our log messages that name a server: "connected to H (IP:port)", "no
+	// handshake from H since", "endpoint H: error" (a host, quoted with its port
+	// or not).
+	connectedPattern = regexp.MustCompile(`connected to (\S+) \((\S+)\)`)
+	serverPatterns   = []*regexp.Regexp{
+		regexp.MustCompile(`(?:connected to|no handshake from) (\S+)`),
+		regexp.MustCompile(`endpoint "([^"]+)"`),
+		regexp.MustCompile(`endpoint ([^\s":]+)(?::| must be)`),
+	}
+)
+
+const nordDomain = ".nordvpn.com"
+
+// newScrubber prepares the scrubbing of a text that ends with these log lines.
+// dns is the tunnel's resolver and homeIP the NAS's public address, "" when not
+// known.
+func newScrubber(cfg Config, dns, homeIP string, logLines []string) *scrubber {
+	s := &scrubber{public: map[netip.Addr]bool{}, labels: map[string]string{}, count: map[string]int{}}
+	s.addSecret(cfg.Token)
+	keep := func(text string, ok bool) {
+		if a, err := netip.ParseAddr(text); err == nil {
+			s.public[a.Unmap()] = ok
+		}
+	}
+	keep(nordDNS, true) // in the rules even when the tunnel is down
+	keep(dns, true)
+	if cfg.Conf != "" {
+		tc, endpoint, _ := parseWireGuard(cfg.Conf) // an error: what was read before it
+		for _, k := range [][]byte{tc.PrivateKey, tc.PresharedKey} {
+			s.addSecret(strings.TrimRight(base64.StdEncoding.EncodeToString(k), "="))
+		}
+		if tc.DNS.IsValid() {
+			s.public[tc.DNS] = true
+		}
+		keep(s.addHost(endpoint), false)
+	}
+	for _, line := range logLines {
+		if m := connectedPattern.FindStringSubmatch(line); m != nil {
+			if ep, err := netip.ParseAddrPort(m[2]); err == nil {
+				s.public[ep.Addr().Unmap()] = strings.HasSuffix(m[1], nordDomain)
+			}
+		}
+		// The endpoint of a file used before the current settings.
+		for _, re := range serverPatterns {
+			if m := re.FindStringSubmatch(line); m != nil && !strings.HasSuffix(m[1], nordDomain) {
+				s.addHost(m[1])
+			}
+		}
+	}
+	if a, err := netip.ParseAddr(homeIP); err == nil {
+		s.homeIP = a.Unmap()
+	}
+	return s
+}
+
+func (s *scrubber) addSecret(text string) {
+	if text != "" {
+		s.secrets = append(s.secrets, regexp.MustCompile(regexp.QuoteMeta(text)))
+	}
+}
+
+// addHost hides the host name of an endpoint (host or host:port) and returns
+// the host. An address is left to the rules for addresses.
+func (s *scrubber) addHost(endpoint string) string {
+	host := endpoint
+	if h, _, err := net.SplitHostPort(endpoint); err == nil {
+		host = h
+	}
+	if _, err := netip.ParseAddr(host); err != nil && host != "" {
+		s.hosts = append(s.hosts, regexp.MustCompile(`(?i)`+regexp.QuoteMeta(host)))
+	}
+	return host
+}
+
+func (s *scrubber) scrub(text string) string {
+	for _, re := range s.secrets {
+		text = re.ReplaceAllLiteralString(text, "<secret>")
+	}
+	text = keyPattern.ReplaceAllLiteralString(text, "<key>")
+	text = tokenPattern.ReplaceAllLiteralString(text, "<secret>")
+	for _, re := range s.hosts {
+		text = re.ReplaceAllLiteralString(text, "<vpn-server>")
+	}
+	text = ipv6Pattern.ReplaceAllStringFunc(text, s.ipv6Label)
+	return ipv4Pattern.ReplaceAllStringFunc(text, func(m string) string {
+		a, err := netip.ParseAddr(m)
+		if err != nil {
+			return s.label("ip", m)
+		}
+		return s.addrLabel(a, m)
+	})
+}
+
+// ipv6Label takes a run of hex digits, colons and dots: an address, maybe with
+// the punctuation of the sentence, an IPv4 address and port, or a time. What is none of them is replaced
+// too.
+func (s *scrubber) ipv6Label(m string) string {
+	if ipv4PortPattern.MatchString(m) {
+		return m
+	}
+	for _, end := range []string{"", ":", "."} {
+		core, ok := strings.CutSuffix(m, end)
+		if !ok {
+			continue
+		}
+		if a, err := netip.ParseAddr(core); err == nil {
+			return s.addrLabel(a, core) + end
+		}
+		if timePattern.MatchString(core) {
+			return m
+		}
+	}
+	return s.label("ipv6", m)
+}
+
+// addrLabel returns the address as written when it may be shown.
+func (s *scrubber) addrLabel(a netip.Addr, written string) string {
+	a = a.Unmap()
+	switch {
+	case a == s.homeIP:
+		return "<home-ip>"
+	case s.public[a] || isLocalAddr(a):
+		return written
+	case a.Is4():
+		return s.label("ip", a.String())
+	}
+	return s.label("ipv6", a.String())
+}
+
+func (s *scrubber) label(kind, value string) string {
+	if s.labels[value] == "" {
+		s.count[kind]++
+		s.labels[value] = fmt.Sprintf("<%s-%d>", kind, s.count[kind])
+	}
+	return s.labels[value]
+}
+
+// sharedAddresses are used by providers behind their NAT, and by Tailscale.
+var sharedAddresses = netip.MustParsePrefix("100.64.0.0/10")
+
+// isLocalAddr: the address says nothing about the home connection.
+func isLocalAddr(a netip.Addr) bool {
+	return a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsMulticast() || a.IsUnspecified() ||
+		sharedAddresses.Contains(a)
+}

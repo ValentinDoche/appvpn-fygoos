@@ -7,6 +7,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -41,6 +42,7 @@ func Handler(m *Manager, prefix string, access *Access) http.Handler {
 	mux.HandleFunc("POST /api/apps", a.change(a.app))
 	mux.HandleFunc("POST /api/options", a.change(a.options))
 	mux.HandleFunc("POST /api/leaktest", a.change(a.leakTest))
+	mux.HandleFunc("POST /api/diagnostics", a.diagnostics)
 	guarded := authorized(access, mux)
 
 	root := http.NewServeMux()
@@ -114,6 +116,17 @@ func (a api) countries(w http.ResponseWriter, r *http.Request) {
 		list = []Country{}
 	}
 	writeJSON(w, http.StatusOK, list)
+}
+
+// diagnostics answers a text file to send with a bug report. It changes
+// nothing: it is a POST so that only our own page can ask for it.
+func (a api) diagnostics(w http.ResponseWriter, _ *http.Request) {
+	text := a.m.Diagnostics(output)
+	h := w.Header()
+	h.Set("Content-Type", "text/plain; charset=utf-8")
+	h.Set("Content-Disposition", `attachment; filename="appvpn-diagnostics.txt"`)
+	h.Set("Cache-Control", "no-store")
+	io.WriteString(w, text) //nolint:errcheck // the client may be gone
 }
 
 // change wraps the POST actions: JSON body, answer with the new state.

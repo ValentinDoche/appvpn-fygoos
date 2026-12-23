@@ -59,6 +59,11 @@ check "change without the admin header refused" 403 "$(sock "${CHANGE[@]}" "http
 check "change with two admin headers refused" 403 "$(sock "${CHANGE[@]}" "${ADMIN[@]}" -H 'X-Trim-Isadmin: false' "http://x$PREFIX/api/options")"
 check "change without X-Requested-With refused" 403 "$(sock -X POST "${ADMIN[@]}" -d '{}' "http://x$PREFIX/api/options")"
 check "change from the window accepted" 200 "$(sock "${CHANGE[@]}" "${ADMIN[@]}" "http://x$PREFIX/api/options")"
+DIAG=(-X POST -H 'X-Requested-With: appvpn')
+check "diagnostics without the admin header refused" 403 "$(sock "${DIAG[@]}" "http://x$PREFIX/api/diagnostics")"
+check "diagnostics without X-Requested-With refused" 403 "$(sock -X POST "${ADMIN[@]}" "http://x$PREFIX/api/diagnostics")"
+check "diagnostics for another local user refused" 403 "$(rogue "${DIAG[@]}" "${ADMIN[@]}" "http://x$PREFIX/api/diagnostics")"
+check "diagnostics from the window accepted" 200 "$(sock "${DIAG[@]}" "${ADMIN[@]}" -m 30 "http://x$PREFIX/api/diagnostics")"
 check "log readable by owner only" 600 "$(stat -c %a "$W/var/server.log" 2>/dev/null)"
 check "config readable by owner only" 600 "$(stat -c %a "$W/var/config.json" 2>/dev/null)"
 check "desktop entry is a window" 1 "$(grep -c '"type": "iframe"' "$W/app/ui/config")"
