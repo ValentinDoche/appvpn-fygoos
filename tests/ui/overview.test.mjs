@@ -163,6 +163,12 @@ test("leak test passed", () => {
   assert.match(show("leak-passed", { ipv6Blocked: false }).leak, /IPv6 Not available/);
 });
 
+test("a passed leak test is not shown once the rules failed", () => {
+  const v = show("rules-failed", { leak: readState("leak-passed").leak });
+  assert.match(v.leak, /Not tested yet/);
+  assert.doesNotMatch(v.html, /No leak found|verdict ok/);
+});
+
 test("leak found", () => {
   const both = show("leak-found");
   assert.equal(both.banner, "Apps exposed The leak test found that qBittorrent shows your home IP address.");
