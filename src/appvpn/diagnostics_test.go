@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -11,14 +12,17 @@ import (
 
 // Canaries: planted in the settings, the state, the commands and the log.
 const (
-	canaryToken    = "canary-token-of-the-account"
-	canaryHost     = "Home.Canary.example"
-	canaryHomeIP   = "203.0.113.77"
-	canaryEndpoint = "198.51.100.20"
-	canaryPrefix   = "2001:db8:77:100::"
-	canaryDNS      = "9.9.9.9"
-	canaryOldHost  = "old.canary.example"
-	canaryOldToken = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	canaryToken      = "canary-token-of-the-account"
+	canaryHost       = "Home.Canary.example"
+	canaryHomeIP     = "203.0.113.77"
+	canaryEndpoint   = "198.51.100.20"
+	canaryPrefix     = "2001:db8:77:100::"
+	canaryDNS        = "9.9.9.9"
+	canaryOldHost    = "old.canary.example"
+	canaryTunnelHost = "tunnel.canary.example"
+	canaryTunnelAddr = "198.51.100.60"
+	canaryRepairHost = "repair.canary.example"
+	canaryOldToken   = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 )
 
 func canaryKey(b byte) string {
@@ -29,6 +33,10 @@ var (
 	canaryPrivate  = canaryKey('p')
 	canaryShared   = canaryKey('s')
 	canaryNordLynx = canaryKey('n') // never in the settings
+	// Of the tunnel in place. In the text without the "=": only its value tells
+	// that it is a key.
+	canaryTunnelKey    = canaryKey('t')
+	canaryTunnelShared = canaryKey('u')
 )
 
 func canaryConfig() Config {
@@ -40,17 +48,24 @@ func canaryConfig() Config {
 	return cfg
 }
 
+func canaryTunnel() TunnelConfig {
+	return TunnelConfig{PrivateKey: []byte(strings.Repeat("t", 32)), PresharedKey: []byte(strings.Repeat("u", 32)),
+		Endpoint: netip.MustParseAddrPort(canaryTunnelAddr + ":51820"), Server: canaryTunnelHost, DNS: netip.MustParseAddr(canaryDNS)}
+}
+
 // canaryText puts every canary in one line.
 func canaryText() string {
 	return strings.Join([]string{canaryToken, canaryPrivate, canaryShared, strings.TrimRight(canaryPrivate, "="), "key=" + canaryNordLynx,
 		canaryOldToken, canaryHost + ":51820", strings.ToLower(canaryHost), canaryHomeIP + "/32", "(" + canaryHomeIP + ":443)", "dial " + canaryHomeIP + ":443: refused",
 		"::ffff:" + canaryHomeIP, canaryPrefix + "/64", "[" + canaryPrefix + "1]:443", canaryPrefix + "a2: refused",
-		strings.ToUpper(canaryPrefix) + "B", canaryPrefix + "1%eth0", canaryEndpoint}, " ")
+		strings.ToUpper(canaryPrefix) + "B", canaryPrefix + "1%eth0", canaryEndpoint,
+		strings.TrimRight(canaryTunnelKey, "="), strings.TrimRight(canaryTunnelShared, "="), canaryTunnelHost, canaryTunnelAddr + ":51820"}, " ")
 }
 
 func canaryLog() string {
 	return "2026/12/23 10:11:12 connected to " + canaryOldHost + " (198.51.100.30:51820)\n" +
 		"2026/12/23 10:11:13 no handshake from " + canaryOldHost + " since: cannot reach the provider\n" +
+		"2026/12/23 10:11:13 tunnel: its routes were gone: repaired, waiting for " + canaryRepairHost + "\n" +
 		"2026/12/23 10:11:14 " + canaryText() + "\n" +
 		"2026/12/23 10:11:15 unfinished 203.0.1"
 }
@@ -72,7 +87,9 @@ func expectNoCanary(t *testing.T, text string) {
 		"token": canaryToken, "token of an old account": canaryOldToken, "private key": strings.TrimRight(canaryPrivate, "="),
 		"preshared key": canaryShared, "NordLynx key": canaryNordLynx, "home IPv4": canaryHomeIP, "home IPv6 prefix": "2001:db8",
 		"endpoint": canaryHost, "endpoint address": canaryEndpoint, "old endpoint": canaryOldHost, "old endpoint address": "198.51.100.30",
-		"unfinished line": "203.0.1",
+		"unfinished line": "203.0.1", "tunnel's key": strings.TrimRight(canaryTunnelKey, "="),
+		"tunnel's preshared key": strings.TrimRight(canaryTunnelShared, "="), "tunnel's server": canaryTunnelHost,
+		"tunnel's address": canaryTunnelAddr, "server after a repair": canaryRepairHost,
 	} {
 		if strings.Contains(lower, strings.ToLower(canary)) {
 			t.Errorf("%s: %s in the diagnostics:\n%s", name, canary, text)
@@ -85,13 +102,13 @@ func canaryDiagnostics(t *testing.T, homeIP string) string {
 	dir := t.TempDir()
 	writeState(t, dir, logFile, canaryLog())
 	lines, err := lastLogLines(dir, diagnosticsLogLines)
-	if err != nil || len(lines) != 3 {
+	if err != nil || len(lines) != 4 {
 		t.Fatalf("log lines %q, %v", lines, err)
 	}
 	return diagnostics{
 		Version: "1.2.3-4", State: "connected", Provider: ProviderWireGuard, Server: canaryHost,
 		Apps: []string{"mine"}, Network: networkState(canaryCommands), Log: lines,
-	}.text(newScrubber(canaryConfig(), canaryDNS, homeIP, lines))
+	}.text(newScrubber(canaryConfig(), canaryTunnel(), canaryDNS, homeIP, lines))
 }
 
 func TestNoSecretOfTheSettingsAppearsInTheDiagnostics(t *testing.T) {
@@ -110,7 +127,7 @@ func TestTheHomeAddressesAreNotInTheDiagnosticsEvenWhenNotKnown(t *testing.T) {
 }
 
 func scrubbed(cfg Config, dns, homeIP, text string) string {
-	return newScrubber(cfg, dns, homeIP, strings.Split(text, "\n")).scrub(text)
+	return newScrubber(cfg, TunnelConfig{}, dns, homeIP, strings.Split(text, "\n")).scrub(text)
 }
 
 func TestTheTunnelDNSAndThePrivateAddressesAreKept(t *testing.T) {
@@ -130,6 +147,8 @@ func TestOnlyTheServersOfNordVPNAreShown(t *testing.T) {
 		"connected to vpn.example (198.51.100.40:51820)": "connected to <vpn-server> (<ip-1>:51820)",
 		"connected to 198.51.100.40 (198.51.100.40:1)":   "connected to <ip-1> (<ip-1>:1)",
 		`endpoint "vpn.example:x": invalid, vpn.example`: `endpoint "<vpn-server>:x": invalid, <vpn-server>`,
+		"tunnel: vpn.example answers again":              "tunnel: <vpn-server> answers again",
+		"no answer from vpn.example after the repair":    "no answer from <vpn-server> after the repair",
 		"endpoint vpn.example must be IPv4":              "endpoint <vpn-server> must be IPv4",
 		"transport endpoint is not connected, this is":   "transport endpoint is not connected, this is",
 	} {
@@ -178,5 +197,14 @@ func TestTheDiagnosticsShowTheLastLinesAcrossARotation(t *testing.T) {
 	lines, err := lastLogLines(dir, diagnosticsLogLines)
 	if err != nil || len(lines) != diagnosticsLogLines || lines[0] != "older 150" || lines[199] != "newer 49" {
 		t.Errorf("%d lines, %v: %q", len(lines), err, lines)
+	}
+}
+
+func TestTheServerOfANordVPNTunnelIsShown(t *testing.T) {
+	tunnel := canaryTunnel()
+	tunnel.Server = "ch375.nordvpn.com"
+	text := "Trying ch375.nordvpn.com at " + canaryTunnelAddr
+	if got := newScrubber(defaultConfig(), tunnel, "", "", nil).scrub(text); got != text {
+		t.Errorf("got %s", got)
 	}
 }

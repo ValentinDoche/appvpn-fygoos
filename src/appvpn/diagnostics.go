@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
@@ -26,6 +27,8 @@ type diagnostics struct {
 	State       string
 	Provider    string
 	Server      string
+	Attempt     int       // since the last success, 0 when connected
+	RetryAt     time.Time // of the next connection, after an error
 	KillSwitch  bool
 	IPv6Blocked bool
 	RulesFailed bool
@@ -45,6 +48,12 @@ func (d diagnostics) text(s *scrubber) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "App VPN %s, %s/%s\n\n", orNone(d.Version), runtime.GOOS, runtime.GOARCH)
 	fmt.Fprintf(&b, "State: %s\nProvider: %s\nServer: %s\n", d.State, orNone(d.Provider), orNone(d.Server))
+	if d.Attempt > 0 {
+		fmt.Fprintf(&b, "Attempt: %d\n", d.Attempt)
+	}
+	if !d.RetryAt.IsZero() {
+		fmt.Fprintf(&b, "Next attempt: %s\n", d.RetryAt.Format("2006/01/02 15:04:05")) // as in the log
+	}
 	fmt.Fprintf(&b, "Kill switch: %s\nIPv6 blocked: %s\nRules failed: %s\n", yesNo(d.KillSwitch), yesNo(d.IPv6Blocked), yesNo(d.RulesFailed))
 	fmt.Fprintf(&b, "Apps: %s\n", orNone(strings.Join(d.Apps, ", ")))
 	for _, r := range d.Network {
@@ -153,9 +162,9 @@ type scrubber struct {
 
 var (
 	// Any WireGuard key (32 bytes in base64), and any 64-digit hex string: a
-	// NordVPN token. The NordLynx key is not in the settings, and the log may
-	// tell about an account that is signed out now: both are only known by
-	// their form.
+	// NordVPN token. The NordLynx key is known while there is a tunnel, and the log may
+	// tell about an account that is signed out now: both are then only known
+	// by their form.
 	keyPattern   = regexp.MustCompile(`[A-Za-z0-9+/]{43}=`)
 	tokenPattern = regexp.MustCompile(`[0-9A-Fa-f]{64,}`)
 
@@ -168,11 +177,12 @@ var (
 	ipv4PortPattern = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3}){3}:\d+:$`)
 
 	// Our log messages that name a server: "connected to H (IP:port)", "no
-	// handshake from H since", "endpoint H: error" (a host, quoted with its port
-	// or not).
+	// handshake from H for", "endpoint H: error" (a host, quoted with its port
+	// or not), and those of a repair.
 	connectedPattern = regexp.MustCompile(`connected to (\S+) \((\S+)\)`)
 	serverPatterns   = []*regexp.Regexp{
-		regexp.MustCompile(`(?:connected to|no handshake from) (\S+)`),
+		regexp.MustCompile(`(?:connected to|no handshake from|no answer from|repaired, waiting for) (\S+)`),
+		regexp.MustCompile(`tunnel: (\S+) answers again`),
 		regexp.MustCompile(`endpoint "([^"]+)"`),
 		regexp.MustCompile(`endpoint ([^\s":]+)(?::| must be)`),
 	}
@@ -181,9 +191,9 @@ var (
 const nordDomain = ".nordvpn.com"
 
 // newScrubber prepares the scrubbing of a text that ends with these log lines.
-// dns is the tunnel's resolver and homeIP the NAS's public address, "" when not
-// known.
-func newScrubber(cfg Config, dns, homeIP string, logLines []string) *scrubber {
+// tunnel is the one in place, empty when there is none; dns is its resolver and
+// homeIP the NAS's public address, "" when not known.
+func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines []string) *scrubber {
 	s := &scrubber{public: map[netip.Addr]bool{}, labels: map[string]string{}, count: map[string]int{}}
 	s.addSecret(cfg.Token)
 	keep := func(text string, ok bool) {
@@ -193,11 +203,17 @@ func newScrubber(cfg Config, dns, homeIP string, logLines []string) *scrubber {
 	}
 	keep(nordDNS, true) // in the rules even when the tunnel is down
 	keep(dns, true)
+	s.addKeys(tunnel)
+	if tunnel.Server != "" {
+		nord := strings.HasSuffix(tunnel.Server, nordDomain)
+		s.public[tunnel.Endpoint.Addr().Unmap()] = nord
+		if !nord {
+			s.addHost(tunnel.Server)
+		}
+	}
 	if cfg.Conf != "" {
 		tc, endpoint, _ := parseWireGuard(cfg.Conf) // an error: what was read before it
-		for _, k := range [][]byte{tc.PrivateKey, tc.PresharedKey} {
-			s.addSecret(strings.TrimRight(base64.StdEncoding.EncodeToString(k), "="))
-		}
+		s.addKeys(tc)
 		if tc.DNS.IsValid() {
 			s.public[tc.DNS] = true
 		}
@@ -220,6 +236,12 @@ func newScrubber(cfg Config, dns, homeIP string, logLines []string) *scrubber {
 		s.homeIP = a.Unmap()
 	}
 	return s
+}
+
+func (s *scrubber) addKeys(tc TunnelConfig) {
+	for _, k := range [][]byte{tc.PrivateKey, tc.PresharedKey} {
+		s.addSecret(strings.TrimRight(base64.StdEncoding.EncodeToString(k), "="))
+	}
 }
 
 func (s *scrubber) addSecret(text string) {

@@ -146,10 +146,22 @@ func TestTheDiagnosticsOfTheServerHoldNoSecret(t *testing.T) {
 	m, _ := fakeManager(t, canaryConfig())
 	writeState(t, m.opts.StateDir, logFile, canaryLog())
 	m.status = Status{State: StateConnected, Server: canaryHost, DNS: canaryDNS, PublicIP: "198.51.100.9"}
+	m.tunnel = &liveTunnel{TunnelConfig: canaryTunnel()}
 	m.leak = &LeakResult{IP: canaryHomeIP, HomeIP: true}
 	text := m.Diagnostics(canaryCommands)
 	expectNoCanary(t, text)
 	for _, want := range []string{"State: connected", "Server: <vpn-server>", "Apps: mine", "<home-ip>"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q missing in:\n%s", want, text)
+		}
+	}
+}
+
+func TestTheDiagnosticsShowTheAttemptAndTheNextOne(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.status = Status{State: StateError, Attempt: 4, RetryAt: time.Date(2026, 12, 23, 10, 11, 12, 0, time.Local)}
+	text := m.Diagnostics(canaryCommands)
+	for _, want := range []string{"State: error\n", "Attempt: 4\n", "Next attempt: 2026/12/23 10:11:12\n"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("%q missing in:\n%s", want, text)
 		}
