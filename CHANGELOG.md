@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0-2
+
+Dependency version: nothing changes in the app.
+
+### Core
+
+- gateway-fygoos 1.2.1: security version, refuses GET and HEAD requests with a body in the apps it proxies, a part App VPN does not use. ([4218188](https://github.com/ValentinDoche/appvpn-fygoos/commit/4218188))
+
 ## 0.4.0-1
 
 Interface version: the window is redone from the mockups of `design/`.
