@@ -184,6 +184,11 @@ test("leak found", () => {
   assert.match(ip.leak, /Run again IP address leak found/);
   assert.match(show("leak-found", { leak: { ipv6: true } }).leak, /Run again Leak found/);
   assert.equal(show("leak-found", { leak: null }).banner, "Apps exposed The last leak test found a leak. Run the test again.");
+  for (const name of ["blocked", "connecting"]) {
+    const v = show(name, { protection: "exposed" });
+    assert.match(v.banner, /^Apps exposed The last leak test found a leak\. You can test again when the VPN is back\./, name);
+    assert.ok(!runs(v), name);
+  }
 });
 
 test("leak test blocked", () => {

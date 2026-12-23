@@ -151,14 +151,14 @@ function about(state, one, many, none) {
 const NO_ACCESS = "Your chosen apps will have no internet access if they start now.";
 const AT_HOME = "Your chosen apps will use your home connection if they start now.";
 
-function leakFound({ leak, ipv6Blocked }) {
+function leakFound({ status: { state }, leak, ipv6Blocked }) {
   const found = "The leak test found that ";
   if (leak && !leak.error) {
     if (leak.homeIP) return `${found}${leak.app} shows your home IP address.`;
     if (leak.dnsLeak) return `${found}the DNS requests of ${leak.app} use your home connection.`;
     if (leak.ipv6 && ipv6Blocked) return `${found}${leak.app} can use IPv6 outside the VPN.`;
   }
-  return "The last leak test found a leak. Run the test again.";
+  return "The last leak test found a leak. " + (state === "connected" ? "Run the test again." : "You can test again when the VPN is back.");
 }
 
 // whyDown is the sentence and what the user can do. usual: the VPN is down

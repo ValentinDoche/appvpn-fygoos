@@ -91,7 +91,7 @@ test("a leak is told as a leak, also when the kill switch is on and the VPN drop
   const leak = { app: "Radarr", dnsLeak: true }, change = { protection: "exposed", leak, apps: [app("Radarr", { protection: "exposed" })] };
   assert.equal(words(view(down({ state: "connected" }, change))), "Apps exposed The leak test found that the DNS requests of Radarr use your home connection.");
   const html = view(down({}, { ...change, leak: null }));
-  assert.equal(words(html), "Apps exposed The last leak test found a leak. Run the test again.");
+  assert.equal(words(html), "Apps exposed The last leak test found a leak. You can test again when the VPN is back.");
   assert.doesNotMatch(html, /kill switch is off|>Home connection</);
 });
 

@@ -205,6 +205,7 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | banner.leakdns | **Apps exposed** The leak test found that the DNS requests of {app} use your home connection. | leak-found | New |
 | banner.leakipv6 | **Apps exposed** The leak test found that {app} can use IPv6 outside the VPN. | leak found although IPv6 is blocked | M: "Leak found", "qBittorrent can reach the internet over IPv6, outside the VPN." |
 | banner.leakany | **Apps exposed** The last leak test found a leak. Run the test again. | `exposed` and connected, without `leak` | New |
+| banner.leakdown | **Apps exposed** The last leak test found a leak. You can test again when the VPN is back. | `exposed`, VPN not connected, kill switch on, without `leak`: "Run again" is disabled | New |
 | banner.loading | **Loading** | loading | M: "Checking the VPN…" |
 | banner.retry | Next try in {duration}. | after the sentence, when `retryAt` is known | S: "Next try in 30 s" |
 | banner.retrynow | Trying again… | when the time is reached | |
