@@ -57,7 +57,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - `Provider.Tunnels` returns the candidates: the servers that failed since the last success go last, never left out (a city may have one). A WireGuard file has one candidate.
 - Error classes, for `errors.Is`: `ErrBadCredentials`, `ErrRateLimited`, `ErrProviderDown`, `ErrNoServer`. Wait after each failed attempt (`backoff.go`): 30 s, 1, 2, then 5 min; refused credentials wait 5 min at once; a longer `Retry-After` wins, up to 15 min. A connection that lasted 3 min, or a change by the user, starts again from 30 s; a tunnel lost sooner waits its turn instead of being replaced at once. The same error is logged once.
 - Reconnect and a change of location keep the working tunnel, still `connected`, until the provider gave candidates. If it gives none, the action answers `ErrTunnelKept` and the tunnel stays. A sign-in with other credentials, a sign-out or a lost tunnel keep nothing.
-- UI lists ProtonVPN, Surfshark, ExpressVPN, PIA, IPVanish, CyberGhost, OpenVPN file as "Coming soon".
+- The window offers NordVPN and a WireGuard file only. It is made of ES modules in `src/appvpn/ui/` (`app.js` is the entry; shared code in `core.js`, `frame.js`, `render.js`, `parts.js`, `dialog.js`; one file per page), tested by `node --test tests/ui/`. Its texts are those of `design/COPY.md`.
 
 ## API
 
