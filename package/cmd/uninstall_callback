@@ -3,6 +3,11 @@
 # place), then delete the sign-in and settings if the user asked to.
 . "$(dirname "$0")/common"
 
+# FygoOS also runs this script of the old package during an upgrade, after its
+# stop: the rules must keep blocking the selected apps until the new version
+# starts, and the settings are still needed.
+upgrading && exit 0
+
 # Same as "appvpn -cleanup" without the binary, which may already be gone:
 # all APPVPN_* chains, tables 5180, 5181 and 5182 (IPv6) with the rules that
 # lead to them, the interface.

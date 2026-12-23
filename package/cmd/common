@@ -23,3 +23,16 @@ server_pid() {
     *) return 1 ;;
   esac
 }
+
+# FygoOS sets this for every script of an upgrade, including the uninstall
+# scripts of the old package.
+upgrading() { [ "${TRIM_APP_STATUS:-}" = UPGRADE ]; }
+
+# Do the server's own stop work when it crashed or had to be killed: with the
+# kill switch on, the selected apps are blocked from the saved settings.
+take_down() {
+  local bin; bin="$(server_bin)"
+  if [ -x "$bin" ] && [ -d "${TRIM_PKGVAR}" ]; then
+    "$bin" -down -state "${TRIM_PKGVAR}" >> "${LOG_FILE}" 2>&1
+  fi
+}
