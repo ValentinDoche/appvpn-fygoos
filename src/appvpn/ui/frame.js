@@ -1,7 +1,7 @@
 // The window around the pages, and what replaces them before the first state,
 // for a user who is not an admin, and when App VPN does not answer. Pure.
 
-import { agoTime, banner, brand, esc, header, icon, notice, status } from "./parts.js";
+import { banner, brand, esc, header, icon, notice, retryButton, stale, status } from "./parts.js";
 import { apps } from "./apps.js";
 import { location } from "./location.js";
 import { overview } from "./overview.js";
@@ -36,8 +36,7 @@ export function frameHTML(state, ui, id) {
 export function mainHTML(state, ui, id) {
   if (ui.forbidden) return message("lock", "Open App VPN from the FygoOS desktop, as an admin.");
   if (ui.loadFailed) {
-    return message("warning", "App VPN is not responding. Check that it is running in the App Center, then try again.",
-      '<button type="button" class="btn primary" data-action="retry" data-key="retry">Try again</button>');
+    return message("warning", "App VPN is not responding. Check that it is running in the App Center, then try again.", retryButton);
   }
   if (!state) return loading();
   const alerts = `<div class="alerts" data-region="alerts">${notices(state, ui, id)}</div>`;
@@ -59,7 +58,7 @@ function loading() {
 function notices(state, ui, id) {
   const list = [], own = PAGES[id].ownStatus;
   if (ui.stale && !own) {
-    list.push(notice("App VPN is not responding.", { tone: "info", more: `The information below is from ${agoTime(ui.updatedAt)}.` }));
+    list.push(notice(stale.text, { tone: "info", more: stale.updated(ui), action: retryButton }));
   }
   if (state.rulesFailed && (!own || !state.signedIn)) {
     list.push(notice(state.signedIn

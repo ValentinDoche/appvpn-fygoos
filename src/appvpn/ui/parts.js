@@ -211,13 +211,18 @@ function say(state, ui, slim) {
   return why.usual ? { text: "The VPN is down. " + cut("until it is back."), action: why.action } : why;
 }
 
+// stale is said beside retryButton when App VPN does not answer. updated: HTML.
+export const stale = {
+  text: "App VPN is not responding.",
+  updated: (ui) => `The information below is from ${time("age", ui.updatedAt)}.`
+};
+// retryButton: app.js handles it, on every page.
+export const retryButton = '<button type="button" class="btn primary" data-action="retry" data-key="retry">Try again</button>';
+
 // vpnBanner is the status and what to do about it. slim: for Apps.
 export function vpnBanner(state, ui, { slim = false } = {}) {
   const s = status(state, ui), { retryAt } = state.status;
-  if (ui.stale) {
-    return banner({ status: s, slim, text: "App VPN is not responding.", next: `The information below is from ${agoTime(ui.updatedAt)}.`,
-      action: '<button type="button" class="btn primary" data-action="retry" data-key="retry">Try again</button>' });
-  }
+  if (ui.stale) return banner({ status: s, slim, text: stale.text, next: stale.updated(ui), action: retryButton });
   return banner({ status: s, slim, ...say(state, ui, slim), spinning: state.status.state === "connecting" && ["warn", "bad"].includes(s.tone), next: retryAt ? countdown(retryAt) : "" });
 }
 
@@ -277,7 +282,8 @@ export function duration(seconds) {
   if (m < 60) return m + " min" + (m < 10 && s % 60 ? " " + s % 60 + " s" : "");
   return Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "");
 }
-export function ago(seconds) { return seconds < 10 ? "just now" : duration(seconds) + " ago"; }
+export function age(seconds) { return duration(seconds) + " ago"; }
+export function ago(seconds) { return seconds < 10 ? "just now" : age(seconds); }
 export function until(seconds) { return seconds <= 0 ? "Trying again…" : "Next try in " + duration(Math.ceil(seconds)) + "."; }
 
 // Times that go on by themselves: "3 h 12 min", "12 min ago", "Next try in

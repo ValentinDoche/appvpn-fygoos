@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createStore } from "../../src/appvpn/ui/core.js";
 import { dialogHTML } from "../../src/appvpn/ui/dialog.js";
 import { PAGES, frameHTML, mainHTML, pageID } from "../../src/appvpn/ui/frame.js";
-import { appChip, banner, bytes, count, duration, esc, notice, status, until } from "../../src/appvpn/ui/parts.js";
+import { age, ago, appChip, banner, bytes, count, duration, esc, notice, status, until } from "../../src/appvpn/ui/parts.js";
 import { readState, stateNames } from "./states.mjs";
 
 const COUNTRIES = [{ code: "FR", name: "France", servers: 40, cities: [{ name: "Paris", servers: 20 }, { name: "Marseille", servers: 1 }] }];
@@ -78,10 +78,12 @@ test("the dot follows the protection word of the server", () => {
 test("nothing says protected once App VPN stops answering", () => {
   const state = readState("connected"), ui = newUI({ stale: true, updatedAt: 1 });
   assert.match(frameHTML(state, ui, "overview"), /aria-label="Status unknown"/);
-  for (const id of ["overview", "apps"]) {
+  for (const id of ["overview", "location", "apps", "settings"]) {
     const html = mainHTML(state, ui, id);
     assert.doesNotMatch(html, /chip ok|>Protected</, id);
     assert.match(html, /App VPN is not responding\./, id);
+    assert.match(html, /The information below is from <span class="num" data-age="1" data-quiet><\/span>\./, id);
+    assert.match(html, /data-action="retry"[^>]*>Try again</, id);
   }
 });
 
@@ -128,5 +130,6 @@ test("values are written as in COPY.md", () => {
   assert.deepEqual([0, 12, 130, 240, 720, 11520, 7200].map(duration), ["0 s", "12 s", "2 min 10 s", "4 min", "12 min", "3 h 12 min", "2 h"]);
   assert.deepEqual([0, 999, 11800000, 84e9].map(bytes), ["0 B", "999 B", "11.8 MB", "84 GB"]);
   assert.deepEqual([count(1, "app"), count(2, "app"), count(2, "city", "cities")], ["1 app", "2 apps", "2 cities"]);
+  assert.deepEqual([ago(6), ago(12), age(6)], ["just now", "12 s ago", "6 s ago"]);
   assert.deepEqual([until(0), until(29.2)], ["Trying again…", "Next try in 30 s."]);
 });

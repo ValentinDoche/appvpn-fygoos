@@ -6,7 +6,7 @@
 // when its content changed. What is around the regions should rarely change: it
 // replaces everything. A region holds no other region.
 
-import { ago, duration, until } from "./parts.js";
+import { age, ago, duration, until } from "./parts.js";
 
 const boxes = new WeakMap(); // element: { frame, regions } shown now
 let wanted = null; // data-key of the control that had the focus, "" for one without
@@ -108,6 +108,7 @@ export function tick(root) {
   };
   show("since", (t) => duration((now - t) / 1000));
   show("ago", (t) => ago((now - t) / 1000));
+  show("age", (t) => age((now - t) / 1000));
   show("until", (t) => until((t - now) / 1000));
 }
 
