@@ -18,6 +18,7 @@
 //   ctx.confirm(signOutDialog, () => ctx.send("signout"))
 //   ctx.confirm(killSwitchOffDialog, () => ctx.send("options", { killSwitch: false }))
 //   replaceFile(ctx, file)   asks, reads the file and sends it
+//   fileChosen               the same, for the "change" of a fileButton
 
 import { count, esc, icon, isFile, notice } from "./parts.js";
 import { focusLater, patch, settle } from "./render.js";
@@ -51,6 +52,8 @@ export function killSwitchOffDialog(state) {
   let body;
   if (!apps.length) {
     body = "<p>If the VPN drops, the apps you choose later will use your home connection.</p>";
+  } else if (!down && apps.length === 1) {
+    body = `<p>If the VPN drops, ${names(apps)} will use your home connection.</p>`;
   } else if (!down) {
     body = `<p>If the VPN drops, these apps will use your home connection:</p><p>${names(apps)}</p>`;
   } else if (running) {
@@ -79,6 +82,12 @@ export function replaceFileDialog(state, newName) {
 export function replaceFile(ctx, file) {
   return ctx.confirm((state) => replaceFileDialog(state, file.name),
     async () => ctx.send("signin", { provider: "wireguard", conf: await readFile(file), confName: file.name }));
+}
+
+export function fileChosen(input, ctx) {
+  const file = input.files[0];
+  input.value = ""; // the same file can be chosen again
+  if (file) replaceFile(ctx, file);
 }
 
 // ---------- WireGuard file ----------

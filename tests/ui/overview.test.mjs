@@ -10,7 +10,7 @@ const COUNTRIES = [{ code: "FR", name: "France", servers: 40, cities: [{ name: "
 
 function show(name, change = {}, uiChange = {}) {
   const { ui } = createStore({ fetch() {}, changed() {} });
-  ui.overview = { countries: COUNTRIES };
+  ui.location = { countries: COUNTRIES };
   Object.assign(ui, uiChange);
   const state = readState(name);
   for (const [key, value] of Object.entries(change)) {
@@ -51,7 +51,10 @@ test("one app, or none that runs", () => {
   assert.equal(show("connected", { apps: only(1) }).banner, "Protected 1 app uses the VPN in France, Paris.");
   assert.equal(show("connected", { apps: only(0) }).banner, "Protected None of your chosen apps is running.");
   assert.match(show("blocked", { apps: only(1) }).banner, /^Apps blocked The VPN is down\. 1 app has no internet access until it is back\./);
-  assert.match(show("blocked", { apps: only(0) }).banner, /^Apps blocked The VPN is down\. None of your chosen apps is running\./);
+  assert.match(show("blocked", { apps: only(0) }).banner, /^Apps blocked The VPN is down\. Your chosen apps will have no internet access if they start now\./);
+  assert.match(show("connecting", { apps: only(0) }).banner, /^Apps blocked Connecting to France, Paris\. Your chosen apps will have no internet access if they start now\./);
+  assert.match(show("connecting-exposed", { apps: only(0) }).banner, /the kill switch is off\. Your chosen apps will use your home connection if they start now\./);
+  assert.match(show("exposed", { apps: only(0) }).banner, /of your NAS\. Your chosen apps will use your home connection if they start now\./);
 });
 
 test("connected, nothing sent", () => {
@@ -69,7 +72,7 @@ test("connecting", () => {
   assert.equal(v.speed, `Speed Download ${DOWN} Upload ${DOWN} The speed appears here when the VPN is connected.`);
   assert.equal(v.leak, "Leak test Run test Not tested yet You can test when the VPN is connected.");
   assert.ok(!runs(v));
-  const looking = show("connecting", { status: { server: "", country: "", city: "", attempt: 2 } }, { overview: { countries: null } });
+  const looking = show("connecting", { status: { server: "", country: "", city: "", attempt: 2 } }, { location: { countries: null } });
   assert.match(looking.banner, /^Apps blocked Connecting\. 2 apps/);
   assert.match(looking.connection, /Looking for a server, attempt 2/);
   assert.doesNotMatch(looking.html, /FR\b/);
@@ -103,7 +106,7 @@ test("exposed", () => {
   const v = show("exposed", { status: { code: "no_handshake" } });
   assert.equal(v.banner, "Apps exposed The VPN is down and the kill switch is off. 2 apps use your home connection. Turn on the kill switch");
   assert.equal(tone(v), "alarm");
-  assert.equal(show("exposed").banner, "Apps exposed Can't reach NordVPN. Check the internet connection of your NAS. 2 apps use your home connection. Turn on the kill switch");
+  assert.equal(show("exposed").banner, "Apps exposed The request to NordVPN failed. Check the internet connection of your NAS. 2 apps use your home connection. Turn on the kill switch");
 });
 
 test("no app", () => {
@@ -129,6 +132,10 @@ test("rules failed", () => {
   assert.ok(show("rules-failed", { status: { state: "error", code: "no_handshake", error: "Other." } }).banner.startsWith(text));
 });
 
+test("chosen apps that no rule covers", () => {
+  assert.equal(show("connected", { protection: "unknown" }).banner, "Status unknown App VPN can't protect your chosen apps now. Check that they are still installed. Choose apps");
+});
+
 test("refused token", () => {
   const v = show("bad-token");
   assert.equal(v.banner, "Apps blocked NordVPN refused your token. Update it to connect again. Update token");
@@ -140,7 +147,7 @@ test("refused token", () => {
 
 test("no server", () => {
   assert.equal(show("no-server").banner, "Apps blocked No server is available in France, Paris. Choose another location. Change location");
-  assert.equal(show("no-server", {}, { overview: { countries: null } }).banner, "Apps blocked No server is available in this location. Choose another location. Change location");
+  assert.equal(show("no-server", {}, { location: { countries: null } }).banner, "Apps blocked No server is available in this location. Choose another location. Change location");
 });
 
 test("leak test running", () => {

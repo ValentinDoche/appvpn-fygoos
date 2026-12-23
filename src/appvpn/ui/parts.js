@@ -117,6 +117,122 @@ export function banner({ status: s, text = "", next = "", action = "", spinning 
     `<p class="say"><span data-live="polite"><b>${esc(s.title)}</b>${text ? ` <span>${esc(text)}</span>` : ""}</span>${next ? ` <span class="next">${next}</span>` : ""}</p>${action}</section>`;
 }
 
+// ---------- Banner of the VPN, on Overview and Apps (design/COPY.md, 3.3) ----------
+
+// off is for the controls that send a change.
+export function off(ui) { return ui.busy || ui.stale ? " disabled" : ""; }
+
+function bannerButton(action, label, ui, tone = " primary") {
+  return `<button type="button" class="btn${tone}" data-action="${action}" data-key="${action}"${off(ui)}>${label}</button>`;
+}
+
+// The key is not the one of the same link in a card.
+function bannerLink(page, label) { return `<a class="btn primary" href="#${page}" data-key="banner-${page}">${label}</a>`; }
+
+// bannerClicks are the actions of these buttons, for the "on.click" of a page.
+export const bannerClicks = {
+  reconnect(el, ctx) { ctx.change("reconnect"); },
+  killon(el, ctx) { ctx.change("options", { killSwitch: true }); }
+};
+
+// chosenPlace is "France, Paris" before the VPN is connected. The state has only
+// the code of the chosen country: "" when its name is not known.
+export function chosenPlace(state, ui) {
+  if (state.status.country) return place(state.status);
+  const country = (ui.location.countries || []).find((c) => c.code === state.country);
+  return country ? place({ country: country.name, city: state.city }) : "";
+}
+
+// about ends a sentence with the chosen apps that run, those to choose again
+// included: one or many of them, or none.
+function about(state, one, many, none) {
+  const n = state.apps.filter((a) => a.running && (a.selected || a.recovered)).length;
+  return n ? count(n, "app") + " " + (n === 1 ? one : many) : none;
+}
+const NO_ACCESS = "Your chosen apps will have no internet access if they start now.";
+const AT_HOME = "Your chosen apps will use your home connection if they start now.";
+
+function leakFound({ leak, ipv6Blocked }) {
+  const found = "The leak test found that ";
+  if (leak && !leak.error) {
+    if (leak.homeIP) return `${found}${leak.app} shows your home IP address.`;
+    if (leak.dnsLeak) return `${found}the DNS requests of ${leak.app} use your home connection.`;
+    if (leak.ipv6 && ipv6Blocked) return `${found}${leak.app} can use IPv6 outside the VPN.`;
+  }
+  return "The last leak test found a leak. Run the test again.";
+}
+
+// whyDown is the sentence and what the user can do. usual: the VPN is down
+// without more to say.
+function whyDown(state, ui) {
+  const { code, error } = state.status, where = chosenPlace(state, ui);
+  if (code === "bad_credentials") return { text: error, action: bannerLink("settings", "Update token") };
+  if (code === "no_server" && state.country) {
+    return { text: where ? `No server is available in ${where}. Choose another location.` : error, action: bannerLink("location", "Change location") };
+  }
+  if (["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"].includes(code)) {
+    return { text: error, action: bannerLink("settings", "Replace file") };
+  }
+  return { text: error || "", usual: !error || code === "no_handshake" && !isFile(state), action: bannerButton("reconnect", "Reconnect", ui) };
+}
+
+// say is the sentence and the button, for the word of the server.
+function say(state, ui, slim) {
+  const st = state.status, on = st.state === "connected", connecting = st.state === "connecting";
+  if (state.rulesFailed) {
+    return { text: "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center." };
+  }
+  if (state.protection === "unknown") {
+    return { text: "App VPN can't protect your chosen apps now. Check that they are still installed.", action: slim ? "" : bannerLink("apps", "Choose apps") };
+  }
+  const why = on || connecting ? null : whyDown(state, ui);
+  if (state.protection === "none") {
+    return why && why.text ? why : { text: "Choose the apps that should use it.", action: bannerLink("apps", "Choose apps") };
+  }
+  if (state.protection === "exposed") {
+    if (on || state.killSwitch) return { text: leakFound(state) }; // only a leak exposes them then
+    // The kill switch comes first: it protects now, then the banner has the other button.
+    const action = bannerButton("killon", "Turn on the kill switch", ui, "");
+    if (connecting) {
+      return { text: "The VPN is connecting and the kill switch is off. " + about(state, "may use your home connection.", "may use your home connection.", AT_HOME), action };
+    }
+    return { text: (why.usual ? "The VPN is down and the kill switch is off." : why.text) + " " +
+      about(state, "uses your home connection.", "use your home connection.", AT_HOME), action };
+  }
+  if (on) {
+    const where = isFile(state) || !place(st) ? "." : ` in ${place(st)}.`;
+    return { text: about(state, "uses the VPN" + where, "use the VPN" + where, "None of your chosen apps is running.") };
+  }
+  const cut = (end) => about(state, "has no internet access " + end, "have no internet access " + end, NO_ACCESS);
+  if (connecting) {
+    const where = chosenPlace(state, ui);
+    const doing = st.reconnecting ? "Reconnecting." : isFile(state) ? "Connecting with your WireGuard file." : where ? `Connecting to ${where}.` : "Connecting.";
+    return { text: doing + " " + cut("until the VPN is connected.") };
+  }
+  return why.usual ? { text: "The VPN is down. " + cut("until it is back."), action: why.action } : why;
+}
+
+// vpnBanner is the status and what to do about it. slim: for Apps.
+export function vpnBanner(state, ui, { slim = false } = {}) {
+  const s = status(state, ui), { retryAt } = state.status;
+  if (ui.stale) {
+    return banner({ status: s, slim, text: "App VPN is not responding.", next: `The information below is from ${agoTime(ui.updatedAt)}.`,
+      action: '<button type="button" class="btn primary" data-action="retry" data-key="retry">Try again</button>' });
+  }
+  return banner({ status: s, slim, ...say(state, ui, slim), spinning: state.status.state === "connecting" && ["warn", "bad"].includes(s.tone), next: retryAt ? countdown(retryAt) : "" });
+}
+
+// ---------- Notices, headers, controls ----------
+
+// NO_APP is said when the list of apps is empty.
+export const NO_APP = { title: "No app can use the VPN yet",
+  text: "Apps with full access to the NAS can't use it. Install another app from the App Center and it will appear here." };
+
+// fileButton chooses a new WireGuard file: see fileChosen in dialog.js.
+export function fileButton(ui) {
+  return `<label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file" data-key="replace-file"${off(ui)}>Replace file</label>`;
+}
+
 // notice. tone: "" (red), warn or info. more: HTML after the text, not
 // read by screen readers. action: HTML of one button or link.
 export function notice(text, { tone = "", more = "", action = "" } = {}) {

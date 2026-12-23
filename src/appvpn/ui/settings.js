@@ -1,7 +1,7 @@
 // Settings: the account, the options, the diagnostics and the version. The
 // texts are those of design/COPY.md, 3.8.
-import { changeError, esc, fieldError, header, icon, isFile, notice } from "./parts.js";
-import { killSwitchOffDialog, replaceFile, signOutDialog } from "./dialog.js";
+import { changeError, esc, fieldError, fileButton, header, icon, isFile, notice, off } from "./parts.js";
+import { fileChosen, killSwitchOffDialog, signOutDialog } from "./dialog.js";
 
 const REPOSITORY = "https://github.com/ValentinDoche/appvpn-fygoos";
 const COPIED_FOR = 3000;
@@ -20,16 +20,15 @@ function card(name, title, body, kind = "") {
 
 function accountCard(state, ui) {
   if (ui.settings.editing && !isFile(state)) return card("account", "Account", tokenForm(ui));
-  const off = ui.busy ? " disabled" : "", { tokenEnd, fileName } = state.account || {};
+  const { tokenEnd, fileName } = state.account || {};
   const [mono, name, saved, change] = isFile(state)
     ? ["WG", "WireGuard file", fileName || "File saved",
-      '<label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file" data-key="replace-file"' +
-      `${off}>Replace file</label>`]
+      fileButton(ui)]
     : ["N", "NordVPN", tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
-      `<button type="button" class="btn" data-action="update-token" data-key="update-token"${off}>Update token</button>`];
+      `<button type="button" class="btn" data-action="update-token" data-key="update-token"${off(ui)}>Update token</button>`];
   return card("account", "Account", `<div class="line"><span class="mono" aria-hidden="true">${mono}</span>` +
     `<div class="grow who"><b>${name}</b><span class="muted small">${esc(saved)}</span></div>${change}` +
-    `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off}>Sign out</button></div>`);
+    `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off(ui)}>Sign out</button></div>`);
 }
 
 // What is typed stays in the field: it is never in ui, nor in this HTML.
@@ -38,7 +37,7 @@ function tokenForm(ui) {
   return '<form class="field" data-action="save-token" novalidate><label for="new-token">New access token</label>' +
     '<div class="line"><input class="input grow" id="new-token" type="password" autocomplete="off" spellcheck="false" data-action="new-token" data-key="new-token" ' +
     `aria-describedby="${tokenError ? "token-error " : ""}token-help"${tokenError ? ' aria-invalid="true"' : ""}${saving ? " readonly" : ""}>` +
-    `<button type="submit" class="btn primary" data-key="save-token"${ui.busy || saving ? " disabled" : ""}>` +
+    `<button type="submit" class="btn primary" data-key="save-token"${saving ? " disabled" : off(ui)}>` +
     `${saving ? '<span class="busy spin" aria-hidden="true"></span>Checking…' : "Save"}</button>` +
     `<button type="button" class="btn" data-action="cancel-token" data-key="cancel-token"${saving ? " disabled" : ""}>Cancel</button></div>` +
     (saving ? '<span class="sr" data-live="polite">Checking the new token</span>' : "") + fieldError("token-error", tokenError) +
@@ -48,14 +47,14 @@ function tokenForm(ui) {
 function option(ui, key, title, text, on, locked = false) {
   return `<div class="setting"><div class="grow"><b id="${key}-label">${title}</b><span class="muted" id="${key}-text">${text}</span></div>` +
     `<button type="button" class="switch" role="switch" aria-checked="${!!on}" aria-labelledby="${key}-label" aria-describedby="${key}-text" ` +
-    `data-action="${key}" data-key="${key}"${ui.busy || locked ? " disabled" : ""}></button></div>`;
+    `data-action="${key}" data-key="${key}"${locked ? " disabled" : off(ui)}></button></div>`;
 }
 
 function protectionCard(state, ui) {
-  const off = state.killSwitch ? "" : notice(connected(state)
+  const warning = state.killSwitch ? "" : notice(connected(state)
     ? "The kill switch is off. If the VPN drops, the apps that use it will use your home connection."
     : "The kill switch is off and the VPN is down. The apps that use it are on your home connection now.", { tone: "warn" });
-  return card("protection", "Protection", off +
+  return card("protection", "Protection", warning +
     option(ui, "killSwitch", "Kill switch", "Blocks internet access for the apps that use the VPN when it is down.", state.killSwitch) +
     option(ui, "blockIPv6", "Block IPv6", state.killSwitch ? "Always on while the kill switch is on." : "Stops the apps that use the VPN from using IPv6 outside it.",
       state.killSwitch || state.blockIPv6, state.killSwitch) +
@@ -215,11 +214,7 @@ export const settings = {
       }
     },
     change: {
-      "replace-file"(el, ctx) {
-        const file = el.files[0];
-        el.value = ""; // the same file can be chosen again
-        if (file) replaceFile(ctx, file);
-      }
+      "replace-file": fileChosen
     },
     submit: { "save-token"(el, ctx) { saveToken(el, ctx); } }
   }

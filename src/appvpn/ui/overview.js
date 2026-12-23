@@ -1,102 +1,10 @@
 // Overview: the status banner, then connection, speed, apps and leak test.
 // Every text, and when it may be shown: design/COPY.md, 3.3 to 3.5 and 5.
-import { NONE, agoTime, appChip, banner, bytes, changeError, count, countdown, esc, header, icon, isFile, place, since, status } from "./parts.js";
+import { countryNames } from "./location.js";
+import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, header, icon, isFile, off, place, since, vpnBanner } from "./parts.js";
 
 const isOn = (state) => state.status.state === "connected";
 const isConnecting = (state) => state.status.state === "connecting";
-const off = (ui) => ui.busy || ui.stale ? " disabled" : "";
-
-function button(action, label, ui, tone = " primary") {
-  return `<button type="button" class="btn${tone}" data-action="${action}" data-key="${action}"${off(ui)}>${label}</button>`;
-}
-
-// goTo is a link of the banner. The key is not the one of the same link in a card.
-function goTo(page, label) { return `<a class="btn primary" href="#${page}" data-key="banner-${page}">${label}</a>`; }
-
-// ---------- Banner ----------
-
-// chosenPlace is "France, Paris" before the VPN is connected. The state has only
-// the code of the chosen country: "" when its name is not known.
-function chosenPlace(state, ui) {
-  if (state.status.country) return place(state.status);
-  const country = (ui.overview.countries || []).find((c) => c.code === state.country);
-  return country ? place({ country: country.name, city: state.city }) : "";
-}
-
-// inUse counts the chosen apps that run, those to choose again included.
-function inUse(state) { return state.apps.filter((a) => a.running && (a.selected || a.recovered)).length; }
-
-// about ends a sentence with what happens to these apps: one or many.
-function about(n, one, many) { return n ? n + " " + (n === 1 ? one : many) : "None of your chosen apps is running."; }
-const noAccess = (n, end) => about(n, `app has no internet access ${end}`, `apps have no internet access ${end}`);
-
-function leakFound({ leak, ipv6Blocked }) {
-  const found = "The leak test found that ";
-  if (leak && !leak.error) {
-    if (leak.homeIP) return `${found}${leak.app} shows your home IP address.`;
-    if (leak.dnsLeak) return `${found}the DNS requests of ${leak.app} use your home connection.`;
-    if (leak.ipv6 && ipv6Blocked) return `${found}${leak.app} can use IPv6 outside the VPN.`;
-  }
-  return "The last leak test found a leak. Run the test again.";
-}
-
-// problem is why the VPN is down: the sentence, and what the user can do.
-function problem(state, ui) {
-  const st = state.status, where = chosenPlace(state, ui);
-  switch (st.code) {
-    case "bad_credentials":
-      return { text: st.error, action: goTo("settings", "Update token") };
-    case "no_server":
-      if (!state.country) break;
-      return { text: where ? `No server is available in ${where}. Choose another location.` : st.error, action: goTo("location", "Change location") };
-    case "invalid_file": case "file_too_large": case "file_no_endpoint": case "file_many_peers":
-      return { text: st.error, action: goTo("settings", "Replace file") };
-  }
-  // The usual case has a text of its own: down.
-  return { text: st.error || "", down: !st.error || st.code === "no_handshake" && !isFile(state), action: button("reconnect", "Reconnect", ui) };
-}
-
-// say is the sentence and the button of the banner, for the word of the server.
-function say(state, ui) {
-  const st = state.status, n = inUse(state), killSwitchOn = button("killon", "Turn on the kill switch", ui, "");
-  if (state.rulesFailed || state.protection === "unknown") {
-    return { text: st.code === "rules_failed" || !state.rulesFailed ? st.error
-      : "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center." };
-  }
-  const why = isOn(state) || isConnecting(state) ? null : problem(state, ui);
-  if (state.protection === "none") {
-    return why && why.text ? why : { text: "Choose the apps that should use it.", action: goTo("apps", "Choose apps") };
-  }
-  if (state.protection === "exposed") {
-    if (isOn(state) || state.killSwitch) return { text: leakFound(state) };
-    if (isConnecting(state)) {
-      return { text: "The VPN is connecting and the kill switch is off. " + about(n, "app may use your home connection.", "apps may use your home connection."), action: killSwitchOn };
-    }
-    // The kill switch comes first: it protects now, then the banner has the other button.
-    return { text: (why.down ? "The VPN is down and the kill switch is off." : why.text) + " " +
-      about(n, "app uses your home connection.", "apps use your home connection."), action: killSwitchOn };
-  }
-  if (isOn(state)) {
-    const where = isFile(state) ? "" : place(st);
-    return { text: about(n, "app uses the VPN", "apps use the VPN") + (n ? (where ? " in " + where : "") + "." : "") };
-  }
-  if (isConnecting(state)) {
-    const where = chosenPlace(state, ui);
-    const doing = st.reconnecting ? "Reconnecting." : isFile(state) ? "Connecting with your WireGuard file." : where ? `Connecting to ${where}.` : "Connecting.";
-    return { text: doing + " " + noAccess(n, "until the VPN is connected.") };
-  }
-  return why.down ? { text: "The VPN is down. " + noAccess(n, "until it is back."), action: why.action } : why;
-}
-
-function bannerOf(state, ui) {
-  const s = status(state, ui);
-  if (ui.stale) {
-    return banner({ status: s, text: "App VPN is not responding.", next: `The information below is from ${agoTime(ui.updatedAt)}.`,
-      action: '<button type="button" class="btn primary" data-action="retry" data-key="retry">Try again</button>' });
-  }
-  const { text, action } = say(state, ui), { retryAt } = state.status;
-  return banner({ status: s, text, action, spinning: isConnecting(state) && ["warn", "bad"].includes(s.tone), next: retryAt ? countdown(retryAt) : "" });
-}
 
 // ---------- Cards ----------
 
@@ -143,7 +51,7 @@ function appsCard(state, ui) {
   const rows = state.apps.map((a) => `<div><b class="grow">${esc(a.title)}</b>${appChip(a, ui)}</div>`).join("");
   return '<div class="row"><h2 class="lbl">Apps</h2><a class="link" href="#apps" data-key="manage-apps">Manage apps</a></div>' +
     (rows ? `<div class="applist" data-scroll="apps">${rows}</div>`
-      : '<p class="verdict">No app can use the VPN yet</p><p class="muted">Apps with full access to the NAS can\'t use it. Install another app from the App Center and it will appear here.</p>');
+      : `<p class="verdict">${NO_APP.title}</p><p class="muted">${NO_APP.text}</p>`);
 }
 
 // ---------- Leak test ----------
@@ -176,7 +84,7 @@ function verdict(state, ui, leak) {
   if (leak.inconclusive) {
     if (leak.ipv6 && !state.ipv6Blocked) {
       return { tone: "warn", icon: "warning", title: "IPv6 is not blocked", text: `${leak.app} can use your home IPv6 address, outside the VPN.`,
-        action: button("blockipv6", "Block IPv6", ui, "") };
+        action: `<button type="button" class="btn" data-action="blockipv6" data-key="blockipv6"${off(ui)}>Block IPv6</button>` };
     }
     return { icon: "question", title: "Test not conclusive", text: "No leak was seen, but App VPN could not confirm every result. " +
       (isFile(state) ? "This can happen each time with a WireGuard file that uses a public DNS server." : "Run the test again.") };
@@ -213,28 +121,19 @@ function leakCard(state, ui) {
 export const overview = {
   title: "Overview",
   ownStatus: true,
-  init: () => ({ countries: null }),
-  // The names of the countries. Without them the texts name no place.
-  async enter(ctx) {
-    const u = ctx.ui.overview;
-    if (u.countries || isFile(ctx.state) || !ctx.state.country) return;
-    try {
-      u.countries = await ctx.request("countries");
-      ctx.render();
-    } catch { /* asked again when the page opens */ }
-  },
+  init: () => ({}),
+  enter: countryNames,
   render(state, ui) {
-    const top = bannerOf(state, ui), card = (name, html) => `<section class="card" data-region="${name}">${html}</section>`;
+    const top = vpnBanner(state, ui), card = (name, html) => `<section class="card" data-region="${name}">${html}</section>`;
     return header("Overview", `<span class="muted">${isFile(state) ? "WireGuard file" : "NordVPN · WireGuard"}</span>` +
-      `<span data-region="reconnect">${top.includes('data-action="reconnect"') ? "" : button("reconnect", "Reconnect", ui, "")}</span>`) +
+      `<span data-region="reconnect">${top.includes('data-action="reconnect"') ? "" : `<button type="button" class="btn" data-action="reconnect" data-key="reconnect"${off(ui)}>Reconnect</button>`}</span>`) +
       `<div class="content fit"><div data-region="banner">${top}</div><div class="alerts in" data-region="problem">${changeError(ui)}</div>` +
       `<div class="grid2${ui.stale ? " stale" : ""}">${card("connection", connection(state, ui))}${card("speed", speed(state))}` +
       `${card("apps", appsCard(state, ui))}${card("leak", leakCard(state, ui))}</div></div>`;
   },
   on: {
     click: {
-      reconnect(el, ctx) { ctx.change("reconnect"); },
-      killon(el, ctx) { ctx.change("options", { killSwitch: true }); },
+      ...bannerClicks,
       blockipv6(el, ctx) { ctx.change("options", { blockIPv6: true }); },
       leaktest(el, ctx) { ctx.change("leaktest"); }
     }

@@ -1,6 +1,6 @@
 // Location: country and city. Choosing changes nothing until Connect.
-import { replaceFile } from "./dialog.js";
-import { NONE, changeError, count, esc, header, icon, isFile, place } from "./parts.js";
+import { fileChosen } from "./dialog.js";
+import { NONE, changeError, count, esc, fileButton, header, icon, isFile, off, place } from "./parts.js";
 
 const ANY = { country: "", city: "" }; // the provider chooses: a real choice, not a missing one
 const isOn = (state) => state.status.state === "connected";
@@ -30,13 +30,26 @@ async function load(ctx) {
   try {
     const list = await ctx.request("countries");
     if (list.length) u.countries = list;
-    else Object.assign(u, { error: "NordVPN did not answer.", noAnswer: true });
+    else Object.assign(u, { error: "NordVPN did not send the list.", noAnswer: true });
   } catch (e) {
     Object.assign(u, { error: e.message, noAnswer: e.status === 502 }); // else App VPN itself did not answer
   }
   u.loading = false;
   ctx.render();
   reveal();
+}
+
+// countryNames loads the list for the pages that name a place. Without it they
+// name none: a failure is only shown here.
+export async function countryNames(ctx) {
+  const u = ctx.ui.location;
+  if (u.countries || isFile(ctx.state) || !ctx.state.country) return;
+  try {
+    const list = await ctx.request("countries");
+    if (!list.length) return;
+    u.countries = list;
+    ctx.render();
+  } catch { /* asked again when a page opens */ }
 }
 
 // reveal scrolls the lists to what is chosen.
@@ -53,15 +66,15 @@ function fileCard(state, ui) {
   const name = state.account?.fileName, on = isOn(state);
   return `<section class="card filecard" data-region="file"><div class="head"><span class="mono" aria-hidden="true">WG</span>` +
     `<div class="grow"><b>${esc(name || "WireGuard file")}</b>${name ? '<span class="muted">WireGuard file</span>' : ""}</div>` +
-    `<label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace" data-key="replace"${ui.busy || ui.stale ? " disabled" : ""}>Replace file</label></div>` +
+    `${fileButton(ui)}</div>` +
     `<dl><dt>Server address</dt><dd class="num">${on && state.status.server ? esc(state.status.server) : NONE}</dd>` +
     `<dt>VPN IP address</dt><dd class="num">${on && state.status.publicIP ? esc(state.status.publicIP) : NONE}</dd></dl>` +
     '<p class="muted">Your WireGuard file sets the location. To change it, replace the file.</p></section>';
 }
 
 function failed(state, u) {
-  const text = !u.noAnswer ? u.error : "NordVPN did not answer. " +
-    (isOn(state) ? "Your current connection is not affected." : "Check the internet connection of your NAS, then try again.");
+  const text = !u.noAnswer ? u.error : "NordVPN did not send the list. " +
+    (isOn(state) ? "Your current connection is not affected." : "Check the internet connection of your NAS, or try again later.");
   return `<section class="card empty" data-region="failed">${icon("warning", 32)}<b data-live="assertive">Can't load the countries</b>` +
     `<p class="muted" data-live="assertive">${esc(text)}</p><button type="button" class="btn primary" data-action="reload" data-key="reload">Try again</button></section>`;
 }
@@ -114,7 +127,7 @@ function cityList(state, ui) {
   const target = now.country === "" ? "the recommended server" : place({ country: now.name, city: now.city });
   return list + `<p class="muted small">${state.killSwitch ? "Your apps have no internet access while the VPN changes location."
     : "Your apps may use your home connection while the VPN changes location."}</p>` +
-    `<button type="button" class="btn primary lg" data-action="connect" data-key="connect"${ui.busy || ui.stale || isCurrent(state, now) ? " disabled" : ""}>Connect to ${esc(target)}</button>`;
+    `<button type="button" class="btn primary lg" data-action="connect" data-key="connect"${isCurrent(state, now) ? " disabled" : off(ui)}>Connect to ${esc(target)}</button>`;
 }
 
 function setSearch(ctx, text) {
@@ -158,11 +171,7 @@ export const location = {
       }
     },
     change: {
-      replace(el, ctx) {
-        const file = el.files[0];
-        el.value = ""; // the same file can be chosen again
-        if (file) replaceFile(ctx, file);
-      },
+      "replace-file": fileChosen,
       country(el, ctx) {
         Object.assign(ctx.ui.location, { country: el.value, city: "" });
         ctx.render();

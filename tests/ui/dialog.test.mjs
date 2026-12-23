@@ -34,6 +34,10 @@ test("kill-switch-off lists 3 names at most", () => {
   }
 });
 
+test("kill-switch-off with one app names it in the sentence", () => {
+  assert.match(show(killSwitchOffDialog(withApps("connected", app("A")))), /If the VPN drops, A will use your home connection\./);
+});
+
 test("kill-switch-off-while-down counts the apps that run and names them all", () => {
   const off = app("Sonarr", { running: false });
   assert.equal(show(killSwitchOffDialog(withApps("blocked", app("A"), app("B"), off))),

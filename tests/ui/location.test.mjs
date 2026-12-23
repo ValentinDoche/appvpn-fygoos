@@ -99,8 +99,8 @@ test("a failed load says so and is never repeated by itself", async () => {
   await location.enter(ctx);
   for (let i = 0; i < 5; i++) ctx.render();
   assert.deepEqual(ctx.calls, ["countries"]);
-  assert.match(text(view(ctx.state, ctx.ui)), /Can't load the countries NordVPN did not answer\. Your current connection is not affected\. Try again/);
-  assert.match(view(readState("blocked"), ctx.ui), /NordVPN did not answer\. Check the internet connection of your NAS, then try again\./);
+  assert.match(text(view(ctx.state, ctx.ui)), /Can't load the countries NordVPN did not send the list\. Your current connection is not affected\. Try again/);
+  assert.match(view(readState("blocked"), ctx.ui), /NordVPN did not send the list\. Check the internet connection of your NAS, or try again later\./);
   await location.on.click.reload(null, ctx);
   assert.deepEqual(ctx.calls, ["countries", "countries"]);
   assert.match(view(ctx.state, ctx.ui), /aria-label="Country"/);
@@ -151,14 +151,14 @@ test("Replace file asks first, then sends the file", async () => {
   let dialog;
   const ctx = { state, confirm(content, run) { dialog = { content: content(state), run }; }, async send(...args) { sent.push(args); } };
   const input = { files: [{ name: "office-nl.conf", size: 20, text: async () => "[Interface]" }], value: "x" };
-  location.on.change.replace(input, ctx);
+  location.on.change["replace-file"](input, ctx);
   assert.equal(input.value, "");
   assert.match(dialog.content.body, /office-nl\.conf/);
   assert.deepEqual(sent, []);
   await dialog.run();
   assert.deepEqual(sent, [["signin", { provider: "wireguard", conf: "[Interface]", confName: "office-nl.conf" }]]);
   dialog = null;
-  location.on.change.replace({ files: [], value: "" }, ctx); // the file window was cancelled
+  location.on.change["replace-file"]({ files: [], value: "" }, ctx); // the file window was cancelled
   assert.equal(dialog, null);
 });
 

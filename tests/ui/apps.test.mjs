@@ -11,7 +11,7 @@ const newUI = (change = {}) => ({ busy: false, stale: false, error: "", location
 const text = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 const view = (state, ui = newUI()) => apps.render(state, ui);
 const words = (html) => text(html.match(/<p class="say">.*?<\/p>/)?.[0] || "").replaceAll("&#39;", "'").trim();
-const button = (html) => html.match(/data-key="banner"[^>]*>([^<]*)/)?.[1];
+const button = (html) => html.match(/<section class="banner.*?<\/section>/)?.[0].match(/class="btn[^>]*>([^<]*)/)?.[1];
 const rowOf = (html, title) => html.match(new RegExp(`<tr><th scope="row">${title}</th>.*?</tr>`))[0];
 
 const app = (title, change) => ({ name: title.toLowerCase(), title, running: true, docker: false, selected: true, protection: "protected", ...change });
@@ -50,7 +50,7 @@ test("blocked: the banner, the chips and no address", () => {
 
 test("exposed: the banner turns on the kill switch", () => {
   const html = view(readState("exposed"));
-  assert.match(words(html), /^Apps exposed Can't reach NordVPN\. Check the internet connection of your NAS\. 2 apps use your home connection\.$/);
+  assert.match(words(html), /^Apps exposed The request to NordVPN failed\. Check the internet connection of your NAS\. 2 apps use your home connection\.$/);
   assert.equal(button(html), "Turn on the kill switch");
   assert.match(text(rowOf(html, "qBittorrent")), /Exposed Home connection/);
   const silent = down({ code: "no_handshake", error: "Not shown." }, { killSwitch: false, protection: "exposed" });
@@ -72,19 +72,19 @@ test("a refused token and a location without server lead to the right page", () 
   let html = view(readState("bad-token"));
   assert.match(words(html), /^Apps blocked NordVPN refused your token\. Update it to connect again\.$/);
   assert.equal(button(html), "Update token");
-  assert.match(html, /href="#settings" data-key="banner"/);
+  assert.match(html, /href="#settings" data-key="banner-settings"/);
   assert.match(words(view(readState("no-server"))), /No server is available in this location\. Choose another location\./);
   const ui = newUI();
   ui.location.countries = [{ code: "FR", name: "France" }];
   html = view(readState("no-server"), ui);
   assert.match(words(html), /No server is available in France, Paris\. Choose another location\.$/);
   assert.equal(button(html), "Change location");
-  assert.match(html, /href="#location" data-key="banner"/);
+  assert.match(html, /href="#location" data-key="banner-location"/);
 });
 
 test("no chosen app that runs is not 0 apps", () => {
   const state = down({ code: "no_handshake" }, { apps: [app("Radarr", { running: false, protection: "stopped" })] });
-  assert.match(words(view(state)), /The VPN is down\. None of your chosen apps is running\./);
+  assert.match(words(view(state)), /The VPN is down\. Your chosen apps will have no internet access if they start now\./);
 });
 
 test("a leak is told as a leak, also when the kill switch is on and the VPN drops", () => {
@@ -95,7 +95,13 @@ test("a leak is told as a leak, also when the kill switch is on and the VPN drop
   assert.doesNotMatch(html, /kill switch is off|>Home connection</);
 });
 
-test("an unknown status has neither banner nor address", () => {
+test("chosen apps that no rule covers: the banner, without a button", () => {
+  const html = view({ ...readState("connected"), protection: "unknown" });
+  assert.equal(words(html), "Status unknown App VPN can't protect your chosen apps now. Check that they are still installed.");
+  assert.equal(button(html), undefined);
+});
+
+test("no answer or failed rules: a notice says it, no banner and no address", () => {
   for (const html of [view(readState("rules-failed")), view(readState("connected"), newUI({ stale: true }))]) {
     assert.equal(words(html), "");
     assert.match(text(rowOf(html, "qBittorrent")), /Unknown - Not available/);
@@ -122,7 +128,7 @@ test("apps to choose again and missing apps keep their place, with help for ever
   const state = readState("recovered"), html = view(state);
   const shown = [...html.matchAll(/<tr><th scope="row">([^<]*)/g)].map((m) => m[1]);
   assert.deepEqual(shown, [...state.apps.filter((a) => !a.docker), ...state.apps.filter((a) => a.docker)].map((a) => a.title));
-  for (const [title, name, word, help] of [["Jellyfin", "jellyfin", "Choose again", "This app is still protected, but your choice was lost. Turn its switch on or off."],
+  for (const [title, name, word, help] of [["Jellyfin", "jellyfin", "Choose again", "Your choice for this app was lost. Turn its switch on to use the VPN. To stop using it, turn the switch on, then off."],
     ["gone", "gone", "Not found", "App VPN can't find this app now. Its protection stays in place. Turn its switch off if you uninstalled it."]]) {
     const row = rowOf(html, title);
     assert.match(text(row), new RegExp(word + " - Not available"));
