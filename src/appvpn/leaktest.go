@@ -412,11 +412,11 @@ func isPublic(a netip.Addr) bool {
 }
 
 // setLeak keeps the result, unless the connection or the options changed since
-// the test started: another test follows.
+// the test started, or it passed while the rules failed: another test follows.
 func (m *Manager) setLeak(c leakConditions, r LeakResult) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if c != m.leakConditionsLocked() {
+	if c != m.leakConditionsLocked() || r.NoLeak && m.rulesErr != nil {
 		return
 	}
 	m.leak = &r
