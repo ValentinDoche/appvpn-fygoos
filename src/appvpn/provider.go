@@ -31,6 +31,8 @@ var (
 type Credentials struct {
 	Token string
 	Conf  string
+	// ConfName is the name of the file, only to show it.
+	ConfName string
 }
 
 // Location is the chosen country (code) and city; empty means any.

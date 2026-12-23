@@ -1,0 +1,117 @@
+{
+  "version": "0.4.0-1",
+  "signedIn": true,
+  "account": {
+    "provider": "wireguard",
+    "fileName": "office-fr.conf"
+  },
+  "protection": "protected",
+  "last": {},
+  "provider": "wireguard",
+  "status": {
+    "state": "connected",
+    "reconnecting": false,
+    "server": "vpn.example.com",
+    "dns": "10.2.0.1",
+    "publicIP": "198.51.100.24",
+    "since": "2026-12-23T14:00:00Z",
+    "handshake": "2026-12-23T14:19:00Z"
+  },
+  "country": "",
+  "city": "",
+  "killSwitch": true,
+  "blockIPv6": true,
+  "ipv6Blocked": true,
+  "apps": [
+    {
+      "name": "prowlarr",
+      "title": "Prowlarr",
+      "user": "prowlarr",
+      "running": true,
+      "docker": false,
+      "selected": true,
+      "protection": "protected"
+    },
+    {
+      "name": "qbittorrent-nox",
+      "title": "qBittorrent",
+      "user": "qbittorrent-nox",
+      "running": true,
+      "docker": false,
+      "selected": true,
+      "protection": "protected"
+    },
+    {
+      "name": "sonarr",
+      "title": "Sonarr",
+      "user": "sonarr",
+      "running": false,
+      "docker": false,
+      "selected": true,
+      "protection": "stopped"
+    },
+    {
+      "name": "jellyfin",
+      "title": "Jellyfin",
+      "user": "jellyfin",
+      "running": true,
+      "docker": false,
+      "selected": false,
+      "protection": "off"
+    },
+    {
+      "name": "homeassistant",
+      "title": "Home Assistant",
+      "user": "homeassistant",
+      "running": true,
+      "docker": true,
+      "selected": false,
+      "protection": "unsupported"
+    }
+  ],
+  "speed": [
+    [
+      0,
+      0
+    ],
+    [
+      5200000,
+      310000
+    ],
+    [
+      11800000,
+      640000
+    ],
+    [
+      9400000,
+      520000
+    ],
+    [
+      12100000,
+      700000
+    ]
+  ],
+  "totalDown": 84000000000,
+  "totalUp": 2100000000,
+  "leak": {
+    "at": "2026-12-23T14:08:00Z",
+    "app": "qBittorrent",
+    "ip": "198.51.100.24",
+    "country": "France",
+    "dns": true,
+    "ipv6": false,
+    "homeIP": false,
+    "noLeak": true,
+    "blocked": false,
+    "resolver": "198.51.100.24",
+    "dnsLeak": false,
+    "inconclusive": false
+  },
+  "lastLeak": {
+    "at": "2026-12-23T14:08:00Z",
+    "app": "qBittorrent",
+    "verdict": "no_leak"
+  },
+  "leakRunning": false,
+  "rulesFailed": false
+}

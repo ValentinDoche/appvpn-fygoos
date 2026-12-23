@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -35,22 +36,33 @@ type Options struct {
 
 // Status is the tunnel's state.
 type Status struct {
-	State     string    `json:"state"`
-	Error     string    `json:"error,omitempty"`
-	RetryAt   time.Time `json:"retryAt,omitzero"`  // next connection, in StateError
-	Attempt   int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
-	Server    string    `json:"server,omitempty"`  // while connecting: the one tried now
-	Country   string    `json:"country,omitempty"`
-	City      string    `json:"city,omitempty"`
-	DNS       string    `json:"dns,omitempty"`
-	PublicIP  string    `json:"publicIP,omitempty"`
-	Since     time.Time `json:"since,omitzero"`
-	Handshake time.Time `json:"handshake,omitzero"`
+	State string `json:"state"`
+	// Reconnecting: connecting, after a tunnel of this account that worked.
+	Reconnecting bool      `json:"reconnecting"`
+	Error        string    `json:"error,omitempty"`
+	Code         string    `json:"code,omitempty"`    // class of the error
+	RetryAt      time.Time `json:"retryAt,omitzero"`  // next connection, in StateError
+	Attempt      int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
+	Server       string    `json:"server,omitempty"`  // while connecting: the one tried now
+	Country      string    `json:"country,omitempty"`
+	City         string    `json:"city,omitempty"`
+	DNS          string    `json:"dns,omitempty"`
+	PublicIP     string    `json:"publicIP,omitempty"`
+	Since        time.Time `json:"since,omitzero"`
+	Handshake    time.Time `json:"handshake,omitzero"`
+}
+
+// LastTunnel is where the last tunnel that worked led to.
+type LastTunnel struct {
+	Server  string `json:"server,omitempty"` // not for a WireGuard file: its server is private
+	Country string `json:"country,omitempty"`
+	City    string `json:"city,omitempty"`
 }
 
 // Manager owns the config, the tunnel and the network rules.
 type Manager struct {
 	opts      Options
+	version   string // of the package, "" when unknown
 	providers map[string]Provider
 	net       network
 	publicIP  func(context.Context) string // of the tunnel, "" when unknown
@@ -73,6 +85,9 @@ type Manager struct {
 	rulesErr error       // the last change of the network rules failed: tick tries again
 	missing  []string    // selected apps whose user is not known now
 	leak     *LeakResult
+	lastLeak *LastLeak   // the last verdict, kept once leak is cleared
+	leaking  bool        // a leak was proven, and no test passed nor was the tunnel replaced since
+	last     *LastTunnel // of this account
 	speed    speedMeter
 	checkErr error // the last check of the tunnel failed
 	gen      int   // connection attempt, to drop stale results
@@ -92,7 +107,8 @@ type Manager struct {
 func New(opts Options) (*Manager, error) {
 	client := &http.Client{Timeout: 20 * time.Second}
 	m := &Manager{
-		opts: opts,
+		opts:    opts,
+		version: unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
 		providers: map[string]Provider{
 			ProviderNordVPN:   newNordVPN(client),
 			ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},

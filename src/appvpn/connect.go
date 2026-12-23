@@ -207,7 +207,7 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 		m.attempts++
 	}
 	m.status = Status{State: StateConnecting, Attempt: m.attempts, Server: tc.Server, Country: tc.Country, City: tc.City}
-	m.leak = nil
+	m.leak, m.leaking = nil, false
 	old := m.tunnel
 	m.tunnel = &liveTunnel{TunnelConfig: tc}
 	if old != nil && old.routed && !m.cfg.KillSwitch {
@@ -266,6 +266,10 @@ func (m *Manager) route(ctx context.Context, handshake time.Time, gen int) error
 		DNS: t.DNS.String(), Since: now, Handshake: handshake}
 	m.cancelAttempt = nil                           // done
 	m.attempts, m.connectErr, m.failed = 0, "", nil // the backoff: once it has lasted
+	m.last = &LastTunnel{Server: t.Server, Country: t.Country, City: t.City}
+	if m.cfg.Provider == ProviderWireGuard {
+		m.last.Server = ""
+	}
 	m.speed.reset(now)
 	log.Printf("connected to %s (%s)", t.Server, t.Endpoint)
 	return nil
@@ -292,6 +296,9 @@ func (m *Manager) attemptFailed(ctx context.Context, gen int, err error) {
 func (m *Manager) retryLaterLocked(now time.Time, err error) {
 	m.status = Status{State: StateError, Error: userMessage(err), Attempt: m.attempts,
 		RetryAt: now.Add(m.backoff.next(err))}
+	if m.tunnel != nil {
+		m.leaking = false // it was about this one
+	}
 	m.tunnelDownLocked()
 	m.applyRulesLocked()
 }

@@ -321,7 +321,7 @@ func TestTheKillSwitchCountsAsAnIPv6Block(t *testing.T) {
 	cfg := oneApp()
 	cfg.BlockIPv6 = false
 	m, _ := fakeManager(t, cfg)
-	if v := m.View(true); !v.IPv6Blocked || v.BlockIPv6 {
+	if v := m.View(); !v.IPv6Blocked || v.BlockIPv6 {
 		t.Errorf("in effect %v, option %v", v.IPv6Blocked, v.BlockIPv6)
 	}
 }

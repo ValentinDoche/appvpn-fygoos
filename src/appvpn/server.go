@@ -101,7 +101,7 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 }
 
 func (a api) state(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, a.m.View(true))
+	writeJSON(w, http.StatusOK, a.m.View())
 }
 
 func (a api) countries(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +141,7 @@ func (a api) change(action func(*http.Request, json.RawMessage) error) http.Hand
 			writeError(w, http.StatusBadRequest, actionMessage(err))
 			return
 		}
-		writeJSON(w, http.StatusOK, a.m.View(true))
+		writeJSON(w, http.StatusOK, a.m.View())
 	}
 }
 

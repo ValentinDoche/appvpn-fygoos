@@ -44,7 +44,10 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 		log.Printf("settings lost: users %v keep their rules until their apps are selected again", uids)
 		cfg.RecoveredUIDs = uids
 	}
-	cfg.Provider, cfg.Token, cfg.Conf = provider, c.Token, c.Conf
+	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName = provider, c.Token, c.Conf, ""
+	if provider == ProviderWireGuard {
+		cfg.ConfName = cleanFileName(c.ConfName)
+	}
 	if provider != ProviderNordVPN {
 		cfg.Country, cfg.City = "", ""
 	}
@@ -55,6 +58,9 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	if m.tunnel != nil && other {
 		m.tunnel.lost = true // it belongs to the old account
+	}
+	if other {
+		m.last, m.lastLeak = nil, nil
 	}
 	m.startOverLocked()
 	m.failed = nil
@@ -72,7 +78,7 @@ func (m *Manager) SignOut() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cfg := m.cfg
-	cfg.Provider, cfg.Token, cfg.Conf, cfg.RecoveredUIDs = "", "", "", nil
+	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName, cfg.RecoveredUIDs = "", "", "", "", nil
 	// Even without the saved settings: this removes the rules, whatever they are.
 	if err := m.storeLocked(cfg); err != nil {
 		return err
@@ -81,6 +87,7 @@ func (m *Manager) SignOut() error {
 	m.startOverLocked()
 	m.failed = nil
 	m.status, m.leak = Status{State: StateDisconnected}, nil
+	m.last, m.lastLeak, m.leaking = nil, nil, false
 	err := m.applyRulesLocked()
 	m.tunnelDownLocked()
 	if err != nil {

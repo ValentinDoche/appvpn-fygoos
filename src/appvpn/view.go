@@ -5,6 +5,8 @@ package appvpn
 import (
 	"slices"
 	"sort"
+	"strings"
+	"unicode"
 )
 
 // AppView is an app in the UI.
@@ -13,17 +15,66 @@ type AppView struct {
 	Selected bool `json:"selected"`
 	// Recovered: not selected since the settings were lost, still protected.
 	Recovered bool `json:"recovered,omitempty"`
+	// Protection: protected, blocked, exposed, unknown, off, stopped or unsupported.
+	Protection string `json:"protection"`
+}
+
+// Account is the sign-in as the window may show it.
+type Account struct {
+	Provider string `json:"provider"`
+	TokenEnd string `json:"tokenEnd,omitempty"` // last 4 characters of a long token
+	FileName string `json:"fileName,omitempty"`
+}
+
+// minShownToken: the end of a shorter token would say too much of it.
+const minShownToken = 32
+
+// account is nil when signed out.
+func (c Config) account() *Account {
+	if !c.signedIn() {
+		return nil
+	}
+	a := &Account{Provider: c.Provider}
+	if c.Provider == ProviderWireGuard {
+		a.FileName = c.ConfName
+	} else if r := []rune(c.Token); len(r) >= minShownToken {
+		a.TokenEnd = string(r[len(r)-4:])
+	}
+	return a
+}
+
+// maxFileName is how many characters of a file's name are kept.
+const maxFileName = 64
+
+// cleanFileName is the name alone, without the folders nor any character that
+// is not shown.
+func cleanFileName(name string) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, name[strings.LastIndexAny(name, "/\\")+1:]))
+	if r := []rune(name); len(r) > maxFileName {
+		name = strings.TrimSpace(string(r[:maxFileName]))
+	}
+	return name
 }
 
 // View is everything the UI shows, from GET /api/state.
 type View struct {
-	SignedIn   bool   `json:"signedIn"`
-	Provider   string `json:"provider"`
-	Status     Status `json:"status"`
-	Country    string `json:"country"`
-	City       string `json:"city"`
-	KillSwitch bool   `json:"killSwitch"`
-	BlockIPv6  bool   `json:"blockIPv6"`
+	Version  string   `json:"version"` // of the package
+	SignedIn bool     `json:"signedIn"`
+	Account  *Account `json:"account,omitempty"`
+	// Protection: protected, blocked, exposed, connecting, none or unknown.
+	Protection string      `json:"protection"`
+	Last       *LastTunnel `json:"last,omitempty"`
+	Provider   string      `json:"provider"`
+	Status     Status      `json:"status"`
+	Country    string      `json:"country"`
+	City       string      `json:"city"`
+	KillSwitch bool        `json:"killSwitch"`
+	BlockIPv6  bool        `json:"blockIPv6"`
 	// IPv6Blocked: in effect, by the option or by the kill switch.
 	IPv6Blocked bool        `json:"ipv6Blocked"`
 	Apps        []AppView   `json:"apps"`
@@ -31,15 +82,15 @@ type View struct {
 	TotalDown   uint64      `json:"totalDown"`
 	TotalUp     uint64      `json:"totalUp"`
 	Leak        *LeakResult `json:"leak"`
-	CanEdit     bool        `json:"canEdit"`
+	LastLeak    *LastLeak   `json:"lastLeak,omitempty"`
+	LeakRunning bool        `json:"leakRunning"` // or about to run
 	// RulesFailed: the network rules could not be applied (the protection may be
 	// incomplete) or, signed out, removed (apps may stay blocked).
 	RulesFailed bool `json:"rulesFailed"`
 }
 
-// View returns the current state; canEdit tells the UI whether changes are
-// accepted from this client.
-func (m *Manager) View(canEdit bool) View {
+// View returns the current state.
+func (m *Manager) View() View {
 	// When the folder cannot be read, the selected apps are still shown.
 	apps, _ := listApps(m.opts.AppsDir, m.opts.AppName)
 	m.mu.Lock()
@@ -48,8 +99,13 @@ func (m *Manager) View(canEdit bool) View {
 		SignedIn: m.cfg.signedIn(), Provider: m.cfg.Provider, Status: m.status,
 		Country: m.cfg.Country, City: m.cfg.City,
 		KillSwitch: m.cfg.KillSwitch, BlockIPv6: m.cfg.BlockIPv6, IPv6Blocked: m.cfg.ipv6Blocked(), RulesFailed: m.rulesErr != nil,
-		Apps: []AppView{}, Speed: [][2]int64{}, Leak: m.leak, CanEdit: canEdit,
+		Apps: []AppView{}, Speed: [][2]int64{}, Leak: m.leak,
+		LastLeak: m.lastLeak, LeakRunning: m.retesting || len(m.leakSlot) > 0,
+		Version: m.version, Account: m.cfg.account(), Last: m.last,
 	}
+	facts := m.protectionLocked()
+	v.Protection = facts.overall()
+	v.Status.Reconnecting = m.status.State == StateConnecting && m.last != nil
 	listed := map[string]bool{}
 	for _, a := range apps {
 		listed[a.Name] = true
@@ -62,6 +118,9 @@ func (m *Manager) View(canEdit bool) View {
 		if !listed[name] {
 			v.Apps = append(v.Apps, AppView{App: missingApp(name, m.cfg.AppUIDs[name]), Selected: true})
 		}
+	}
+	for i := range v.Apps {
+		v.Apps[i].Protection = facts.app(v.Apps[i])
 	}
 	// Protected apps first, Docker apps (not supported) last.
 	rank := func(a AppView) int {

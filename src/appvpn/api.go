@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"path/filepath"
 	"slices"
 )
 
@@ -16,6 +15,7 @@ type (
 		Provider string `json:"provider"`
 		Token    string `json:"token"`
 		Conf     string `json:"conf"`
+		ConfName string `json:"confName"`
 	}
 	locationRequest struct {
 		Country string `json:"country"`
@@ -36,7 +36,7 @@ func (a api) signIn(r *http.Request, body json.RawMessage) error {
 	if err := json.Unmarshal(body, &req); err != nil {
 		return err
 	}
-	return a.m.SignIn(r.Context(), req.Provider, Credentials{Token: req.Token, Conf: req.Conf})
+	return a.m.SignIn(r.Context(), req.Provider, Credentials{Token: req.Token, Conf: req.Conf, ConfName: req.ConfName})
 }
 
 func (a api) signOut(*http.Request, json.RawMessage) error { return a.m.SignOut() }
@@ -94,7 +94,7 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 		log.Printf("diagnostics: %v", err)
 	}
 	return diagnostics{
-		Version: unquote(iniValue(filepath.Join(m.opts.AppsDir, m.opts.AppName, "manifest"), "", "version")),
+		Version: m.version,
 		State:   status.State, Provider: cfg.Provider, Server: status.Server,
 		Attempt: status.Attempt, RetryAt: status.RetryAt,
 		KillSwitch: cfg.KillSwitch, IPv6Blocked: cfg.ipv6Blocked(), RulesFailed: rulesFailed,

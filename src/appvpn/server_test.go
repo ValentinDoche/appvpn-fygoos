@@ -221,9 +221,6 @@ func TestStateIsReadableWithAndWithoutPrefix(t *testing.T) {
 		if os.Getuid() != 0 && !strings.Contains(body, `"title":"qBittorrent"`) {
 			t.Errorf("%s: app missing in %s", path, body)
 		}
-		if !strings.Contains(body, `"canEdit":true`) {
-			t.Errorf("%s: canEdit should be true for an admin", path)
-		}
 	}
 }
 
