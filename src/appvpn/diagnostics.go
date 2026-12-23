@@ -162,9 +162,9 @@ type scrubber struct {
 
 var (
 	// Any WireGuard key (32 bytes in base64), and any 64-digit hex string: a
-	// NordVPN token. The NordLynx key is known while there is a tunnel, and the log may
-	// tell about an account that is signed out now: both are then only known
-	// by their form.
+	// NordVPN token. The NordLynx key is only known while there is a tunnel, and
+	// the log may tell about an account that is signed out now: their form is
+	// then all there is.
 	keyPattern   = regexp.MustCompile(`[A-Za-z0-9+/]{43}=`)
 	tokenPattern = regexp.MustCompile(`[0-9A-Fa-f]{64,}`)
 
@@ -203,6 +203,11 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 	}
 	keep(nordDNS, true) // in the rules even when the tunnel is down
 	keep(dns, true)
+	conf, endpoint, _ := parseWireGuard(cfg.Conf) // an error: what was read before it
+	keep(conf.DNS.String(), true)
+	// The servers last: the DNS of a file may be the address of its own server.
+	s.addKeys(conf)
+	keep(s.addHost(endpoint), false)
 	s.addKeys(tunnel)
 	if tunnel.Server != "" {
 		nord := strings.HasSuffix(tunnel.Server, nordDomain)
@@ -210,14 +215,6 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 		if !nord {
 			s.addHost(tunnel.Server)
 		}
-	}
-	if cfg.Conf != "" {
-		tc, endpoint, _ := parseWireGuard(cfg.Conf) // an error: what was read before it
-		s.addKeys(tc)
-		if tc.DNS.IsValid() {
-			s.public[tc.DNS] = true
-		}
-		keep(s.addHost(endpoint), false)
 	}
 	for _, line := range logLines {
 		if m := connectedPattern.FindStringSubmatch(line); m != nil {

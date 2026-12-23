@@ -208,3 +208,19 @@ func TestTheServerOfANordVPNTunnelIsShown(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestTheServerOfAFileIsHiddenEvenWhenItIsAlsoItsDNS(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Conf = "[Interface]\nPrivateKey = " + canaryPrivate + "\nAddress = 10.2.0.2/32\nDNS = " + canaryEndpoint +
+		"\n[Peer]\nPublicKey = " + canaryKey('k') + "\nEndpoint = " + canaryEndpoint + ":51820\n"
+	tunnel := canaryTunnel()
+	tunnel.DNS = tunnel.Endpoint.Addr()
+	for name, s := range map[string]*scrubber{
+		"file":   newScrubber(cfg, TunnelConfig{}, canaryEndpoint, "", nil),
+		"tunnel": newScrubber(defaultConfig(), tunnel, canaryTunnelAddr, "", nil),
+	} {
+		if got := s.scrub(canaryEndpoint + " " + canaryTunnelAddr); got != "<ip-1> <ip-2>" {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+}
