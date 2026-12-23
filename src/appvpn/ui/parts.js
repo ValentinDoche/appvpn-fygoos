@@ -83,6 +83,10 @@ export function logo(id, name, size) {
   }
 }
 
+// providerName is the name to show. Without one, the id: the server does the same
+// for a provider it does not know.
+export function providerName(state) { return state.providerName || state.provider || ""; }
+
 // Where a token is on the site of its provider, in the words of that site.
 const TOKEN_HELP = { nordvpn: "Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token." };
 

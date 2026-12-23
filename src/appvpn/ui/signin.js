@@ -3,7 +3,7 @@
 // The token is only in its field, and the content of the file is read for the
 // request alone: neither is ever in ui nor in the HTML.
 import { FILE_TOO_LARGE, MAX_FILE, readFile } from "./dialog.js";
-import { brand, esc, fieldError, icon, logo, notice, tokenHelp } from "./parts.js";
+import { brand, esc, fieldError, icon, logo, notice, retryButton, tokenHelp } from "./parts.js";
 import { focusLater } from "./render.js";
 
 // FORMS is step 2, by what the provider asks for (sign). The providers are in
@@ -30,9 +30,15 @@ function tile(p) {
     : `<li><div class="choice soon">${face}<span class="sr">, not available yet</span><span class="when" aria-hidden="true">Soon</span></div></li>`;
 }
 
-function providerStep(state) {
+// choices is empty when the server has another version than this window.
+const choices = (state) => Array.isArray(state.providers) ? state.providers : [];
+
+function providerStep(state, ui) {
+  const tiles = choices(state).map(tile).join("");
   return '<div class="providers"><h1 id="providers-title">Choose your VPN provider</h1>' +
-    `<ul class="choices" role="list" aria-labelledby="providers-title">${state.providers.map(tile).join("")}</ul></div>`;
+    (tiles ? `<ul class="choices" role="list" aria-labelledby="providers-title">${tiles}</ul></div>`
+      // The notice of a server that does not answer has the button already.
+      : notice("App VPN did not understand this request. Reload the window, then try again.", { action: ui.stale ? "" : retryButton }) + "</div>");
 }
 
 // describe links a field to its help, if any, and its error.
@@ -158,12 +164,12 @@ export const signin = {
   render(state, ui) {
     const my = ui.signin, p = my.provider;
     return brand(`<p class="muted">${p ? "Step 2 of 2: " + FORMS[p.sign].step : "Step 1 of 2: provider"}</p>`) +
-      `<div class="center">${p ? credentialStep(my) : providerStep(state)}</div>`;
+      `<div class="center">${p ? credentialStep(my) : providerStep(state, ui)}</div>`;
   },
   on: {
     click: {
       provider(el, ctx) {
-        const provider = ctx.state.providers.find((p) => p.id === el.dataset.id && usable(p));
+        const provider = choices(ctx.state).find((p) => p.id === el.dataset.id && usable(p));
         if (!provider) return;
         Object.assign(ctx.ui.signin, signin.init(), { provider });
         ctx.render();

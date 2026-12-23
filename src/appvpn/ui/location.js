@@ -1,6 +1,6 @@
 // Location: country and city. Choosing changes nothing until Connect.
 import { fileChosen } from "./dialog.js";
-import { NONE, changeError, count, esc, fileButton, header, icon, isFile, logo, off, place } from "./parts.js";
+import { NONE, changeError, count, esc, fileButton, header, icon, isFile, logo, off, place, providerName } from "./parts.js";
 
 const ANY = { country: "", city: "" }; // the provider chooses: a real choice, not a missing one
 const isOn = (state) => state.status.state === "connected";
@@ -64,8 +64,8 @@ const cols = (...cards) => `<div class="cols">${cards.join("")}</div>`;
 
 function fileCard(state, ui) {
   const name = state.account?.fileName, on = isOn(state);
-  return `<section class="card filecard" data-region="file"><div class="head">${logo(state.provider, state.providerName, 32)}` +
-    `<div class="grow"><b>${esc(name || state.providerName)}</b>${name ? `<span class="muted">${esc(state.providerName)}</span>` : ""}</div>` +
+  return `<section class="card filecard" data-region="file"><div class="head">${logo(state.provider, providerName(state), 32)}` +
+    `<div class="grow"><b>${esc(name || providerName(state))}</b>${name ? `<span class="muted">${esc(providerName(state))}</span>` : ""}</div>` +
     `${fileButton(ui)}</div>` +
     `<dl><dt>Server address</dt><dd class="num">${on && state.status.server ? esc(state.status.server) : NONE}</dd>` +
     `<dt>VPN IP address</dt><dd class="num">${on && state.status.publicIP ? esc(state.status.publicIP) : NONE}</dd></dl>` +
@@ -73,7 +73,7 @@ function fileCard(state, ui) {
 }
 
 function failed(state, u) {
-  const text = !u.noAnswer ? u.error : state.providerName + " did not send the list. " +
+  const text = !u.noAnswer ? u.error : providerName(state) + " did not send the list. " +
     (isOn(state) ? "Your current connection is not affected." : "Check the internet connection of your NAS, or try again later.");
   return `<section class="card empty" data-region="failed">${icon("warning", 32)}<b data-live="assertive">Can't load the countries</b>` +
     `<p class="muted" data-live="assertive">${esc(text)}</p><button type="button" class="btn primary" data-action="reload" data-key="reload">Try again</button></section>`;
@@ -149,7 +149,7 @@ export const location = {
   },
   render(state, ui) {
     const u = ui.location, where = isOn(state) && !ui.stale ? place(state.status) : "";
-    const top = header("Location", `<span class="muted" data-region="current">${isFile(state) ? esc(state.providerName) : where ? "Connected to " + esc(where) : ""}</span>`);
+    const top = header("Location", `<span class="muted" data-region="current">${isFile(state) ? esc(providerName(state)) : where ? "Connected to " + esc(where) : ""}</span>`);
     if (isFile(state)) return top + `<div class="content">${fileCard(state, ui)}</div>`;
     if (!u.countries) return top + `<div class="content fit">${u.error || u.noAnswer ? failed(state, u) : loading()}</div>`;
     return top + `<div class="content fit"><div class="alerts in" data-region="problem">${changeError(ui)}</div>` +

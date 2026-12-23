@@ -161,3 +161,17 @@ test("values are written as in COPY.md", () => {
   assert.deepEqual([ago(6), ago(12), age(6)], ["just now", "12 s ago", "6 s ago"]);
   assert.deepEqual([until(0), until(29.2)], ["Trying again…", "Next try in 30 s."]);
 });
+
+test("without the name of the provider, its id is shown, never undefined nor nothing", () => {
+  for (const [name, id] of [["connected", "nordvpn"], ["wireguard", "wireguard"]]) {
+    for (const providerName of [undefined, null, ""]) {
+      const state = { ...readState(name), providerName, account: undefined }, ui = newUI();
+      for (const page of ["overview", "location", "apps", "settings"]) checkHTML(mainHTML(state, ui, page), name + ", " + page);
+      assert.match(mainHTML(state, ui, "overview"), new RegExp(`<span class="muted">${id}[< ]`));
+      assert.match(mainHTML(state, ui, "settings"), new RegExp(`<b[^>]*>${id}</b>`));
+      Object.assign(ui.location, { countries: null, noAnswer: true });
+      assert.match(mainHTML(state, ui, "location"), new RegExp(id === "wireguard" ? "<b>wireguard</b>" : ">nordvpn did not send the list"));
+      assert.match(dialogHTML(signOutDialog(state)), id === "wireguard" ? /Remove your WireGuard file\?/ : /Sign out of nordvpn\?/);
+    }
+  }
+});

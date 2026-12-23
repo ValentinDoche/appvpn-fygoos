@@ -1,6 +1,6 @@
 // Settings: the account, the options, the diagnostics and the version. The
 // texts are those of design/COPY.md, 3.8.
-import { changeError, esc, fieldError, fileButton, header, icon, isFile, logo, notice, off, tokenHelp } from "./parts.js";
+import { changeError, esc, fieldError, fileButton, header, icon, isFile, logo, notice, off, providerName, tokenHelp } from "./parts.js";
 import { fileChosen, killSwitchOffDialog, signOutDialog } from "./dialog.js";
 
 const REPOSITORY = "https://github.com/ValentinDoche/appvpn-fygoos";
@@ -24,8 +24,8 @@ function accountCard(state, ui) {
     ? [fileName || "File saved", fileButton(ui)]
     : [tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
       `<button type="button" class="btn" data-action="update-token" data-key="update-token"${off(ui)}>Update token</button>`];
-  return card("account", "Account", `<div class="line">${logo(state.provider, state.providerName, 32)}` +
-    `<div class="grow who"><b>${esc(state.providerName)}</b><span class="muted small">${esc(saved)}</span></div>${change}` +
+  return card("account", "Account", `<div class="line">${logo(state.provider, providerName(state), 32)}` +
+    `<div class="grow who"><b>${esc(providerName(state))}</b><span class="muted small">${esc(saved)}</span></div>${change}` +
     `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off(ui)}>Sign out</button></div>`);
 }
 

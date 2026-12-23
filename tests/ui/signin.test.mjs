@@ -329,3 +329,17 @@ test("a sign-out from another window opens step 1 again, at once", async () => {
   assert.deepEqual(sent, []);
   assert.deepEqual(ctx.ui.signin, signin.init());
 });
+
+test("a state without choices says so, with a button, instead of a bare title", () => {
+  for (const list of [undefined, null, [], {}]) {
+    const h = signin.render({ providers: list }, { signin: signin.init() });
+    assert.match(words(h), /\|Choose your VPN provider\|App VPN did not understand this request\. Reload the window, then try again\.\|Try again\|$/);
+    assert.match(h, /data-action="retry"/);
+    assert.doesNotMatch(h, /<ul/);
+    ctx.state = { ...ctx.state, providers: list };
+    pick("nordvpn");
+    assert.equal(ctx.ui.signin.provider, null);
+  }
+  const stale = signin.render({}, { stale: true, signin: signin.init() });
+  assert.doesNotMatch(stale, /data-action="retry"/); // it is in the notice under the header
+});

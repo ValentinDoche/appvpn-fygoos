@@ -20,7 +20,7 @@
 //   replaceFile(ctx, file)   asks, reads the file and sends it
 //   fileChosen               the same, for the "change" of a fileButton
 
-import { count, esc, icon, isFile, notice } from "./parts.js";
+import { count, esc, icon, isFile, notice, providerName } from "./parts.js";
 import { focusLater, patch, settle } from "./render.js";
 
 // ---------- The dialogs (design/COPY.md, 3.9) ----------
@@ -40,7 +40,7 @@ export function signOutDialog(state) {
   const n = chosen(state).length, home = `${count(n, "app")} will use your home connection.`;
   const [title, text] = isFile(state)
     ? ["Remove your WireGuard file?", n ? `You are signed out, the file is deleted from the NAS and ${home}` : "You are signed out and the file is deleted from the NAS."]
-    : [`Sign out of ${state.providerName}?`, `Your token is deleted from the NAS${n ? " and " + home : "."}`];
+    : [`Sign out of ${providerName(state)}?`, `Your token is deleted from the NAS${n ? " and " + home : "."}`];
   return { title, body: `<p>${text}</p>`, ok: "Sign out", danger: true };
 }
 
