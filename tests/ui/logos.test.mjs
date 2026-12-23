@@ -30,3 +30,9 @@ test("an id without a mark falls back to the letters of the name, never an error
   assert.equal(letters("x", "<b> &"), "&lt;&amp;");
   for (const name of ["", undefined, null]) assert.equal(letters("x", name), "");
 });
+
+test("the letters have the size of the logo they replace", () => {
+  const css = readFileSync(new URL("../../src/appvpn/ui/app.css", import.meta.url), "utf8");
+  assert.match(css, /^\.mono \{ width: 32px; height: 32px; .*border-radius: var\(--r-s\);.* font-size: var\(--f-xs\);/m);
+  assert.match(css, /^\.choice \.mono \{ width: 40px; height: 40px; border-radius: var\(--r-m\); font-size: var\(--f-m\); \}$/m);
+});
