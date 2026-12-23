@@ -21,6 +21,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
+- **Diagnostics**: download a text file for a bug report from **Apps**; it lists the selected apps and hides your keys and public addresses.
 - **Tunnel reserved to the chosen apps**: nothing else on the NAS can use it.
 - **Opens in a FygoOS window**, for admins, and follows the FygoOS theme. One package for ARM64 and x86-64, no Docker.
 
@@ -84,7 +85,7 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - Updating from 0.1.0-8 opens the apps once: that version removes its rules when it stops, so the apps use the normal connection until the new version has started. Stop them during this update if that matters. Later updates keep them blocked.
 - If the saved settings are damaged beyond repair, App VPN asks you to sign in and to select your apps again. Until then, the apps that used the VPN stay protected, unless the NAS restarted in between.
 - An app being updated, or whose volume is not mounted yet, stays blocked through its last known user.
-- The leak test runs a probe as the app's user, so it follows the app's rules.
+- The leak test runs a probe as the app's user, so it follows the app's rules. The leak test asks Google which DNS resolver was used, from the app and also from your home connection, to compare them.
 - The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for the FygoOS window and the port.
 
 ## Credits

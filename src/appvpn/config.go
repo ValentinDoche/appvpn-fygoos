@@ -22,6 +22,11 @@ const (
 // the user chose is unknown, which is not the same as signed out.
 var ErrConfigUnreadable = errors.New("the saved settings cannot be read")
 
+// errNewerConfig: written by a newer App VPN, after a downgrade. Its fields may
+// have another meaning: read as ours, it could look signed out, which removes
+// the rules.
+var errNewerConfig = errors.New("written by a newer version of App VPN")
+
 // Config is what the user chose. Saved as <state>/config.json, readable by
 // root only: it holds the credentials.
 type Config struct {
@@ -108,6 +113,10 @@ func loadConfig(dir string) (Config, error) {
 	if err == nil {
 		return c, nil
 	}
+	if errors.Is(err, errNewerConfig) {
+		// Its backup may be older, and say signed out: neither used nor restored.
+		return defaultConfig(), fmt.Errorf("%w: %w", ErrConfigUnreadable, err)
+	}
 	backup, berr := readConfig(filepath.Join(dir, configBackup))
 	switch {
 	case berr == nil:
@@ -131,6 +140,9 @@ func readConfig(path string) (Config, error) {
 	c.Version = 0 // unless the file says otherwise
 	if err := json.Unmarshal(data, &c); err != nil {
 		return Config{}, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	if c.Version > configVersion {
+		return Config{}, fmt.Errorf("%s: version %d: %w", filepath.Base(path), c.Version, errNewerConfig)
 	}
 	return migrate(c), nil
 }

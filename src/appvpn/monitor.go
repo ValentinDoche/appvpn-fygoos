@@ -15,7 +15,7 @@ const (
 	sampleEvery     = 2 * time.Second
 	checkEvery      = 15 // samples: every 30 s
 	speedHistory    = 300
-	handshakeMaxAge = 3 * time.Minute
+	handshakeMaxAge = 3 * time.Minute // WireGuard renews it every 2 minutes
 )
 
 // Sample is the tunnel speed over sampleEvery, in bytes per second.
@@ -44,9 +44,10 @@ func (s *speedMeter) add(now time.Time) {
 }
 
 // monitor samples the speed and looks up the users of the selected apps (one
-// may have been reinstalled with a new user). Every 30 s it puts the rules back
-// (another program may have removed them) and reconnects a silent or failed
-// tunnel.
+// may have been reinstalled with a new user), the interface and the handshake.
+// Every 30 s it puts back the rules and the routes to the tunnel (another program
+// may have removed them). It reconnects a silent tunnel, and a failed one once
+// its delay is over.
 func (m *Manager) monitor(ctx context.Context) {
 	ticker := time.NewTicker(sampleEvery)
 	defer ticker.Stop()
@@ -76,27 +77,86 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if m.rulesErr != nil || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
 		m.applyRulesLocked()
 	}
-	if !signedIn || !check {
+	switch {
+	case !signedIn || m.cancelAttempt != nil:
+		return false
+	case m.tunnel != nil:
+		if err := m.checkTunnelLocked(now, check); err != nil {
+			return m.tunnelLostLocked(now, err)
+		}
 		return false
 	}
-	switch m.status.State {
-	case StateConnected:
-		if peers, err := wgStatus(tunnelIf); err == nil && len(peers) > 0 && !peers[0].handshake.IsZero() {
-			m.status.Handshake = peers[0].handshake
-		}
-		last := m.status.Handshake
-		if last.IsZero() {
-			last = m.status.Since
-		}
-		if now.Sub(last) > handshakeMaxAge {
-			log.Printf("no handshake from %s since %s: reconnecting", m.status.Server, last.Format(time.RFC3339))
-			m.avoid = m.status.Server
-			return true
-		}
-	case StateError, StateDisconnected:
-		return now.After(m.retryAt)
+	return !now.Before(m.status.RetryAt)
+}
+
+// checkTunnelLocked verifies the tunnel in place and repairs it if needed; with
+// mu held. The state is connected only while the server answers. An error: the
+// tunnel must be replaced. The routes are read only when routes is true.
+func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
+	t := m.tunnel
+	st, err := m.net.tunnelState()
+	if err == nil && !st.exists {
+		log.Printf("tunnel: %s is gone: reconnecting", tunnelIf)
+		return errTunnelLost
 	}
-	return false
+	t.saw(st.handshake, now)
+	m.status.Handshake = t.handshake
+	broken := ""
+	if err == nil && !st.up {
+		broken = "the interface was down"
+	} else if err == nil && routes {
+		var routed bool
+		if routed, err = m.net.tunnelRouted(); err == nil && !routed {
+			broken = "its routes were gone"
+		}
+	}
+	if err != nil && (m.checkErr == nil || m.checkErr.Error() != err.Error()) {
+		log.Printf("tunnel: cannot check it: %v", err)
+	}
+	m.checkErr = err
+
+	switch {
+	case broken != "" && (t.repaired.IsZero() || now.Sub(t.repaired) <= handshakeWait):
+		return m.repairLocked(now, broken)
+	case broken != "":
+		log.Printf("tunnel: %s again and again: reconnecting", broken)
+		return errTunnelLost
+	case t.repaired.IsZero():
+		if m.status.State != StateConnected {
+			m.status.State = StateConnected
+			log.Printf("tunnel: %s answers again", t.Server)
+			m.retestLocked() // the result of a test cut by the repair was dropped
+		}
+		if now.Sub(t.alive) <= handshakeMaxAge {
+			return nil
+		}
+		log.Printf("tunnel: no handshake from %s for %s: reconnecting", t.Server, handshakeMaxAge)
+	case now.Sub(t.repaired) <= handshakeWait:
+		return nil
+	default:
+		log.Printf("tunnel: no answer from %s after the repair: reconnecting", t.Server)
+	}
+	m.serverFailedLocked(t.Server)
+	return errNoHandshake
+}
+
+// repairLocked puts the tunnel back in place, with mu held. It counts as
+// connected again after a new handshake. An error: it cannot be repaired.
+func (m *Manager) repairLocked(now time.Time, reason string) error {
+	t := m.tunnel
+	m.netMu.Lock()
+	err := m.net.repairTunnel(t.TunnelConfig)
+	m.netMu.Unlock()
+	m.status.State = StateConnecting
+	if err != nil {
+		log.Printf("tunnel: %s, the repair failed: %v: reconnecting", reason, err)
+		return errTunnelLost
+	}
+	if t.repaired.IsZero() { // else still the same failure: one line, one deadline
+		t.repaired = now
+		log.Printf("tunnel: %s: repaired, waiting for %s", reason, t.Server)
+	}
+	return nil
 }
 
 // resolveAppsLocked updates and saves the UIDs of the selected apps; with mu

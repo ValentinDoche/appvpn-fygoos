@@ -4,7 +4,10 @@ package appvpn
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
+	"path/filepath"
+	"slices"
 )
 
 // Request bodies of the POST actions.
@@ -47,8 +50,7 @@ func (a api) location(_ *http.Request, body json.RawMessage) error {
 }
 
 func (a api) reconnect(*http.Request, json.RawMessage) error {
-	a.m.Reconnect()
-	return nil
+	return a.m.Reconnect()
 }
 
 func (a api) app(_ *http.Request, body json.RawMessage) error {
@@ -70,4 +72,32 @@ func (a api) options(_ *http.Request, body json.RawMessage) error {
 func (a api) leakTest(r *http.Request, _ json.RawMessage) error {
 	a.m.LeakTest(r.Context())
 	return nil
+}
+
+// Diagnostics returns the state, the rules and the end of the log as a text
+// without secrets nor addresses of the home connection.
+func (m *Manager) Diagnostics(run commandRunner) string {
+	m.mu.Lock()
+	cfg, status, rulesFailed := m.cfg, m.status, m.rulesErr != nil
+	var tunnel TunnelConfig
+	if m.tunnel != nil {
+		tunnel = m.tunnel.TunnelConfig
+	}
+	homeIP := ""
+	if m.leak != nil && m.leak.HomeIP {
+		homeIP = m.leak.IP
+	}
+	m.mu.Unlock()
+
+	lines, err := lastLogLines(m.opts.StateDir, diagnosticsLogLines)
+	if err != nil {
+		log.Printf("diagnostics: %v", err)
+	}
+	return diagnostics{
+		Version: unquote(iniValue(filepath.Join(m.opts.AppsDir, m.opts.AppName, "manifest"), "", "version")),
+		State:   status.State, Provider: cfg.Provider, Server: status.Server,
+		Attempt: status.Attempt, RetryAt: status.RetryAt,
+		KillSwitch: cfg.KillSwitch, IPv6Blocked: cfg.ipv6Blocked(), RulesFailed: rulesFailed,
+		Apps: slices.Clone(cfg.Apps), Network: networkState(run), Log: lines,
+	}.text(newScrubber(cfg, tunnel, status.DNS, homeIP, lines))
 }

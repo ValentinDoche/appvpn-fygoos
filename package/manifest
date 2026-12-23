@@ -1,5 +1,5 @@
 appname=appvpn
-version=0.2.0-1
+version=0.3.0-1
 display_name=App VPN
 desc=<p>Send the internet traffic of the apps you choose, such as qBittorrent or Prowlarr, through a VPN. The rest of the NAS keeps its normal connection.</p><p><br><a href="https://github.com/ValentinDoche/appvpn-fygoos">Package repository</a></p>
 source=thirdparty
@@ -12,4 +12,4 @@ desktop_uidir=ui
 desktop_applaunchname=appvpn.main
 checkport=false
 ctl_stop=true
-changelog=Security version. Features: The kill switch keeps the apps blocked while App VPN is stopped, updated or crashed. The window says when the protection rules failed. WireGuard files: MTU, repeated lines and BOM are read. Fixes: The API answers only the FygoOS desktop, to an admin. Firewall rules replaced in one transaction. Apps blocked before every connection. Connections coming in from the VPN dropped. DNS cannot leave outside the VPN. IPv6 blocked whenever the kill switch is on. Damaged settings no longer open the rules. Core: gateway-fygoos 1.2.0.
+changelog=Reliability version. Features: Connected only once the VPN server has answered. The next servers are tried when one does not answer, retries slow down. The window shows the server tried and the time before the next try. The leak test checks the DNS resolver really used. Diagnostics download without keys or public addresses. Log rotation. Fixes: A tunnel whose routes or interface were lost is repaired. A city with a single server is tried again. Reconnecting keeps the working connection when the provider cannot be reached. Settings from a newer version no longer open the rules.

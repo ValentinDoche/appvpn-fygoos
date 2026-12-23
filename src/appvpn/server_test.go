@@ -4,6 +4,7 @@ package appvpn
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const testPrefix = "/app/appvpn"
@@ -85,6 +87,7 @@ func TestTheAPIOnlyAnswersAnAdminInTheFygoOSWindow(t *testing.T) {
 			for path, method := range map[string]string{
 				testPrefix + "/api/state": http.MethodGet, "/api/state": http.MethodGet,
 				"/api/countries": http.MethodGet, "/api/options": http.MethodPost,
+				"/api/diagnostics": http.MethodPost,
 			} {
 				if got := request(t, method, srv.URL+path, c.admin...).StatusCode; got != c.want {
 					t.Errorf("%s %s = %d, want %d", method, path, got, c.want)
@@ -96,7 +99,7 @@ func TestTheAPIOnlyAnswersAnAdminInTheFygoOSWindow(t *testing.T) {
 
 func TestEveryAPIPathIsRefusedToOtherUsers(t *testing.T) {
 	srv, _ := testServer(t, peer{1000, true})
-	for _, path := range []string{"signin", "signout", "location", "reconnect", "apps", "options", "leaktest", "unknown"} {
+	for _, path := range []string{"signin", "signout", "location", "reconnect", "apps", "options", "leaktest", "diagnostics", "unknown"} {
 		if got := request(t, http.MethodPost, srv.URL+testPrefix+"/api/"+path, "true").StatusCode; got != http.StatusForbidden {
 			t.Errorf("%s = %d, want 403", path, got)
 		}
@@ -105,18 +108,63 @@ func TestEveryAPIPathIsRefusedToOtherUsers(t *testing.T) {
 
 func TestChangesWithoutTheCustomHeaderAreRefused(t *testing.T) {
 	srv, _ := testServer(t, fromFygoOS)
-	req, err := http.NewRequest(http.MethodPost, srv.URL+testPrefix+"/api/options", strings.NewReader("{}"))
-	if err != nil {
-		t.Fatal(err)
+	for _, path := range []string{"options", "diagnostics"} {
+		req, err := http.NewRequest(http.MethodPost, srv.URL+testPrefix+"/api/"+path, strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set(adminHeader, "true")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: code = %d, want 403", path, resp.StatusCode)
+		}
 	}
-	req.Header.Set(adminHeader, "true")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
+}
+
+func TestTheDiagnosticsAreATextFileToDownload(t *testing.T) {
+	srv, _ := testServer(t, fromFygoOS)
+	resp := request(t, http.MethodPost, srv.URL+testPrefix+"/api/diagnostics", "true")
+	data, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != http.StatusOK || !strings.HasPrefix(string(data), "App VPN ") {
+		t.Errorf("code %d, err %v, body %s", resp.StatusCode, err, data)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Errorf("code = %d, want 403", resp.StatusCode)
+	h := resp.Header
+	if !strings.HasPrefix(h.Get("Content-Type"), "text/plain") || !strings.HasPrefix(h.Get("Content-Disposition"), "attachment") ||
+		h.Get("Cache-Control") != "no-store" {
+		t.Errorf("headers %v", h)
+	}
+	if got := request(t, http.MethodGet, srv.URL+testPrefix+"/api/diagnostics", "true").StatusCode; got == http.StatusOK {
+		t.Error("a GET is answered: another page could ask for it")
+	}
+}
+
+func TestTheDiagnosticsOfTheServerHoldNoSecret(t *testing.T) {
+	m, _ := fakeManager(t, canaryConfig())
+	writeState(t, m.opts.StateDir, logFile, canaryLog())
+	m.status = Status{State: StateConnected, Server: canaryHost, DNS: canaryDNS, PublicIP: "198.51.100.9"}
+	m.tunnel = &liveTunnel{TunnelConfig: canaryTunnel()}
+	m.leak = &LeakResult{IP: canaryHomeIP, HomeIP: true}
+	text := m.Diagnostics(canaryCommands)
+	expectNoCanary(t, text)
+	for _, want := range []string{"State: connected", "Server: <vpn-server>", "Apps: mine", "<home-ip>"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q missing in:\n%s", want, text)
+		}
+	}
+}
+
+func TestTheDiagnosticsShowTheAttemptAndTheNextOne(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.status = Status{State: StateError, Attempt: 4, RetryAt: time.Date(2026, 12, 23, 10, 11, 12, 0, time.Local)}
+	text := m.Diagnostics(canaryCommands)
+	for _, want := range []string{"State: error\n", "Attempt: 4\n", "Next attempt: 2026/12/23 10:11:12\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q missing in:\n%s", want, text)
+		}
 	}
 }
 
@@ -254,6 +302,15 @@ func TestAppTitlesAreTranslatedFromI18n(t *testing.T) {
 	for name, want := range map[string]string{"a": "Tailscale", "b": "b", "c": "Sonarr", "d": "d"} {
 		if got := appTitle(filepath.Join(dir, name), name); got != want {
 			t.Errorf("%s: title %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestARateLimitIsExplainedToTheUser(t *testing.T) {
+	err := fmt.Errorf("NordVPN: %w", &rateLimitError{time.Minute})
+	for _, text := range []string{actionMessage(err), userMessage(err)} {
+		if !strings.HasPrefix(text, "The provider asks to wait") {
+			t.Errorf("message %q", text)
 		}
 	}
 }
