@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
+	"unicode"
 )
 
 const (
@@ -74,6 +76,27 @@ func (c Config) blocksWhenStopped() bool {
 func (c Config) ipv6Blocked() bool { return c.KillSwitch || c.BlockIPv6 }
 
 func (c Config) credentials() Credentials { return Credentials{Token: c.Token, Conf: c.Conf} }
+
+// maxFileName is how many characters of a file's name are kept.
+const maxFileName = 64
+
+// cleanFileName is the name alone, without the folders nor any character that
+// is not shown.
+func cleanFileName(name string) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, name[strings.LastIndexAny(name, "/\\")+1:]))
+	if r := []rune(name); len(r) > maxFileName {
+		name = strings.TrimSpace(string(r[:maxFileName]))
+	}
+	return name
+}
+
+// providerName is the name to show of the current provider.
+func (c Config) providerName() string { return findProvider(c.Provider).name }
 
 func (c Config) location() Location { return Location{Country: c.Country, City: c.City} }
 

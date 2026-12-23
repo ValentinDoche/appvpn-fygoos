@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"net/netip"
 	"path/filepath"
@@ -105,18 +104,14 @@ type Manager struct {
 // are until the user signs in again. The users found in these rules then stay
 // protected until their apps are selected again.
 func New(opts Options) (*Manager, error) {
-	client := &http.Client{Timeout: 20 * time.Second}
 	m := &Manager{
-		opts:    opts,
-		version: unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
-		providers: map[string]Provider{
-			ProviderNordVPN:   newNordVPN(client),
-			ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
-		},
-		net:      kernel{},
-		publicIP: tunnelIP,
-		leakSlot: make(chan struct{}, 1),
-		status:   Status{State: StateDisconnected},
+		opts:      opts,
+		version:   unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
+		providers: newProviders(&http.Client{Timeout: 20 * time.Second}),
+		net:       kernel{},
+		publicIP:  tunnelIP,
+		leakSlot:  make(chan struct{}, 1),
+		status:    Status{State: StateDisconnected},
 	}
 	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
 	removeStaleTemps(opts.StateDir)

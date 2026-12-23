@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -12,11 +13,93 @@ import (
 	"time"
 )
 
-// Provider names, as saved in the config and sent by the UI.
+// Provider ids, as saved in the config and sent by the UI: never changed.
 const (
 	ProviderNordVPN   = "nordvpn"
 	ProviderWireGuard = "wireguard"
 )
+
+// signKind is what a provider asks for at sign-in.
+type signKind string
+
+const (
+	signToken signKind = "token"
+	signFile  signKind = "file"
+	signKey   signKind = "key"   // a WireGuard private key
+	signLogin signKind = "login" // user name and password
+)
+
+const (
+	protocolWireGuard = "wireguard" // NordLynx too
+	protocolOpenVPN   = "openvpn"
+)
+
+// providerInfo is a provider we know, whether it works or not: that is only
+// told by newProviders.
+type providerInfo struct {
+	id, name  string
+	sign      signKind
+	protocols []string
+	// hidden: not shown before it works. These need OpenVPN, which is not planned.
+	hidden bool
+}
+
+// registry lists the providers in the order they are shown, the ones that work
+// first (see providerChoices). Never changed.
+var registry = [...]providerInfo{
+	{id: "protonvpn", name: "ProtonVPN", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: "surfshark", name: "Surfshark", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: "expressvpn", name: "ExpressVPN", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
+	{id: ProviderNordVPN, name: "NordVPN", sign: signToken, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: "pia", name: "Private Internet Access", sign: signLogin, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: "ipvanish", name: "IPVanish", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
+	{id: "cyberghost", name: "CyberGhost", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
+	{id: ProviderWireGuard, name: "WireGuard file", sign: signFile, protocols: []string{protocolWireGuard}},
+	{id: "openvpn", name: "OpenVPN file", sign: signFile, protocols: []string{protocolOpenVPN}, hidden: true},
+}
+
+// newProviders returns the providers that work, by id.
+func newProviders(client *http.Client) map[string]Provider {
+	return map[string]Provider{
+		ProviderNordVPN:   newNordVPN(client),
+		ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
+	}
+}
+
+// findProvider returns what we know of a provider. One we don't know (saved by
+// a newer version) has its id as name.
+func findProvider(id string) providerInfo {
+	for _, p := range registry {
+		if p.id == id {
+			return p
+		}
+	}
+	return providerInfo{id: id, name: id}
+}
+
+// ProviderChoice is a provider on the sign-in page.
+type ProviderChoice struct {
+	ID   string   `json:"id"`
+	Name string   `json:"name"`
+	Sign signKind `json:"sign"`           // token, file, key or login
+	Soon bool     `json:"soon,omitempty"` // shown, but a sign-in is refused
+}
+
+// providerChoices lists the providers to show: the working ones first, then
+// those that are not hidden.
+func providerChoices(working map[string]Provider) []ProviderChoice {
+	var res, soon []ProviderChoice
+	for _, p := range registry {
+		c := ProviderChoice{ID: p.id, Name: p.name, Sign: p.sign}
+		if _, ok := working[p.id]; ok {
+			res = append(res, c)
+		} else if !p.hidden {
+			c.Soon = true
+			soon = append(soon, c)
+		}
+	}
+	return append(res, soon...)
+}
 
 var (
 	ErrBadCredentials   = errors.New("the provider refused these credentials")

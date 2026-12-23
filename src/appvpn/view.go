@@ -5,8 +5,6 @@ package appvpn
 import (
 	"slices"
 	"sort"
-	"strings"
-	"unicode"
 )
 
 // AppView is an app in the UI.
@@ -35,30 +33,15 @@ func (c Config) account() *Account {
 		return nil
 	}
 	a := &Account{Provider: c.Provider}
-	if c.Provider == ProviderWireGuard {
+	switch findProvider(c.Provider).sign { // nothing of a key or a password
+	case signFile:
 		a.FileName = c.ConfName
-	} else if r := []rune(c.Token); len(r) >= minShownToken {
-		a.TokenEnd = string(r[len(r)-4:])
+	case signToken:
+		if r := []rune(c.Token); len(r) >= minShownToken {
+			a.TokenEnd = string(r[len(r)-4:])
+		}
 	}
 	return a
-}
-
-// maxFileName is how many characters of a file's name are kept.
-const maxFileName = 64
-
-// cleanFileName is the name alone, without the folders nor any character that
-// is not shown.
-func cleanFileName(name string) string {
-	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if !unicode.IsPrint(r) {
-			return -1
-		}
-		return r
-	}, name[strings.LastIndexAny(name, "/\\")+1:]))
-	if r := []rune(name); len(r) > maxFileName {
-		name = strings.TrimSpace(string(r[:maxFileName]))
-	}
-	return name
 }
 
 // View is everything the UI shows, from GET /api/state.
@@ -70,11 +53,15 @@ type View struct {
 	Protection string      `json:"protection"`
 	Last       *LastTunnel `json:"last,omitempty"`
 	Provider   string      `json:"provider"`
-	Status     Status      `json:"status"`
-	Country    string      `json:"country"`
-	City       string      `json:"city"`
-	KillSwitch bool        `json:"killSwitch"`
-	BlockIPv6  bool        `json:"blockIPv6"`
+	// ProviderName is the one to show, while signed in.
+	ProviderName string `json:"providerName,omitempty"`
+	// Providers are the choices of the sign-in page, while signed out.
+	Providers  []ProviderChoice `json:"providers,omitempty"`
+	Status     Status           `json:"status"`
+	Country    string           `json:"country"`
+	City       string           `json:"city"`
+	KillSwitch bool             `json:"killSwitch"`
+	BlockIPv6  bool             `json:"blockIPv6"`
 	// IPv6Blocked: in effect, by the option or by the kill switch.
 	IPv6Blocked bool        `json:"ipv6Blocked"`
 	Apps        []AppView   `json:"apps"`
@@ -102,6 +89,11 @@ func (m *Manager) View() View {
 		Apps: []AppView{}, Speed: [][2]int64{}, Leak: m.leak,
 		LastLeak: m.lastLeak, LeakRunning: m.retesting || len(m.leakSlot) > 0,
 		Version: m.version, Account: m.cfg.account(), Last: m.last,
+	}
+	if v.SignedIn {
+		v.ProviderName = m.cfg.providerName()
+	} else {
+		v.Providers = providerChoices(m.providers)
 	}
 	facts := m.protectionLocked()
 	v.Protection = facts.overall()

@@ -12,6 +12,7 @@
     "city": "Paris"
   },
   "provider": "nordvpn",
+  "providerName": "NordVPN",
   "status": {
     "state": "connected",
     "reconnecting": false,
