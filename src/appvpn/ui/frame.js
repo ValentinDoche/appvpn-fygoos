@@ -28,7 +28,7 @@ export function frameHTML(state, ui, id) {
   const links = LINKS.map((l) => `<a href="#${l}" data-key="nav-${l}" aria-label="${PAGES[l].title}" title="${PAGES[l].title}"` +
     `${l === id ? ' aria-current="page"' : ""}>${icon(l, 20)}</a>`).join("");
   const s = status(state, ui);
-  return `<div class="side"><div class="logo">${icon("shield", 26)}</div><nav class="links" aria-label="App VPN" data-region="links">${state ? links : ""}</nav>` +
+  return `<div class="side"><div class="logo">${icon("shield", 26)}</div><nav class="links" aria-label="App VPN" data-region="links">${links}</nav>` +
     `<div class="grow"></div><span class="dot ${s.tone}" data-region="dot" role="img" aria-label="${s.title}" title="${s.title}"><span></span></span></div>${main}`;
 }
 

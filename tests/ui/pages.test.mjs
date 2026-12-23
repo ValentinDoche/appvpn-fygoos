@@ -52,7 +52,9 @@ test("before the first state the window shows a skeleton", () => {
   const ui = newUI();
   checkHTML(frameHTML(null, ui, null) + mainHTML(null, ui, null), "loading");
   assert.match(mainHTML(null, ui, null), /class="skel/);
+  assert.match(mainHTML(null, ui, null), /<h1>Overview<\/h1>.*<b>Loading<\/b>/s);
   assert.match(frameHTML(null, ui, null), /aria-label="Loading"/);
+  assert.deepEqual([...frameHTML(null, ui, null).matchAll(/<a href="#(\w+)"/g)].map((m) => m[1]), ["overview", "location", "apps", "settings"]);
 });
 
 test("a user who is not an admin sees one sentence and nothing to click", () => {
