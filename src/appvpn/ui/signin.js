@@ -150,7 +150,11 @@ export const signin = {
   // file: the File chosen, not its content. error: under the field. notice: above
   // the button. checking: the AbortController of the request in progress.
   init: () => ({ provider: null, file: null, over: false, error: "", notice: "", checking: null }),
-  enter(ctx) { Object.assign(ctx.ui.signin, signin.init()); },
+  // Signed out again, maybe from another window: what was in progress is over.
+  enter(ctx) {
+    Object.assign(ctx.ui.signin, signin.init());
+    ctx.render();
+  },
   render(state, ui) {
     const my = ui.signin, p = my.provider;
     return brand(`<p class="muted">${p ? "Step 2 of 2: " + FORMS[p.sign].step : "Step 1 of 2: provider"}</p>`) +
@@ -171,7 +175,7 @@ export const signin = {
         Object.assign(ctx.ui.signin, signin.init());
         checking?.abort();
         ctx.render();
-        focus(ctx, "provider-" + provider.id);
+        if (provider) focus(ctx, "provider-" + provider.id);
       }
     },
     input: {
@@ -203,7 +207,7 @@ export const signin = {
       }
     },
     submit: {
-      signin(form, ctx) { if (!ctx.ui.signin.checking) return send(ctx); }
+      signin(form, ctx) { if (ctx.ui.signin.provider && !ctx.ui.signin.checking) return send(ctx); }
     }
   }
 };

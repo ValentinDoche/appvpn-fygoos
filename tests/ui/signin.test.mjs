@@ -315,3 +315,17 @@ test("only one file is taken, dropped or chosen", () => {
   assert.equal(ctx.ui.signin.file.name, "office-fr.conf");
   assert.equal(ctx.ui.signin.error, "");
 });
+
+test("a sign-out from another window opens step 1 again, at once", async () => {
+  pick("nordvpn");
+  assert.match(ctx.shown, /Step 2 of 2/);
+  ctx.shown = "";
+  signin.enter(ctx); // signed in, then out, from another window
+  assert.match(ctx.shown, /Step 1 of 2: provider/);
+  assert.doesNotMatch(ctx.shown, /Step 2 of 2/);
+  // What was on the page a moment ago does nothing any more.
+  await submit();
+  signin.on.click.back({}, ctx);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(ctx.ui.signin, signin.init());
+});
