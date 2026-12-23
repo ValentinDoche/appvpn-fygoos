@@ -50,7 +50,7 @@ Sentence case everywhere: "Leak test", "Sign out", "Kill switch". Names keep the
 | Page, card, banner and verdict title | No |
 | Dialog title | No, a question mark |
 | Banner sentence, help, error, notice, dialog text | Yes, even for one sentence |
-| Event in the list | No |
+| Event in the list (appendix) | No |
 | Something in progress | "…" (one character), never followed by a period |
 
 No exclamation mark, no "please", no "sorry", no "oops". Never a dash as punctuation: use a period, a comma or a colon. A missing value is a hyphen, with "Not available" for screen readers.
@@ -61,7 +61,7 @@ No exclamation mark, no "please", no "sorry", no "oops". Never a dash as punctua
 - Verbs follow: "1 app has no internet access", "2 apps have no internet access".
 - Durations: "12 s", "4 min", "2 min 10 s", "3 h 12 min". Under 10 s ago: "just now". Else "{duration} ago".
 - Speeds and sizes: "11.8 MB/s", "84 GB". At most one decimal.
-- Dates in the event list: "Today, 14:02", "Yesterday, 22:40", then "21 Dec, 09:15". In the language and time zone of the browser, 24 h in English.
+- Dates in the event list (appendix): "Today, 14:02", "Yesterday, 22:40", then "21 Dec, 09:15". In the language and time zone of the browser, 24 h in English.
 - Location: country, then city: "France, Paris". Country alone when no city is chosen.
 - Country: its English name as the provider gives it. Never the code alone.
 - Server: its full name, "fr842.nordvpn.com". Only on the Server row, never in a banner or an event.
@@ -70,53 +70,55 @@ No exclamation mark, no "please", no "sorry", no "oops". Never a dash as punctua
 
 ## 2. Status vocabulary
 
-One value decides the dot, the banner, the chips and the summary of the leak card, so they can't disagree. The banner title is the status itself. The reason comes in the sentence under it.
+The server decides the status (`protection` in `GET /api/state`). It gives the dot, the banner title and the chips, so they can't disagree. The banner title is the status itself. The reason comes in the sentence under it.
 
-| Status | Dot and banner title | Icon | Tone | App chip |
+| `protection` | Dot and banner title | Icon | Tone | App chip |
 | --- | --- | --- | --- | --- |
-| Protected | Protected | shield in the banner, tick in chips | green | Protected |
-| Blocked | Apps blocked | lock | amber | Blocked |
-| Exposed | Apps exposed | warning triangle | solid red banner, soft red chip | Exposed |
-| No app | No app uses the VPN | list | neutral | Not using VPN |
-| Unknown | Status unknown | question mark | neutral | Unknown |
-| Loading | Loading | spinner | neutral | none |
+| `protected` | Protected | shield in the banner, tick in chips | green | Protected |
+| `blocked` | Apps blocked | lock | amber | Blocked |
+| `connecting` | Apps blocked | spinner in the banner, lock in chips | amber | Blocked |
+| `exposed` | Apps exposed | warning triangle | solid red banner, soft red chip | Exposed |
+| `none` | No app uses the VPN | list | neutral | Not using VPN |
+| `unknown` | Status unknown | question mark | neutral | Unknown |
 
-Order, first match wins:
+The window decides two cases alone, before reading `protection`: no state received yet is "Loading" (spinner, neutral), and 3 requests in a row failed is "Status unknown".
 
-1. No state received yet: Loading.
-2. 3 requests in a row failed, or `rulesFailed` is true: Unknown.
-3. No chosen app, and no app to choose again: No app.
-4. The leak test found a leak: Exposed.
-5. `status.state` is `connected`: Protected.
-6. `killSwitch` is true: Blocked.
-7. Otherwise: Exposed.
+What the server applies:
 
-The mockups show the connecting state as neutral. With the kill switch on it is "Apps blocked" (amber), as their own dot already says.
+- Connecting with the kill switch on is "Apps blocked", amber. With the kill switch off it is "Apps exposed", red.
+- A leak found gives "Apps exposed", and "Exposed" on every chosen app that runs, even while connected. It lasts until a test passes or the VPN connects again.
+- Open IPv6 with both options off (kill switch and Block IPv6) is not a leak: the test is inconclusive and the status stays "Protected".
+- Rules that failed give "Status unknown", and "Unknown" on every chosen app that runs.
 
 ### App chips
 
-First match wins.
+First match wins. `protection` is the one of the app.
 
 | Chip | Icon | Tone | When |
 | --- | --- | --- | --- |
-| Docker app, not supported yet | none, plain text | neutral | `docker` |
+| Docker app, not supported yet | none, plain text | neutral | `unsupported` |
 | Choose again | warning triangle | amber | `recovered` and not `selected` |
 | Not found | dash | neutral | `missing` |
-| Stopped | square | neutral | not `running` |
-| Not using VPN | dash | neutral | not `selected` |
-| Protected, Blocked, Exposed, Unknown | see above | see above | chosen and running |
+| Stopped | square | neutral | `stopped`, or `off` and not `running` |
+| Not using VPN | dash | neutral | `off` |
+| Protected, Blocked, Exposed, Unknown | see above | see above | the same word in `protection` |
 
 Icons alone never carry the meaning: the word is always there.
 
 ### Leak card
 
-| Verdict | Icon | Tone |
-| --- | --- | --- |
-| No leak found | tick | green |
-| Leak found, IP address leak found, DNS leak found, IPv6 leak found | warning triangle | red |
-| IPv6 is not blocked | warning triangle | amber |
-| Test not conclusive | question mark | neutral |
-| Not tested yet, No app to test, Testing…, The test could not run | none or spinner | neutral |
+| Verdict | Icon | Tone | Under the verdict |
+| --- | --- | --- | --- |
+| No leak found | tick | green | 4 rows: IP address, DNS, IPv6, Kill switch |
+| IP address leak found, DNS leak found, IPv6 leak found, Leak found | warning triangle | red | 4 rows |
+| Blocked | lock | amber | sentence, then 3 rows: IP address, DNS, IPv6 |
+| IPv6 is not blocked | warning triangle | amber | sentence and button |
+| Test not conclusive | question mark | neutral | sentence |
+| No leak at the last test, Leak at the last test, Last test not conclusive | none | neutral | sentence |
+| Not tested yet, No app to test, The test could not run | none | neutral | sentence |
+| Testing… | spinner | neutral | sentence |
+
+The rule: the card shows 4 rows or a sentence, never both, because it can't hold both. A verdict that the rows explain shows the rows. A verdict that needs a reason or an action shows the sentence. "Blocked" is the only mix: its sentence already tells what the kill switch does, so that row is dropped.
 
 ## 3. Texts by page
 
@@ -134,9 +136,10 @@ Icons alone never carry the meaning: the word is always there.
 | action.reconnect | Reconnect | Overview header or banner, Apps banner | |
 | action.retry | Try again | any failed load | |
 | action.killon | Turn on the kill switch | Overview and Apps banner | M: "Turn on kill switch" |
-| access.denied | Open App VPN from the FygoOS desktop, as an admin. | full page, instead of the app | S: "... to sign in.", "... to make changes." |
-| load.failed | App VPN is not responding. Check that it is running in the App Center, then try again. | full page, no state yet | S: "App VPN is not responding." |
-| lost.selection | Your choice of apps was lost. Choose your apps again. Until then, the ones that used the VPN keep the same protection. | notice on every page, link "Choose apps" | S: "Your app selection was lost. Select your apps again in Apps: until then, the ones that used the VPN stay protected." |
+| access.denied | Open App VPN from the FygoOS desktop, as an admin. | not-admin: full page, instead of the app | S: "... to sign in.", "... to make changes." |
+| load.failed.title | App VPN is not responding | full page, no state yet (not drawn) | S: the title and the sentence in one |
+| load.failed | Check that it is running in the App Center, then try again. | under the title, button "Try again" | New |
+| lost.selection | Your choice of apps was lost. Choose your apps again. Until then, the ones that used the VPN keep the same protection. | choose-again: notice on every page, link "Choose apps" except on Apps | S: "Your app selection was lost. Select your apps again in Apps: until then, the ones that used the VPN stay protected." |
 
 ### 3.2 Sign in
 
@@ -157,9 +160,8 @@ Icons alone never carry the meaning: the word is always there.
 | token.empty | Paste your access token. | nord-error-empty, Settings | |
 | signin.checking | Checking… | nord-checking, wg-checking, Settings | S: "Connecting…" |
 | token.refused | see 4, `bad_credentials` | nord-rejected | |
-| token.unreachable | see 4, `provider_unreachable` | nord-unreachable | |
-| token.retry | Trying again in {duration}. | nord-unreachable, after the error | M: "Trying again in a minute." |
-| token.trynow | Try again | nord-unreachable, submit button | |
+| token.unreachable | see 4, `provider_down` | nord-unreachable | |
+| token.trynow | Try again | nord-unreachable, submit button. Nothing is retried by itself | M: "Trying again in a minute." |
 | file.drop | Drop a .conf file here | wg-empty, wg-error-empty | S: "Choose a .conf file" |
 | file.choose | Choose file | wg-empty, wg-error-empty | |
 | file.over | Drop the file to add it | wg-drag-over | |
@@ -167,7 +169,7 @@ Icons alone never carry the meaning: the word is always there.
 | file.help | Your VPN provider gives you this file. It stays on your NAS. | wg-* | |
 | file.submit | Use this file | wg-* | S: "Connect" |
 | file.empty | Choose a WireGuard file. | wg-error-empty | |
-| file.invalid | see 4, `file_*` | wg-invalid | |
+| file.invalid | see 4, WireGuard file | wg-invalid | |
 
 Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a placeholder, the state `provider-view-only`.
 
@@ -183,19 +185,21 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | banner.okidle | **Protected** None of your chosen apps is running. | connected, no chosen app running | New |
 | banner.connecting | **Apps blocked** Connecting to {place}. {n} apps have no internet access until the VPN is connected. | connecting | M: "Connecting to France, Paris… 2 apps are blocked until the VPN is ready." |
 | banner.connectingany | **Apps blocked** Connecting. {n} apps have no internet access until the VPN is connected. | connecting, place unknown | New |
+| banner.connectingfile | **Apps blocked** Connecting with your WireGuard file. {n} apps have no internet access until the VPN is connected. | connecting, WireGuard file | New |
 | banner.reconnecting | **Apps blocked** Reconnecting. {n} apps have no internet access until the VPN is connected. | reconnecting | M: "Reconnecting… Apps are blocked meanwhile." |
 | banner.down | **Apps blocked** The VPN is down. {n} apps have no internet access until it is back. | blocked, leak-blocked | M: "VPN is down, apps are blocked", "2 apps are offline until the VPN is back. Nothing leaks." |
 | banner.exposed | **Apps exposed** The VPN is down and the kill switch is off. {n} apps use your home connection. | exposed | M: "Not protected" |
-| banner.exposedconnecting | **Apps exposed** The VPN is connecting and the kill switch is off. {n} apps may use your home connection. | connecting, reconnecting, kill switch off | New |
+| banner.exposedconnecting | **Apps exposed** The VPN is connecting and the kill switch is off. {n} apps may use your home connection. | connecting-exposed, reconnecting with the kill switch off | New |
 | banner.token | **Apps blocked** NordVPN refused your token. Update it to connect again. | bad-token | M: "NordVPN no longer accepts your token", "2 apps are blocked until you add a new one." |
-| banner.server | **Apps blocked** No server is available in {place}. Choose another location. | no-server | M: "No server available in France, Paris", "Choose another city or country." |
+| banner.server | **Apps blocked** No server is available in {place}. Choose another location. | no-server. {place} is added by the window, see 4 | M: "No server available in France, Paris", "Choose another city or country." |
 | banner.exposedreason | **Apps exposed** {reason} {n} apps use your home connection. | bad-token, no-server, any error, kill switch off | New |
 | banner.none | **No app uses the VPN** Choose the apps that should use it. | no-app | M: "No app uses the VPN yet", "The VPN is connected. Choose the apps that should use it." |
 | banner.stale | **Status unknown** App VPN is not responding. The information below is from {duration} ago. | not-responding | M: "The status below may be out of date. Last update 2 min ago." |
-| banner.rules | **Status unknown** see 4, `rules_failed` | rules failed | S: "The protection rules could not be applied. Apps may not be protected. App VPN keeps trying." |
+| banner.rules | **Status unknown** see 4, `rules_failed` | rules-failed | S: "The protection rules could not be applied. Apps may not be protected. App VPN keeps trying." |
 | banner.leakip | **Apps exposed** The leak test found that {app} shows your home IP address. | leak found | New |
-| banner.leakdns | **Apps exposed** The leak test found that the DNS requests of {app} use your home connection. | leak found | New |
-| banner.leakipv6 | **Apps exposed** The leak test found that {app} can use IPv6 outside the VPN. | leak-found | M: "Leak found", "qBittorrent can reach the internet over IPv6, outside the VPN." |
+| banner.leakdns | **Apps exposed** The leak test found that the DNS requests of {app} use your home connection. | leak-found | New |
+| banner.leakipv6 | **Apps exposed** The leak test found that {app} can use IPv6 outside the VPN. | leak found although IPv6 is blocked | M: "Leak found", "qBittorrent can reach the internet over IPv6, outside the VPN." |
+| banner.leakany | **Apps exposed** The last leak test found a leak. Run the test again. | `exposed` and connected, without `leak` | New |
 | banner.loading | **Loading** | loading | M: "Checking the VPN…" |
 | banner.retry | Next try in {duration}. | after the sentence, when `retryAt` is known | S: "Next try in 30 s" |
 | banner.retrynow | Trying again… | when the time is reached | |
@@ -203,7 +207,7 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | banner.token.action | Update token | bad-token button, Settings | |
 | banner.server.action | Change location | no-server button, Connection card | |
 
-Every error of section 4 that has no row here uses the title of the status, then its sentence. Removed: the state `paused` ("Pause", "Resume", "VPN paused", "You paused the VPN...").
+`banner.down` and `banner.exposed` are for `no_handshake` with NordVPN. Every other error of section 4 that has no row here uses the title of the status, then its sentence. Removed: the state `paused` ("Pause", "Resume", "VPN paused", "You paused the VPN...").
 
 ### 3.4 Overview: cards
 
@@ -212,13 +216,17 @@ Every error of section 4 that has no row here uses the title of the status, then
 | conn.title | Connection | all | |
 | conn.change | Change location | NordVPN | |
 | conn.replace | Replace file | WireGuard file | S: "Reconnect" (now in the header) |
-| conn.place | {place}, or {file name} | all | S: "Connecting…", "Not connected" |
+| conn.place | {place} | NordVPN | S: "Connecting…", "Not connected" |
+| conn.placefile | {file name}, or "WireGuard file" when it is not known | WireGuard file, connected or not | New |
 | conn.placeany | Recommended server | no location chosen, not connected | New |
 | conn.ip | VPN IP address | all | S: "IP" |
-| conn.server | Server | all | |
-| conn.trying | Trying {server}, attempt {n} | connecting | S: "Looking for a server, attempt 2" |
-| conn.looking | Looking for a server, attempt {n} | connecting, no server yet | |
-| conn.waiting | Waiting for {server} | the connection was repaired | |
+| conn.server | Server | NordVPN | |
+| conn.serverfile | Server address | WireGuard file. The value is the address in the file, only while connected | S: "Server" |
+| conn.trying | Trying {server}, attempt {n} | connecting, NordVPN | S: "Looking for a server, attempt 2" |
+| conn.looking | Looking for a server, attempt {n} | connecting, NordVPN, no server yet | |
+| conn.tryingfile | Connecting, attempt {n} | connecting, WireGuard file | S: "Trying" and the address |
+| conn.waiting | Waiting for {server} | the connection was repaired, NordVPN | |
+| conn.waitingfile | Waiting for the VPN server | the connection was repaired, WireGuard file | S: "Waiting for" and the address |
 | conn.since | Connected for | all | |
 | speed.title | Speed | all | |
 | speed.down | Download | all | |
@@ -242,26 +250,30 @@ Every error of section 4 that has no row here uses the title of the status, then
 | leak.run | Run test | never run | S: "Run again" |
 | leak.again | Run again | a result is shown | M: "Try again" in leak-inconclusive |
 | leak.running | Testing… | button and verdict | |
-| leak.runningapp | Testing with {app}. This takes up to 40 s. | leak-running | M: "Testing with qBittorrent", "Testing… up to 40 s" |
+| leak.runningapp | Testing with {app}. This takes up to 40 s. | leak-running, when the app is known | M: "Testing with qBittorrent", "Testing… up to 40 s" |
+| leak.runningany | This takes up to 40 s. | leak-running, app not known | New |
 | leak.tested | Tested with {app}, {duration} ago | a result is shown | S: "12 min ago" |
 | leak.never | Not tested yet | never run | S: "Not tested" |
 | leak.never.help | Checks what websites see when an app uses the VPN: its IP address, DNS and IPv6. Takes up to 40 s. | never run | |
 | leak.noapp | No app to test | no-app | S: "No app uses the VPN" |
 | leak.noapp.help | Choose at least one app first. The test runs as one of your apps. | no-app | |
-| leak.wait | You can test when the VPN is connected. | connecting, button disabled | M: "The VPN was connected then. Test again once it is back." |
-| leak.old | No leak at the last test | an older result, VPN down | |
-| leak.old.help | The VPN was connected then. | with `leak.old` | M: "... Test again once it is back." beside an active "Run again" |
+| leak.wait | You can test when the VPN is connected. | connecting, never tested, button disabled | M: "The VPN was connected then. Test again once it is back." |
+| leak.waitdown | The VPN is down. You can test when it is connected again. | VPN down, never tested, title "Not tested yet", button disabled | New |
+| leak.old | No leak at the last test | VPN not connected, last verdict `no_leak` | |
+| leak.oldbad | Leak at the last test | same, `leak` | New |
+| leak.oldunsure | Last test not conclusive | same, `inconclusive` | New |
+| leak.old.help | The VPN was connected then. You can test again when it is back. | with the 3 titles above and `leak.tested` ("Tested with {app}, {duration} ago"), button disabled | M: "... Test again once it is back." beside an active "Run again" |
 | leak.ok | No leak found | leak-passed | |
-| leak.okblocked | No leak found | leak-blocked | M: "No internet, nothing leaks" |
-| leak.okblocked.help | {app} has no internet access while the VPN is down. | leak-blocked | New |
+| leak.blocked | Blocked | leak-blocked | M: "No internet, nothing leaks", then "No leak found" |
+| leak.blocked.help | {app} has no internet access while the VPN is down. | leak-blocked | New |
 | leak.badip | IP address leak found | home IP seen | S: "Leak found" |
 | leak.badipdns | IP address and DNS leak found | both | M: "IP and DNS leak found" |
 | leak.baddns | DNS leak found | DNS only | |
 | leak.badipv6 | IPv6 leak found | IPv6 only, although blocked | |
 | leak.many | Leak found | any other mix | |
-| leak.ipv6open | IPv6 is not blocked | IPv6 open, option off | S: "Not conclusive" |
+| leak.ipv6open | IPv6 is not blocked | leak-ipv6-open | S: "Not conclusive" |
 | leak.ipv6open.help | {app} can use your home IPv6 address, outside the VPN. | same | Go: "IPv6 is open: this app can use your home IPv6 address." |
-| leak.ipv6open.action | Block IPv6 | same, button | |
+| leak.ipv6open.action | Block IPv6 | same, button. Turns the option on with `POST /api/options` | |
 | leak.unsure | Test not conclusive | leak-inconclusive | M: "Could not check. Try again."; S: "Not conclusive" |
 | leak.unsure.help | No leak was seen, but App VPN could not confirm every result. Run the test again. | same | M: "The test did not get an answer, so this is not a pass. It may be a short network problem." |
 | leak.unsure.file | No leak was seen, but App VPN could not confirm every result. This can happen each time with a WireGuard file that uses a public DNS server. | same, WireGuard file | New |
@@ -301,17 +313,17 @@ Every error of section 4 that has no row here uses the title of the status, then
 | loc.anycity | Any city | default | |
 | loc.servers | {n} servers | default | |
 | loc.now | Current | default | |
-| loc.nochoice | Choose a country to see its cities. | no country chosen | S: "Pick a country." |
+| loc.nochoice | Choose a country to see its cities. | "Any country" chosen (not drawn): title "City", this sentence instead of the list, then `loc.warn.*` and `loc.connectany` | S: "Pick a country." |
 | loc.warn.on | Your apps have no internet access while the VPN changes location. | default, kill switch on | M: "Your apps are blocked for a few seconds during the change."; S: "Pick a city, or let the app choose the least busy server." |
 | loc.warn.off | Your apps may use your home connection while the VPN changes location. | default, kill switch off | M note: "... for a few seconds during the change." |
 | loc.connect | Connect to {place} | default | |
-| loc.connectany | Connect to the recommended server | any country | S: "Connect to the fastest server" |
+| loc.connectany | Connect to the recommended server | "Any country" chosen | S: "Connect to the fastest server" |
 | loc.loading | Loading countries… | loading | S: "Loading the countries…" |
 | loc.failed | Can't load the countries | failed | |
 | loc.failed.help | NordVPN did not answer. Your current connection is not affected. | failed, connected | Go: "Cannot load the locations from the provider." |
 | loc.failed.help2 | NordVPN did not answer. Check the internet connection of your NAS, then try again. | failed, not connected | New |
 | loc.file.server | Server address | wireguard-file | |
-| loc.file.server.value | {address}, port {port} | wireguard-file | |
+| loc.file.server.value | {address} | wireguard-file | M: "203.0.113.80, port 51820" (the API does not send the port) |
 | loc.file.ip | VPN IP address | wireguard-file | |
 | loc.file.help | Your WireGuard file sets the location. To change it, replace the file. | wireguard-file | M: "Your file sets the location. To use another one, replace the file."; S: "... Disconnect and choose another file to change it." |
 | loc.file.replace | Replace file | wireguard-file | |
@@ -328,8 +340,8 @@ Every error of section 4 that has no row here uses the title of the status, then
 | apps.banner.* | the banner of Overview, same words | down-blocked, down-exposed | M: "VPN is down. 2 apps are blocked until it is back.", "Not protected. 2 apps are using your home connection." |
 | apps.docker | Docker apps | with-docker | |
 | apps.docker.chip | Docker app, not supported yet | with-docker | S: "Docker, not supported" |
-| apps.again.help | This app is still protected, but your choice was lost. Turn its switch on or off. | recovered app | S: "Still protected, but your selection was lost." |
-| apps.missing.help | App VPN can't find this app now. Its protection stays in place. Turn its switch off if you uninstalled it. | missing app | New |
+| apps.again.help | This app is still protected, but your choice was lost. Turn its switch on or off. | choose-again | S: "Still protected, but your selection was lost." |
+| apps.missing.help | App VPN can't find this app now. Its protection stays in place. Turn its switch off if you uninstalled it. | choose-again, app not found | New |
 | apps.system | {n} apps with full access to the NAS can't use the VPN. | with-docker | M: "3 apps run as root and can't use the VPN." |
 | apps.empty | No app can use the VPN yet | empty | M: "No compatible app installed" |
 | apps.empty.help | Apps with full access to the NAS can't use it. Install another app from the App Center and it will appear here. | empty | M: "Apps that run as root can't use the VPN. ..."; S: "No app can use the VPN: only apps that run as their own user are listed." |
@@ -353,7 +365,8 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.newtoken.help | Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token. | update-token | M: "Find the token in Nord Account › ..." |
 | set.save | Save | update-token | |
 | set.cancel | Cancel | update-token, dialogs | |
-| set.saving | Checking… | update-token | New |
+| set.saving | Checking… | new token being saved (not drawn): on the Save button, with the spinner. The field is read-only, Save and Cancel are disabled | New |
+| set.saving.sr | Checking the new token | same, for screen readers | New |
 | set.refused | see 4, `bad_credentials` | update-token-rejected | |
 | set.kept | Your current token is still in use. | update-token-rejected, after the error | New |
 | set.protection | Protection | all | |
@@ -366,8 +379,6 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.ipv6.off | Stops the apps that use the VPN from using IPv6 outside it. | kill-switch-off | M, S: "Stops these apps from using IPv6 outside the VPN." |
 | set.start | App VPN connects by itself when it starts. | all | M: "... when the NAS starts." |
 | set.diag | Diagnostics | all | |
-| set.events | Last 5 events | list, for screen readers | |
-| set.noevents | No events yet. | empty list | |
 | set.report | The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed. | all | M: "A report has the version, VPN state, last handshake, last errors and network rules. ..."; S: "A text file for a bug report. ..." |
 | set.copy | Copy diagnostics | all | |
 | set.copied | Copied | copied, button, 3 s | |
@@ -381,27 +392,7 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.notes | Release notes | all | |
 | set.legal | Not affiliated with any VPN provider. | all | |
 
-Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the FygoOS desktop, as an admin, to make changes.").
-
-Events:
-
-| Key | Final text | Replaces |
-| --- | --- | --- |
-| ev.started | App VPN started | M: "NAS started, VPN connected" |
-| ev.connected | VPN connected to {place} | M: "VPN reconnected to France #482" |
-| ev.connectedfile | VPN connected with {file name} | M: "VPN reconnected with office-fr.conf" |
-| ev.dropblocked | VPN down, {n} apps blocked | M: "VPN dropped, 2 apps blocked" |
-| ev.dropexposed | VPN down, {n} apps exposed | New |
-| ev.token | NordVPN refused the token | New |
-| ev.rules | Protection could not be applied | New |
-| ev.leakok | Leak test: no leak found | M: "Leak test passed" |
-| ev.leakbad | Leak test: leak found | New |
-| ev.leakunsure | Leak test: not conclusive | New |
-| ev.appon | {app} added to the VPN | |
-| ev.appoff | {app} removed from the VPN | New |
-| ev.killon, ev.killoff | Kill switch turned on, Kill switch turned off | New |
-| ev.location | Location changed to {place} | New |
-| ev.token.new, ev.file.new | Token updated, WireGuard file replaced | New |
+Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the FygoOS desktop, as an admin, to make changes."). The event list is not in 0.4.0, see the appendix.
 
 ### 3.9 Dialogs
 
@@ -419,8 +410,10 @@ Events:
 | dlg.kill.list | {app}, {app}, {app} and {n} more | kill-switch-off* | |
 | dlg.kill.textnone | If the VPN drops, the apps you choose later will use your home connection. | no chosen app | New |
 | dlg.kill.ok | Turn off | kill-switch-off | |
-| dlg.killdown.notice | The VPN is down. Turning off the kill switch exposes {n} apps now. | kill-switch-off-while-down | M: "The VPN is down. Turning this off exposes 2 apps now." |
-| dlg.killdown.text | {apps} will use your home connection until the VPN is back. | kill-switch-off-while-down | |
+| dlg.killdown.notice | The VPN is down. Turning off the kill switch exposes {n} apps now. For one: "... exposes 1 app now." | kill-switch-off-while-down, at least one of these apps runs | M: "The VPN is down. Turning this off exposes 2 apps now." |
+| dlg.killdown.noticenone | The VPN is down, but none of your chosen apps is running. | same, no such app runs | New |
+| dlg.killdown.text | {apps} will use your home connection until the VPN is back. | same, at least one runs. {apps}: all chosen apps | |
+| dlg.killdown.textnone | {apps} will use your home connection if they start before the VPN is back. For one: "... if it starts ..." | same, no such app runs | New |
 | dlg.killdown.ok | Turn off now | kill-switch-off-while-down | |
 | dlg.file.title | Replace {old file}? | replace-file | |
 | dlg.file.titlehidden | Replace your WireGuard file? | old name unknown | New |
@@ -432,101 +425,115 @@ Events:
 
 ## 4. Errors by code
 
-The API should send a code beside the sentence, so that the window never compares sentences. The shape is always: what happened, then what to do. The text of a Go error is never shown, it goes to the log only.
+The API sends `error` (the sentence), `code` and, when the provider asked to wait, `retryAfter` in seconds. The state has the same in `status.error`, `status.code` and `status.retryAt`. The window reads the code and never compares sentences. The shape is always: what happened, then what to do. The text of a Go error is never shown, it goes to the log only.
 
-{provider} is "NordVPN", or "your VPN provider" with a file.
+"Form" is the sign-in or the token form. "Status" is the banner.
 
-| Code | Go today | Final text | Replaces |
+| Code | Case | Final text | Replaces |
 | --- | --- | --- | --- |
-| bad_credentials, in a form | `ErrBadCredentials` | NordVPN did not accept this token. Check it or create a new one. | "The provider refused these credentials." |
-| bad_credentials, in the banner | same | NordVPN refused your token. Update it to connect again. | "The provider refused your sign-in. Disconnect and sign in again." |
-| rate_limited | `ErrRateLimited` | NordVPN received too many requests. Try again in {duration}. Without a duration: Try again in a few minutes. | "The provider asks to wait. Try again in a few minutes.", "The provider asks to wait before the next connection." |
-| provider_unreachable | `ErrProviderDown`, NordVPN | Can't reach NordVPN. Check the internet connection of your NAS. | "Cannot reach the provider. Check the NAS's internet connection.", "Cannot reach the provider."; M: "Can't reach NordVPN." |
-| file_server_notfound | `ErrProviderDown`, file | Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file. | same sentences |
-| no_server | `ErrNoServer` | No server is available in {place}. Choose another location. | "No server available there. Pick another location." |
-| no_server, any country | same | No server is available now. App VPN keeps trying. | same |
-| no_answer | `errNoHandshake`, NordVPN | The VPN server does not answer. App VPN keeps trying. | "The VPN server does not answer." |
-| no_answer, file | same | The VPN server does not answer. If it lasts, download a new file from your provider and replace this one. | same |
-| vpn_lost | `errTunnelLost` | The VPN connection was lost. App VPN keeps trying. | "The tunnel was lost." |
-| vpn_failed | any other connection error | The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings. | "The tunnel could not start." |
-| nord_key | `ErrInvalidWireGuard`, NordVPN | NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again. | "This WireGuard file can't be used: ..." (wrong, there is no file) |
-| tunnel_kept | `ErrTunnelKept` | The first sentence of the cause, then: Your current connection is kept. | "The current connection is kept." |
-| rules_failed | `ErrRulesFailed`, `rulesFailed` signed in | The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center. | "The change is saved, but the protection rules could not be applied. App VPN keeps trying." |
-| rules_failed, after a change | same | Your change is saved. Then the sentence above. | same |
-| rules_remain | `ErrRulesRemain`, `rulesFailed` signed out | You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them. | "Signed out, but some protection rules could not be removed: apps may stay blocked. App VPN keeps trying.", "The protection rules could not be removed. ..." |
-| settings_lost | `ErrConfigUnreadable` | Your settings could not be read. Sign in again, then choose your apps again. | "The saved settings could not be read. Sign in again, then select your apps again." |
-| signin_first | `ErrSignInFirst` | Your settings could not be read. Sign in again first. | "Something went wrong: the saved settings cannot be read: sign in first" |
-| save_failed | "save settings: ..." | Your change could not be saved. Check the free space of your NAS, then try again. | "Something went wrong: save settings: ..." |
-| unknown_app | `ErrUnknownApp` | This app is no longer installed. Reload the window. | "This app is not installed." |
-| docker_app | `ErrDockerApp` | Docker apps can't use the VPN yet. Choose another app. | "Apps that run in Docker cannot use the VPN yet." |
-| bad_location | `ErrBadLocation` | This location does not exist. Choose another one. | "Unknown location." |
-| unknown_provider | `ErrUnknownProvider` | This provider is not supported. Choose NordVPN or a WireGuard file. | "This provider is not supported yet." |
-| not_admin | `errNotFromFygoOS` | Open App VPN from the FygoOS desktop, as an admin. | |
-| bad_request | "Bad request.", `errNoRequestedWith` | App VPN did not understand this request. Reload the window, then try again. | "Bad request.", "Missing X-Requested-With header." |
-| unknown | default | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |
+| `bad_credentials` | form | NordVPN did not accept this token. Check it or create a new one. | "The provider refused these credentials." |
+| `bad_credentials` | status | NordVPN refused your token. Update it to connect again. | "The provider refused your sign-in. Disconnect and sign in again." |
+| `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
+| `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
+| `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |
+| `provider_down` | NordVPN | Can't reach NordVPN. Check the internet connection of your NAS. | "Cannot reach the provider. Check the NAS's internet connection.", "Cannot reach the provider." |
+| `provider_down` | the server name of a file is not found, after sign-in | Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file. | same |
+| `provider_down` | list of countries | see 3.6, `loc.failed.help` | "Cannot load the locations from the provider." |
+| `no_server` | place known by the window | No server is available in {place}. Choose another location. | "No server available there. Pick another location." |
+| `no_server` | country chosen, place not known (sent by the server) | No server is available in this location. Choose another location. | same |
+| `no_server` | any country (sent by the server) | No server is available now. App VPN keeps trying. | same |
+| `no_handshake` | NordVPN | The VPN server does not answer. App VPN keeps trying. | "The VPN server does not answer." |
+| `no_handshake` | WireGuard file | The VPN server does not answer. If it lasts, download a new file from your provider and replace this one. | same |
+| `tunnel_kept` | Reconnect or change of location | The first sentence of the cause, then: Your current connection is kept. | "The current connection is kept." |
+| `rules_failed` | status | The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center. | "The protection rules could not be applied. ..." |
+| `rules_failed` | after a change | Your change is saved. Then the sentence above. | "The change is saved, but the protection rules could not be applied. App VPN keeps trying." |
+| `rules_remain` | after a sign-out | You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them. | "Signed out, but some protection rules could not be removed: ..." |
+| `config_unreadable` | status | Your settings could not be read. Sign in again, then choose your apps again. | "The saved settings could not be read. ..." |
+| `config_unreadable` | a change before the sign-in | Your settings could not be read. Sign in again first. | "Something went wrong: the saved settings cannot be read: sign in first" |
+| `bad_request` | not a request of this window | App VPN did not understand this request. Reload the window, then try again. | "Bad request.", "Missing X-Requested-With header." |
+| `bad_request` | app not installed | This app is no longer installed. Reload the window. | "This app is not installed." |
+| `bad_request` | Docker app | Docker apps can't use the VPN yet. Choose another app. | "Apps that run in Docker cannot use the VPN yet." |
+| `bad_request` | unknown location | This location does not exist. Choose another one. | "Unknown location." |
+| `bad_request` | unknown provider | This provider is not supported. Choose NordVPN or a WireGuard file. | "This provider is not supported yet." |
+
+{place} for `no_server`: the server only knows the country code. The window takes the name from the country list and the city from the state. Without the list, it shows the sentence of the server.
+
+A code with several cases: the window shows the sentence of the server, except for `rate_limited` in the status and `no_server` with a known place.
+
+### Without a code
+
+No code is sent for these: the window shows the sentence as it comes and does nothing special.
+
+| Case | Final text | Replaces |
+| --- | --- | --- |
+| VPN lost | The VPN connection was lost. App VPN keeps trying. | "The tunnel was lost." |
+| VPN could not start | The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings. | "The tunnel could not start." |
+| No NordVPN key | NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again. | "This WireGuard file can't be used: ..." (wrong, there is no file) |
+| Save failed | Your change could not be saved. Check the free space of your NAS, then try again. | "Something went wrong: save settings: ..." |
+| Not an admin (HTTP 403) | Open App VPN from the FygoOS desktop, as an admin. | |
+| Anything else | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |
 
 ### WireGuard file
 
-All are shown under the file, in the sign-in form and in the Replace file dialog. Today the window gets, for example, "This WireGuard file can't be used: no PrivateKey: invalid WireGuard configuration."
+All are shown under the file, in the sign-in form and in the Replace file dialog. Since 0.4.0 a file with a server address that can't be used, or in IPv6, is refused here too, before anything is saved.
 
 | Code | Cause | Final text |
 | --- | --- | --- |
-| file_too_large | more than 32 KB | This file is too large for a WireGuard file. Choose another one. |
-| file_not_wireguard | no `[Interface]` and no `[Peer]` | This is not a WireGuard file. Choose a .conf file from your provider. |
-| file_no_key | no PrivateKey | This file has no private key. Download it again from your provider. |
-| file_bad_key | a key can't be read | A key in this file is not valid. Download it again from your provider. |
-| file_no_address | no IPv4 Address | This file has no IPv4 address. Ask your provider for a file with IPv4. |
-| file_bad_address | Address or DNS refused | An address in this file is not valid. Download it again from your provider. |
-| file_no_peer | no peer PublicKey | This file has no server key. Download it again from your provider. |
-| file_no_server | no Endpoint | This file has no server address. Download it again from your provider. |
-| file_bad_server | Endpoint without a valid port | The server address in this file is not valid. Download it again from your provider. |
-| file_server_ipv6 | Endpoint in IPv6 | The server of this file uses IPv6, which App VPN can't use. Ask your provider for a server with IPv4. |
-| file_many_servers | more than one peer | This file has more than one server. Use a file with one server. |
-| file_unreadable | the browser can't read it | This file could not be read. Choose it again. |
+| `file_too_large` | more than 32 KB | This file is too large for a WireGuard file. Choose another one. |
+| `file_no_endpoint` | no Endpoint | This file has no server address. Download it again from your provider. |
+| `file_many_peers` | more than one peer | This file has more than one server. Use a file with one server. |
+| `invalid_file` | no section | This is not a WireGuard file. Choose a .conf file from your provider. |
+| `invalid_file` | no PrivateKey | This file has no private key. Download it again from your provider. |
+| `invalid_file` | a key can't be read | A key in this file is not valid. Download it again from your provider. |
+| `invalid_file` | no IPv4 Address | This file has no IPv4 address. Ask your provider for a file with IPv4. |
+| `invalid_file` | Address or DNS refused | An address in this file is not valid. Download it again from your provider. |
+| `invalid_file` | no peer PublicKey | This file has no server key. Download it again from your provider. |
+| `invalid_file` | Endpoint without a valid host or port | The server address in this file is not valid. Download it again from your provider. |
+| `invalid_file` | Endpoint in IPv6 | The server of this file uses IPv6, which App VPN can't use. Ask your provider for a server with IPv4. |
+| none, window only | the browser can't read it | This file could not be read. Choose it again. |
 
-Once signed in, a file that can't be used shows the same sentence in the banner, with the button "Replace file". It replaces "The WireGuard file can't be used. Disconnect and choose another one."
+A file saved by an older version can still fail after the sign-in: the banner shows the same sentence, with the button "Replace file".
 
 ## 5. Texts that must be true
 
 | Text | May be shown only when |
 | --- | --- |
-| Protected | `connected`, `rulesFailed` false, the last request worked, and the last leak test found no leak |
-| Apps blocked, "no internet access" | not `connected`, `killSwitch` true, `rulesFailed` false. The apps still reach the local network: never write "no network" |
-| Apps exposed, "{n} apps use your home connection" | `error` state, `killSwitch` false. While `connecting`, write "may use" |
-| {n} apps | Chosen apps that run now, on Overview and Apps. In dialogs and "Settings", all chosen apps plus the ones to choose again, since stopped apps will start one day |
-| Reconnecting | This window has seen `connected` before. The API does not say it, otherwise write "Connecting" |
+| Protected | `protection` is `protected` and the last request worked. Open IPv6 with both options off does not change it |
+| Apps blocked, "no internet access" | `protection` is `blocked` or `connecting`. The apps still reach the local network: never write "no network" |
+| Apps exposed, "{n} apps use your home connection" | `protection` is `exposed` and `status.state` is `error`. While `connecting`, write "may use". While `connected` it is a leak: use the leak sentences |
+| {n} apps | On Overview, Apps and in "exposes {n} apps now": the chosen apps that run now, plus the ones to choose again that run. In the other dialog texts: all chosen apps plus the ones to choose again, since stopped apps will start one day |
+| Reconnecting | `status.reconnecting` |
 | Connecting to {place} | The country name is known: `status.country`, or the loaded country list. The state gives only the code of the chosen country |
-| "for a few seconds" | Never. One attempt tries up to 3 servers, 15 s each, then waits 30 s or more |
-| "Nothing leaks" | Never. "No leak found" needs a leak test with `noLeak` |
-| No leak found, with "has no internet access while the VPN is down" | `noLeak` true, no `ip`, `dns` false |
-| No leak at the last test | A result from before the VPN went down. The server clears it when it reconnects, so the window has to keep it, or this text is never seen |
+| "for a few seconds" | Never. One attempt tries up to 3 servers, 15 s each, then waits 30 s or more. With the kill switch off, the apps use the home connection meanwhile |
+| "Nothing leaks" | Never. "No leak found" needs `leak.noLeak` |
+| Blocked, on the leak card | `leak.blocked`. It is not a pass: there was no VPN to test |
+| No leak at the last test, Leak at the last test, Last test not conclusive | `leak` is empty, the VPN is not connected, and `lastLeak.verdict` says so. With the verdict `blocked`, write "Not tested yet" |
 | IP address leak found | `homeIP` |
 | DNS leak found | `dnsLeak` |
 | IPv6 leak found | `ipv6` true and `ipv6Blocked` true |
-| IPv6 is not blocked | `inconclusive`, `ipv6` true and `ipv6Blocked` false. The mockup `leak-found` shows this case as a leak: the server does not |
+| IPv6 is not blocked | `leak.inconclusive`, `leak.ipv6` true and `ipv6Blocked` false. Never a leak, and the banner stays "Protected" |
 | "No leak was seen" | `inconclusive` |
 | DNS: Goes through the VPN | `resolver` is not empty |
 | DNS: Not confirmed | `dns` true, `resolver` empty, `dnsLeak` false |
 | DNS: No answer | `dns` false |
 | IPv6: Blocked | `ipv6` false and `ipv6Blocked` true. With the option off, write "Not available": the home connection may have no IPv6 |
-| Exposed chips after a leak | One app is tested. The others follow the same rules, so all chosen running apps get the chip, but the sentence names only the tested app |
-| Testing with {app} | The API gives the app only at the end of the test. Until it does, write "Testing… This takes up to 40 s." |
+| Exposed chips after a leak | One app is tested. The others follow the same rules, so every chosen app that runs gets the chip, but the sentence names only the tested app |
+| Testing with {app} | The API gives the app only at the end of the test (`leakRunning` has no name). Until then, `leak.runningany` |
 | Next try in {duration} | `retryAt` is in the future |
 | App VPN keeps trying | Signed in, in the `error` state. False for a sign-in that failed: nothing is saved |
-| Trying again in {duration}, on the sign-in form | A timer of the window really does it. Not for a refused token |
+| Try again, on the sign-in form | Always by hand. The window never signs in by itself: do not write "Trying again" there |
 | Your current token is still in use | The update was refused, and the state is still signed in |
 | Your current connection is not affected | `connected` |
 | Your current connection is kept | The answer is `tunnel_kept` |
-| Token ending in {last4} | The API sends the 4 characters. It does not today |
-| File names | The name is stored. It is not today, and older sign-ins have none |
-| Server address of a file | The API sends it. `status.server` has the host while connecting or connected, never the port |
-| {n} apps with full access to the NAS | The API sends the count. It does not today |
+| Token ending in {last4} | `account.tokenEnd` is there: the token has 32 characters or more |
+| File names | `account.fileName` is there. A sign-in from before 0.4.0 has none |
+| Server address of a file | `status.server`, only while connected. The API never sends the port. Never shown as a server of the provider, in a banner or in "Trying" |
+| {n} apps with full access to the NAS | The API sends the count. It does not today: leave the line out |
 | App VPN connects by itself when it starts | Always true when signed in. "When the NAS starts" is false if the app was stopped before |
-| The report has... | Follow `diagnostics.go`. It has no last handshake today: do not promise it |
+| The report has... | Follow `diagnostics.go`. The age of the last handshake is there too since 0.4.0, no need to list it |
 | Home IP address removed from the report | Always: other public addresses are replaced too, but the ones of the VPN provider stay |
 | Your token is deleted from the NAS | After a sign-out. The token stays valid in the Nord Account: never write "revoked" |
-| "will use your home connection", sign-out | `rulesFailed` false afterwards. Otherwise show `rules_remain` |
-| VPN connected to {place}, in an event | Never the server name of a file: it is its address |
+| "will use your home connection", sign-out | The sign-out worked. With the code `rules_remain`, show its sentence instead |
 | It stays on your NAS | True for the file. Never say it of the token: it is sent to NordVPN |
 
 ## 6. Fixes found
@@ -539,12 +546,12 @@ Once signed in, a file that can't be used shows the same sentence in the banner,
 4. "2 apps are offline" (overview): they still reach the local network.
 5. "IPv6 leak found" with the option off (overview): the server says "inconclusive".
 6. "3 of 6 apps use the VPN" (apps) while the VPN is down.
-7. "Last handshake" in the report (settings): not there.
-8. "NAS started" (settings): App VPN only knows that it started itself.
+7. "Last handshake" in the report (settings): was not there in 0.3.0.
+8. "NAS started" (events): App VPN only knows that it started itself.
 9. "App VPN connects by itself when the NAS starts" (settings).
 10. "Disconnect and..." (Go, `app.js`): the button no longer exists.
 11. "This WireGuard file can't be used" for a NordVPN account without a key (Go).
-12. "Run again" beside "Test again once it is back" (overview): the two contradict each other.
+12. "Run again" active beside "Test again once it is back" (overview): the two contradict each other. The button is now disabled while the VPN is not connected.
 
 ### Two words for one thing
 
@@ -571,3 +578,27 @@ Once signed in, a file that can't be used shows the same sentence in the banner,
 30. "Root", "user", "rules", "resolver", "tunnel", "credentials", "header": technical words removed from the window.
 31. "The provider": the window names it when it knows it.
 32. "Last 10 minutes · this session: ..." has a period in the final text, like every sentence.
+
+## Appendix: event list, not in 0.4.0
+
+The API sends no events and the page has no list. These texts are kept for a later version, do not use them in 0.4.0. In an event, never write the server name of a file: it is its address.
+
+| Key | Final text | Replaces |
+| --- | --- | --- |
+| set.events | Last 5 events | |
+| set.noevents | No events yet. | |
+| ev.started | App VPN started | M: "NAS started, VPN connected" |
+| ev.connected | VPN connected to {place} | M: "VPN reconnected to France #482" |
+| ev.connectedfile | VPN connected with {file name} | M: "VPN reconnected with office-fr.conf" |
+| ev.dropblocked | VPN down, {n} apps blocked | M: "VPN dropped, 2 apps blocked" |
+| ev.dropexposed | VPN down, {n} apps exposed | New |
+| ev.token | NordVPN refused the token | New |
+| ev.rules | Protection could not be applied | New |
+| ev.leakok | Leak test: no leak found | M: "Leak test passed" |
+| ev.leakbad | Leak test: leak found | New |
+| ev.leakunsure | Leak test: not conclusive | New |
+| ev.appon | {app} added to the VPN | |
+| ev.appoff | {app} removed from the VPN | New |
+| ev.killon, ev.killoff | Kill switch turned on, Kill switch turned off | New |
+| ev.location | Location changed to {place} | New |
+| ev.token.new, ev.file.new | Token updated, WireGuard file replaced | New |
