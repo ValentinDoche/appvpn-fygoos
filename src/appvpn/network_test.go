@@ -21,6 +21,11 @@ type fakeNetwork struct {
 	fail  error // returned by apply and removeRules
 	uids  []int // users of the rules in place
 	state tunnelState
+
+	routed    bool  // the tables of the apps lead to the tunnel
+	repairErr error // returned by repairTunnel
+
+	servers []TunnelConfig // the provider's answer, best first
 }
 
 func (f *fakeNetwork) record(format string, args ...any) error {
@@ -37,17 +42,31 @@ func (f *fakeNetwork) removeRules() error       { return f.record("remove rules"
 func (f *fakeNetwork) ruleUIDs() ([]int, error) { return f.uids, nil }
 func (f *fakeNetwork) tunnelDown() {
 	f.record("tunnel down")
-	f.change(func() { f.state = tunnelState{} })
+	f.change(func() { f.state, f.routed = tunnelState{}, false })
 }
 func (f *fakeNetwork) tunnelUp(TunnelConfig) error {
 	f.record("tunnel up")
-	f.change(func() { f.state = tunnelState{exists: true, up: true, handshake: time.Now()} })
+	f.change(func() { f.state, f.routed = tunnelState{exists: true, up: true, handshake: time.Now()}, true })
 	return nil
 }
 func (f *fakeNetwork) tunnelState() (tunnelState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.state, nil
+}
+func (f *fakeNetwork) tunnelRouted() (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.routed, nil
+}
+func (f *fakeNetwork) repairTunnel(TunnelConfig) error {
+	f.record("repair")
+	f.change(func() {
+		if f.repairErr == nil {
+			f.state.up, f.routed = true, true
+		}
+	})
+	return f.repairErr
 }
 
 // change does what another program or the VPN server does to the tunnel.
@@ -74,7 +93,7 @@ func (fakeProvider) Verify(context.Context, Credentials) error    { return nil }
 func (fakeProvider) Countries(context.Context) ([]Country, error) { return nil, nil }
 func (p fakeProvider) Tunnel(context.Context, Credentials, Location, string) (TunnelConfig, error) {
 	p.net.record("ask provider")
-	return TunnelConfig{DNS: netip.MustParseAddr("10.2.0.1")}, nil
+	return p.net.servers[0], nil
 }
 
 const (
@@ -104,7 +123,7 @@ func fakeManager(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
 }
 
 func withFakes(t *testing.T, m *Manager) *fakeNetwork {
-	net := &fakeNetwork{}
+	net := &fakeNetwork{servers: []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1")}}}
 	m.net = net
 	m.publicIP = func(context.Context) string { return "203.0.113.7" }
 	m.leakTest = func(context.Context) {}
@@ -316,4 +335,128 @@ func TestTheRulesKeepTheDNSOfTheTunnelInPlaceDuringAReconnection(t *testing.T) {
 	net.take()
 	m.tick(time.Now(), true)
 	expectCalls(t, "30 s check without a tunnel", net.take(), blocked)
+}
+
+// connected is a manager with its tunnel in place; the calls start after it.
+func connected(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
+	t.Helper()
+	m, net := fakeManager(t, cfg)
+	m.connect()
+	m.wg.Wait()
+	if m.status.State != StateConnected {
+		t.Fatalf("state = %+v", m.status)
+	}
+	net.take()
+	return m, net
+}
+
+func expectState(t *testing.T, when string, m *Manager, want string) {
+	t.Helper()
+	if got := m.View(true).Status; got.State != want {
+		t.Errorf("%s: status = %+v, want %s", when, got, want)
+	}
+}
+
+func TestALostTunnelRouteIsPutBackAtTheNextCheck(t *testing.T) {
+	m, net := connected(t, oneApp())
+	now := time.Now()
+	net.change(func() { net.routed = false })
+	if m.tick(now, false) {
+		t.Error("reconnects before the check")
+	}
+	expectCalls(t, "sample", net.take())
+	if m.tick(now, true) {
+		t.Error("reconnects though the repair worked")
+	}
+	expectCalls(t, "30 s check", net.take(), inPlace, "repair")
+	expectState(t, "no handshake since the repair", m, StateConnecting)
+
+	m.tick(now.Add(2*time.Second), false)
+	expectState(t, "still none", m, StateConnecting)
+	net.change(func() { net.state.handshake = net.state.handshake.Add(time.Second) })
+	if m.tick(now.Add(4*time.Second), false) {
+		t.Error("reconnects though the server answers")
+	}
+	expectState(t, "new handshake", m, StateConnected)
+	expectCalls(t, "after the repair", net.take())
+}
+
+func TestAnInterfaceSetDownIsRepairedAtTheNextSample(t *testing.T) {
+	m, net := connected(t, oneApp())
+	net.change(func() { net.state.up, net.routed = false, false })
+	if m.tick(time.Now(), false) {
+		t.Error("reconnects though the repair worked")
+	}
+	expectCalls(t, "sample", net.take(), "repair")
+	expectState(t, "repaired", m, StateConnecting)
+}
+
+func TestATunnelThatCannotBeRepairedReconnects(t *testing.T) {
+	now := time.Now()
+	t.Run("the repair fails", func(t *testing.T) {
+		m, net := connected(t, oneApp())
+		net.change(func() { net.state.up, net.repairErr = false, errors.New("no such device") })
+		if !m.tick(now, false) {
+			t.Error("no reconnection")
+		}
+	})
+	t.Run("the interface is gone", func(t *testing.T) {
+		m, net := connected(t, oneApp())
+		net.change(func() { net.state = tunnelState{} })
+		if !m.tick(now, false) {
+			t.Error("no reconnection")
+		}
+		expectCalls(t, "interface gone", net.take())
+	})
+	t.Run("the server does not answer after the repair", func(t *testing.T) {
+		m, net := connected(t, oneApp())
+		for s := time.Duration(0); s <= handshakeWait; s += sampleEvery {
+			net.change(func() { net.state.up = false }) // again and again
+			if m.tick(now.Add(s), false) {
+				t.Fatalf("reconnects after %s", s)
+			}
+		}
+		if !m.tick(now.Add(handshakeWait+time.Second), false) {
+			t.Error("no reconnection")
+		}
+	})
+}
+
+func TestNothingIsRepairedAfterASignOut(t *testing.T) {
+	m, net := connected(t, oneApp())
+	if err := m.SignOut(); err != nil {
+		t.Fatal(err)
+	}
+	net.take()
+	if m.tick(time.Now(), true) {
+		t.Error("reconnects")
+	}
+	expectCalls(t, "30 s check", net.take())
+}
+
+func TestOnlyAnOldHandshakeReconnectsNotAChangeOfTheClock(t *testing.T) {
+	m, net := connected(t, oneApp())
+	now := time.Now()
+	net.change(func() { net.state.handshake = now.Add(-48 * time.Hour) }) // the clock was wrong
+	if m.tick(now, true) {
+		t.Error("reconnects on a new handshake with an old date")
+	}
+	if m.tick(now.Add(handshakeMaxAge), true) {
+		t.Error("reconnects too early")
+	}
+	if !m.tick(now.Add(handshakeMaxAge+time.Second), false) {
+		t.Error("keeps a silent tunnel")
+	}
+}
+
+func TestOnlyTheDefaultRoutesOfTheTunnelCount(t *testing.T) {
+	const out = `default dev appvpn0 table 5180 scope link
+unreachable default table 5180 metric 4278198272
+unreachable default table 5181 metric 4278198272
+default dev tailscale0 table 52
+default via 192.168.1.1 dev eth0 proto dhcp metric 100
+`
+	if got := tunnelTables(out); len(got) != 1 || got[0] != appsTable {
+		t.Errorf("tables = %v", got)
+	}
 }

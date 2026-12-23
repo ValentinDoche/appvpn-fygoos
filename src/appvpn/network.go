@@ -16,6 +16,11 @@ type network interface {
 	tunnelDown()
 	// tunnelState reads the interface and the last handshake.
 	tunnelState() (tunnelState, error)
+	// tunnelRouted reports whether both tables of the apps lead to the tunnel.
+	tunnelRouted() (bool, error)
+	// repairTunnel puts back the interface's settings and the routes, and asks
+	// the server for a new handshake. It only adds routes to the tunnel.
+	repairTunnel(TunnelConfig) error
 }
 
 // kernel is the real network.
@@ -27,4 +32,6 @@ func (kernel) ruleUIDs() ([]int, error)       { return currentRuleUIDs() }
 func (kernel) tunnelUp(tc TunnelConfig) error { return tunnelUp(tc) }
 func (kernel) tunnelDown()                    { tunnelDown() }
 
-func (kernel) tunnelState() (tunnelState, error) { return readTunnel() }
+func (kernel) tunnelState() (tunnelState, error)  { return readTunnel() }
+func (kernel) tunnelRouted() (bool, error)        { return tunnelRouted() }
+func (kernel) repairTunnel(tc TunnelConfig) error { return repairTunnel(tc) }

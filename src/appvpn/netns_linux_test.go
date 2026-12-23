@@ -1,6 +1,8 @@
 package appvpn
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net"
@@ -20,7 +22,7 @@ import (
 //	APPVPN_NETNS=1 unshare -n ./appvpn.test -test.run Netns -test.v
 //
 // Two more namespaces play the home network and the VPN provider. appvpn0 is
-// a veth here: WireGuard itself is not tested.
+// a veth here, except in the last test: a WireGuard server on the loopback.
 const (
 	appUID   = 21001
 	otherUID = 21002
@@ -368,6 +370,107 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	}
 }
 
+func TestNetnsTheAppsStayBlockedUntilALostRouteIsPutBack(t *testing.T) {
+	l := newLab(t)
+	l.tunnelUp()
+	l.apply(true, "10.2.0.1", appUID)
+	routed := func(when string, want bool) {
+		t.Helper()
+		if got, err := tunnelRouted(); err != nil || got != want {
+			t.Errorf("%s: routed %v, err %v", when, got, err)
+		}
+	}
+	expect := func(when, web string) {
+		t.Helper()
+		l.expect(when, appUID, "tcp4", "1.1.1.1:80", web)
+		l.expect(when, appUID, "udp4", "192.168.1.1:53", web)
+	}
+	routed("tunnel up", true)
+	expect("tunnel up", "tunnel")
+
+	l.sh("ip link set appvpn0 down")
+	if st, err := readLink(); err != nil || !st.exists || st.up {
+		t.Errorf("interface down: %+v, err %v", st, err)
+	}
+	expect("interface down", "blocked")
+	l.sh("ip link set appvpn0 up")
+	routed("down then up", false)
+	expect("down then up", "blocked")
+	l.apply(true, "10.2.0.1", appUID)
+	expect("rules applied again", "blocked")
+
+	tc := TunnelConfig{Address: netip.MustParsePrefix("10.5.0.2/32")}
+	for range 2 { // the second one finds everything in place
+		if err := configureLink(tc); err != nil {
+			t.Fatal(err)
+		}
+		routed("repaired", true)
+		expect("repaired", "tunnel")
+	}
+	if routes := l.sh("ip route show table 5180; ip route show table 5181"); strings.Count(routes, "unreachable default") != 2 {
+		t.Errorf("the repair touched the blocking routes:\n%s", routes)
+	}
+
+	l.sh("ip link del appvpn0")
+	if st, err := readTunnel(); err != nil || st.exists {
+		t.Errorf("interface gone: %+v, err %v", st, err)
+	}
+	// Without the kill switch, table 5181 is empty: still an answer, not an error.
+	l.apply(false, "", appUID)
+	routed("no tunnel, no kill switch", false)
+}
+
+// wireGuardServer starts a server on 127.0.0.1:port whose clients come out in
+// the provider's namespace, and returns the client's settings.
+func (l lab) wireGuardServer(port uint16) TunnelConfig {
+	l.t.Helper()
+	keys := func() (private, public []byte) {
+		k, err := ecdh.X25519().GenerateKey(rand.Reader)
+		if err != nil {
+			l.t.Fatal(err)
+		}
+		return k.Bytes(), k.PublicKey().Bytes()
+	}
+	serverKey, serverPub := keys()
+	clientKey, clientPub := keys()
+
+	const name = "wgserver"
+	if out, err := exec.Command("ip", "link", "add", name, "type", "wireguard").CombinedOutput(); err != nil {
+		l.t.Skipf("no WireGuard in this kernel: %s", out)
+	}
+	c, err := dialGenl()
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	defer c.close()
+	family, err := c.wgFamily()
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	var ip, allowed, peer, peers, d attrs
+	ip.u16(wgallowedFamily, syscall.AF_INET)
+	ip.add(wgallowedAddr, []byte{0, 0, 0, 0})
+	ip.add(wgallowedCidr, []byte{0})
+	allowed.nested(0, ip)
+	peer.add(wgpeerPublicKey, clientPub)
+	peer.nested(wgpeerAllowedIPs, allowed)
+	peers.nested(0, peer)
+	d.str(wgdeviceIfname, name)
+	d.add(wgdevicePrivateKey, serverKey)
+	d.u16(6, port) // WGDEVICE_A_LISTEN_PORT
+	d.nested(wgdevicePeers, peers)
+	if _, err := c.request(family, syscall.NLM_F_ACK, wgCmdSetDevice, d); err != nil {
+		l.t.Fatal(err)
+	}
+	// Its UDP socket stays in our namespace.
+	l.sh(fmt.Sprintf("ip link set %s netns %d", name, l.provider))
+	l.sh(fmt.Sprintf("nsenter -t %d -n sh -ec 'ip link set lo up; ip link set %s up; ip addr add 10.2.0.1/32 dev %s; ip addr add 1.1.1.1/32 dev %s; ip route add 10.5.0.2 dev %s'",
+		l.provider, name, name, name, name))
+	return TunnelConfig{PrivateKey: clientKey, PeerKey: serverPub, Server: "test",
+		Endpoint: netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), port),
+		Address:  netip.MustParsePrefix("10.5.0.2/32"), DNS: netip.MustParseAddr("10.2.0.1")}
+}
+
 // stripCounters removes the packet counters of iptables-save's chain lines.
 func stripCounters(s string) string {
 	lines := strings.Split(s, "\n")
@@ -375,4 +478,46 @@ func stripCounters(s string) string {
 		lines[i], _, _ = strings.Cut(line, " [")
 	}
 	return strings.Join(lines, "\n")
+}
+
+func TestNetnsTheManagerRepairsAWireGuardTunnel(t *testing.T) {
+	l := newLab(t)
+	tc := l.wireGuardServer(51999)
+	m, net := fakeManager(t, oneApp()) // appUID
+	m.net = kernel{}
+	net.servers = []TunnelConfig{tc}
+	m.connect()
+	m.wg.Wait()
+	expectState(t, "connect", m, StateConnected)
+	l.expect("connected", appUID, "tcp4", "1.1.1.1:80", "tunnel")
+	l.expect("connected", appUID, "udp4", "192.168.1.1:53", "tunnel")
+
+	// samples runs the monitor's check until the state is the wanted one.
+	samples := func(when, want string) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+			if m.tick(time.Now(), true) {
+				t.Fatalf("%s: reconnects", when)
+			}
+			if m.View(true).Status.State == want {
+				return
+			}
+		}
+		t.Fatalf("%s: status = %+v, want %s", when, m.View(true).Status, want)
+	}
+	for _, c := range []struct{ when, lose string }{
+		{"interface down", "ip link set appvpn0 down"},
+		{"interface down then up", "ip link set appvpn0 down; ip link set appvpn0 up"},
+		{"one route lost", "ip route del default dev appvpn0 table 5180"},
+	} {
+		samples(c.when+", before", StateConnected)
+		l.sh(c.lose)
+		l.expect(c.when, appUID, "tcp4", "1.1.1.1:80", "blocked")
+		samples(c.when, StateConnecting)
+		samples(c.when+", repaired", StateConnected)
+		l.expect(c.when+", repaired", appUID, "tcp4", "1.1.1.1:80", "tunnel")
+		l.expect(c.when+", repaired", appUID, "udp4", "192.168.1.1:53", "tunnel")
+	}
+	m.Stop()
+	l.expect("stopped", appUID, "tcp4", "1.1.1.1:80", "blocked")
 }

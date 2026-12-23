@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,19 +30,60 @@ func tunnelUp(tc TunnelConfig) error {
 	if err := run("ip", "link", "add", tunnelIf, "type", "wireguard"); err != nil {
 		return err
 	}
+	return configureTunnel(tc)
+}
+
+// configureTunnel sets the interface and the routes, whatever is already
+// there. Setting the peer again drops its session: a new handshake follows at
+// once, instead of up to 2 minutes later.
+func configureTunnel(tc TunnelConfig) error {
 	if err := wgSet(tunnelIf, tc.PrivateKey, tc.PeerKey, tc.PresharedKey, tc.Endpoint, encryptedMark); err != nil {
 		return err
 	}
+	return configureLink(tc)
+}
+
+func configureLink(tc TunnelConfig) error {
 	mtu := tc.MTU
 	if mtu == 0 {
 		mtu = defaultMTU
 	}
 	var b batch
-	b.run("ip", "addr", "add", netip.PrefixFrom(tc.Address.Addr(), 32).String(), "dev", tunnelIf)
+	b.run("ip", "addr", "replace", netip.PrefixFrom(tc.Address.Addr(), 32).String(), "dev", tunnelIf)
 	b.run("ip", "link", "set", tunnelIf, "mtu", strconv.Itoa(mtu), "up")
 	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", appsTable)
 	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", dnsTable)
 	return b.err()
+}
+
+// repairTunnel puts back what the kernel dropped with the interface (its routes
+// go when it is set down). Nothing is removed first: the apps never lose the
+// routes that block them.
+func repairTunnel(tc TunnelConfig) error { return configureTunnel(tc) }
+
+// tunnelRouted reports whether both tables have their route to the tunnel.
+func tunnelRouted() (bool, error) {
+	// All tables: ip fails on one that is empty.
+	out, err := output("", "ip", ipv4, "route", "show", "table", "all", "default")
+	if err != nil {
+		return false, err
+	}
+	tables := tunnelTables(out)
+	return slices.Contains(tables, appsTable) && slices.Contains(tables, dnsTable), nil
+}
+
+// tunnelTables returns the tables whose default route is the tunnel, from
+// lines such as "default dev appvpn0 table 5180 scope link".
+func tunnelTables(out string) []string {
+	var tables []string
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		i := slices.Index(f, "table")
+		if len(f) > 2 && f[0] == "default" && f[1] == "dev" && f[2] == tunnelIf && i > 0 && i+1 < len(f) {
+			tables = append(tables, f[i+1])
+		}
+	}
+	return tables
 }
 
 func tunnelDown() {
@@ -84,6 +126,18 @@ func readLink() (tunnelState, error) {
 // liveTunnel is the tunnel in place, whatever the state shown to the user.
 type liveTunnel struct {
 	TunnelConfig
+	handshake time.Time // as last read, on the wall clock
+	// alive is when handshake last changed, on the monotonic clock: setting the
+	// NAS's clock does not make the tunnel look dead.
+	alive    time.Time
+	repaired time.Time // no handshake since this repair; zero: none needed
+}
+
+// saw takes a handshake read at now.
+func (t *liveTunnel) saw(handshake, now time.Time) {
+	if !handshake.IsZero() && !handshake.Equal(t.handshake) {
+		t.handshake, t.alive, t.repaired = handshake, now, time.Time{}
+	}
 }
 
 // tunnelCounter reads rx_bytes or tx_bytes of the tunnel (0 when down).

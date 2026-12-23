@@ -75,7 +75,9 @@ type Manager struct {
 	missing  []string    // selected apps whose user is not known now
 	leak     *LeakResult
 	speed    speedMeter
+	checkErr error  // the last check of the tunnel failed
 	gen      int    // connection attempt, to drop stale results
+	pending  bool   // an attempt is running: the tunnel is in its hands
 	avoid    string // server that just failed
 	retryAt  time.Time
 }
@@ -271,6 +273,7 @@ func (m *Manager) connect() {
 	gen, cfg, avoid := m.gen, m.cfg, m.avoid
 	m.status = Status{State: StateConnecting}
 	m.leak = nil
+	m.pending = true
 	m.mu.Unlock()
 
 	m.wg.Add(1)
@@ -284,6 +287,7 @@ func (m *Manager) connect() {
 			m.mu.Unlock()
 			return
 		}
+		m.pending = false
 		if err != nil {
 			log.Printf("connect: %v", err)
 			m.status = Status{State: StateError, Error: userMessage(err)}
@@ -330,7 +334,7 @@ func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string, gen int
 		m.mu.Unlock()
 		return tc, errStale
 	}
-	m.tunnel = &liveTunnel{TunnelConfig: tc}
+	m.tunnel = &liveTunnel{TunnelConfig: tc, alive: time.Now()}
 	m.netMu.Lock()
 	m.mu.Unlock()
 	defer m.netMu.Unlock()
