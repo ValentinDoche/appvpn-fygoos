@@ -30,33 +30,38 @@ func (w wireGuardFile) Verify(_ context.Context, c Credentials) error {
 
 func (w wireGuardFile) Countries(context.Context) ([]Country, error) { return nil, nil }
 
-func (w wireGuardFile) Tunnel(ctx context.Context, c Credentials, _ Location, _ string) (TunnelConfig, error) {
+// Tunnels has one candidate, the endpoint of the file, even when it failed.
+func (w wireGuardFile) Tunnels(ctx context.Context, c Credentials, _ Location, _ []string) ([]TunnelConfig, error) {
 	tc, endpoint, err := parseWireGuard(c.Conf)
 	if err != nil {
-		return tc, err
+		return nil, err
 	}
 	host, port, err := net.SplitHostPort(endpoint)
 	if err != nil {
-		return tc, fmt.Errorf("endpoint %q: %w", endpoint, ErrInvalidWireGuard)
+		return nil, fmt.Errorf("endpoint %q: %w", endpoint, ErrInvalidWireGuard)
 	}
 	p, err := strconv.ParseUint(port, 10, 16)
 	if err != nil || p == 0 {
-		return tc, fmt.Errorf("endpoint port %q: %w", port, ErrInvalidWireGuard)
+		return nil, fmt.Errorf("endpoint port %q: %w", port, ErrInvalidWireGuard)
 	}
 	ip, err := netip.ParseAddr(host)
 	if err != nil {
 		ips, lerr := w.resolver.LookupNetIP(ctx, "ip4", host)
 		if lerr != nil || len(ips) == 0 {
-			return tc, fmt.Errorf("endpoint %s: %w", host, ErrProviderDown)
+			return nil, fmt.Errorf("endpoint %s: %w", host, ErrProviderDown)
 		}
 		ip = ips[0]
 	}
 	if ip = ip.Unmap(); !ip.Is4() {
-		return tc, fmt.Errorf("endpoint %s must be IPv4: %w", host, ErrInvalidWireGuard)
+		return nil, fmt.Errorf("endpoint %s must be IPv4: %w", host, ErrInvalidWireGuard)
 	}
 	tc.Endpoint = netip.AddrPortFrom(ip, uint16(p))
 	tc.Server = host
-	return tc, nil
+	return []TunnelConfig{tc}, nil
+}
+
+func (w wireGuardFile) Tunnel(ctx context.Context, c Credentials, loc Location, _ string) (TunnelConfig, error) {
+	return firstTunnel(w.Tunnels(ctx, c, loc, nil))
 }
 
 // parseWireGuard reads [Interface] PrivateKey, Address, DNS, MTU and [Peer]

@@ -81,6 +81,17 @@ func TestWireGuardTunnelUsesTheEndpointIP(t *testing.T) {
 	}
 }
 
+func TestWireGuardFileHasOneCandidateEvenAfterItFailed(t *testing.T) {
+	w := wireGuardFile{resolver: net.DefaultResolver}
+	list, err := w.Tunnels(context.Background(), Credentials{Conf: sampleConf}, Location{}, []string{"203.0.113.7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].Endpoint.String() != "203.0.113.7:51820" {
+		t.Errorf("candidates = %v, want the endpoint of the file only", serverNames(list))
+	}
+}
+
 // confWith is a valid file whose [Interface] holds these lines.
 func confWith(lines string) string {
 	return "[Interface]\nPrivateKey=" + testKey + "\n" + lines + "\n[Peer]\nPublicKey=" + testPeer + "\nEndpoint=203.0.113.7:51820\n"
