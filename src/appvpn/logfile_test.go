@@ -3,6 +3,7 @@ package appvpn
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -119,5 +120,34 @@ func TestALogThatCannotBeRotatedDoesNotStopTheServer(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, logFile+".tmp")); err == nil {
 		t.Error("the copy was left behind")
+	}
+}
+
+func TestALogReplacedByALinkIsNeverFollowed(t *testing.T) {
+	for _, name := range []string{logFile, logFiles[1], logFile + ".tmp"} {
+		dir := t.TempDir()
+		target := filepath.Join(t.TempDir(), "other")
+		content := strings.Repeat("secret\n", 10)
+		if err := os.WriteFile(target, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if name != logFile {
+			writeState(t, dir, logFile, strings.Repeat("line\n", 10))
+		}
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+		makeErr := makeLogsPrivate(dir)
+		rotateErr := rotateLog(dir, 10)
+		if name == logFile && (!errors.Is(makeErr, errNotAFile) || !errors.Is(rotateErr, errNotAFile)) {
+			t.Errorf("the log: errors %v, %v", makeErr, rotateErr)
+		}
+		if lines, _ := lastLogLines(dir, 5); strings.Contains(strings.Join(lines, ""), "secret") {
+			t.Errorf("%s: the diagnostics read the target", name)
+		}
+		st, err := os.Stat(target)
+		if data, rerr := os.ReadFile(target); err != nil || rerr != nil || string(data) != content || runtime.GOOS != "windows" && st.Mode().Perm() != 0o644 {
+			t.Errorf("%s: the target was changed: %q, %v, %v", name, data, err, rerr)
+		}
 	}
 }

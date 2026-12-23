@@ -22,6 +22,8 @@ const (
 // logFiles lists the log and the older ones, newest first.
 var logFiles = [...]string{logFile, logFile + ".1", logFile + ".2"}
 
+var errNotAFile = errors.New("not a regular file")
+
 // KeepLog keeps the log files of dir private and small until ctx is done. A
 // failure is logged once and never stops the server.
 func KeepLog(ctx context.Context, dir string) {
@@ -55,11 +57,49 @@ func keepLog(ctx context.Context, dir string, ticks <-chan time.Time) {
 func makeLogsPrivate(dir string) error {
 	var errs []error
 	for _, name := range logFiles {
-		if err := os.Chmod(filepath.Join(dir, name), 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := makePrivate(filepath.Join(dir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func makePrivate(path string) error {
+	f, err := openLog(path, os.O_RDONLY)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return f.Chmod(0o600)
+}
+
+// openLog opens an existing log file, never through a link: the server is root,
+// and would change or read any file of the NAS.
+func openLog(path string, flag int) (*os.File, error) {
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: %w", path, errNotAFile)
+	}
+	f, err := os.OpenFile(path, flag|noFollow, 0)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := f.Stat(); err != nil || !os.SameFile(before, st) {
+		f.Close()
+		return nil, errors.Join(fmt.Errorf("%s changed: %w", path, errNotAFile), err)
+	}
+	return f, nil
+}
+
+func truncateLog(path string) error {
+	f, err := openLog(path, os.O_WRONLY)
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Truncate(0), f.Close())
 }
 
 // rotateLog copies a log of maxSize or more to server.log.1, then empties it.
@@ -69,7 +109,7 @@ func makeLogsPrivate(dir string) error {
 // written between the copy and the truncate is lost.
 func rotateLog(dir string, maxSize int64) error {
 	path := filepath.Join(dir, logFile)
-	st, err := os.Stat(path)
+	st, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil // not started by cmd/main
 	}
@@ -89,18 +129,21 @@ func rotateLog(dir string, maxSize int64) error {
 	if err := os.Rename(tmp, filepath.Join(dir, logFiles[1])); err != nil {
 		return err
 	}
-	return os.Truncate(path, 0)
+	return truncateLog(path)
 }
 
 // copyLogEnd copies the last lines of src, about size bytes, to a new private
-// file.
+// file. One left by an interrupted rotation is removed first.
 func copyLogEnd(dst, src string, size int64) error {
 	in, err := openLogEnd(src, size)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err := os.Remove(dst); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY|noFollow, 0o600)
 	if err != nil {
 		return err
 	}
@@ -117,7 +160,7 @@ type logEnd struct {
 // openLogEnd opens a log at its last size bytes, from the start of a line: half
 // an address or half a key would not be recognised by the diagnostics.
 func openLogEnd(path string, size int64) (logEnd, error) {
-	f, err := os.Open(path)
+	f, err := openLog(path, os.O_RDONLY)
 	if err != nil {
 		return logEnd{}, err
 	}
