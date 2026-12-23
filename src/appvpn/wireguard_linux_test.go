@@ -411,11 +411,14 @@ func TestATruncatedErrorIsNotASuccess(t *testing.T) {
 }
 
 func TestADumpThatFailsHalfwayIsAnError(t *testing.T) {
-	t.Skip("TODO: bug, request ignores the error code that ends a dump (NLMSG_DONE)")
 	failed := done()
 	failed.data = errno(syscall.EMSGSIZE)
 	if peers, err := readPeers(t, device(testPeerAttrs(1)), failed); !errors.Is(err, syscall.EMSGSIZE) {
 		t.Errorf("peers %+v, err %v", peers, err)
+	}
+	failed.data = nil
+	if peers, err := readPeers(t, device(testPeerAttrs(1)), failed); err == nil {
+		t.Errorf("without its code: peers %+v", peers)
 	}
 }
 

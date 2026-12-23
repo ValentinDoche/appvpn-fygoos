@@ -123,8 +123,8 @@ func dialGenl() (*nlConn, error) {
 
 func (c *nlConn) close() { syscall.Close(c.fd) }
 
-// replyError reads the code that starts an NLMSG_ERROR, 0 for an
-// acknowledgement. A message without its code never counts as a success.
+// replyError reads the code that starts an NLMSG_ERROR or NLMSG_DONE, 0
+// for a success. A message without its code never counts as a success.
 func replyError(data []byte) error {
 	if len(data) < 4 {
 		return fmt.Errorf("netlink reply cut short: %d bytes", len(data))
@@ -166,12 +166,10 @@ func (c *nlConn) request(family, flags uint16, cmd uint8, payload attrs) ([][]by
 				continue
 			}
 			switch m.Header.Type {
-			case syscall.NLMSG_ERROR:
+			case syscall.NLMSG_ERROR, syscall.NLMSG_DONE: // DONE: the end of a dump, or its failure
 				if err := replyError(m.Data); err != nil {
 					return nil, err
 				}
-				return out, nil
-			case syscall.NLMSG_DONE:
 				return out, nil
 			default:
 				if len(m.Data) >= 4 {
