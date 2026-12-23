@@ -2,18 +2,114 @@
 # Integration test: install and run the built package the way FygoOS does,
 # then check the socket, that no port is opened, the desktop entry, and that
 # the API only answers the FygoOS window of an admin. Used by the release
-# workflow; also runs in WSL. Network rules need root: not tested here (see
-# CLAUDE.md, tests on nas01).
+# workflow; also runs in WSL. The rules during an upgrade and an uninstall are
+# checked as root in a network namespace of their own: the machine's network is
+# never touched.
 #   tests/integration.sh [package.fpk]
 set -u
 APP=appvpn PREFIX=/app/appvpn OK="200"
-PKG="${1:-dist/appvpn.fpk}"
-W="$(mktemp -d)"
 fails=0
 
 check() { # name, expected (regex), actual
   if [[ "$3" =~ ^($2)$ ]]; then echo "ok   $1 ($3)"; else echo "FAIL $1: got '$3', want '$2'"; fails=$((fails + 1)); fi
 }
+
+# ---------- In the network namespace: integration.sh --network <folder> ----------
+APP_UID=21001 OTHER_UID=21002 # a selected app, another one
+chain_count() {
+  { for t in filter nat mangle; do iptables -w 5 -t "$t" -S; done; ip6tables -w 5 -S; } | grep -c '^-N APPVPN_'
+}
+rule_count() { { ip -4 rule; ip -6 rule; } | grep -c "uidrange $APP_UID-$APP_UID .*lookup 518[0-2]"; }
+reaches_home() { ip route get 1.1.1.1 uid "$1" >/dev/null 2>&1; }
+# protection: what stands between the selected app and the home connection.
+protection() {
+  local fw=no route=no
+  iptables -w 5 -S APPVPN_KILL 2>/dev/null | grep -q -- "--uid-owner $APP_UID -j REJECT" && fw=yes
+  reaches_home "$APP_UID" || route=yes
+  echo "chains=$(chain_count) rules=$(rule_count) firewall=$fw routing=$route"
+}
+BLOCKED="chains=9 rules=4 firewall=yes routing=yes" OPEN="chains=0 rules=0 firewall=no routing=no"
+script() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
+settings() { # kill switch
+  printf '{"version":1,"provider":"nordvpn","token":"test","apps":["mine"],"appUids":{"mine":%s},"killSwitch":%s,"blockIPv6":true}' "$APP_UID" "$1" > "$TRIM_PKGVAR/config.json"
+  cp "$TRIM_PKGVAR/config.json" "$TRIM_PKGVAR/config.json.bak"
+}
+# upgrade runs the scripts in the order of FygoOS 1.2.1202, the binaries being
+# replaced in between. $1: yes when the uninstall script is an old one, which
+# removes the rules; $2: name of the checks.
+upgrade() {
+  local step
+  export TRIM_APP_STATUS=UPGRADE TRIM_OLD_APPVER=0.3.0-1
+  for step in "main stop" upgrade_init uninstall_init uninstall_callback install_init install_callback upgrade_callback "main start"; do
+    [ "$step" = install_init ] && mv "$W/app/bin" "$W/app/bin.new"
+    [ "$step" = install_callback ] && mv "$W/app/bin.new" "$W/app/bin"
+    if [ "$1" = yes ] && [ "$step" = uninstall_callback ]; then
+      "$W"/app/bin/appvpn-"$ARCH" -cleanup >/dev/null 2>&1
+      check "$2, old uninstall script opens the apps" "$OPEN" "$(protection)"
+      continue
+    fi
+    # shellcheck disable=SC2086 # "main stop" is two words
+    check "$2, $step" 0 "$(script $step)"
+    if [ "$1" = yes ] && [ "$step" = install_init ]; then continue; fi
+    check "$2, blocked after $step" "$BLOCKED" "$(protection)"
+  done
+  unset TRIM_APP_STATUS TRIM_OLD_APPVER
+}
+network_checks() {
+  local config watch
+  ip link set lo up
+  ip link add home0 type veth peer name home1 && ip link set home0 up && ip link set home1 up &&
+    ip addr add 192.168.1.2/24 dev home0 && ip route add default via 192.168.1.1
+  settings true
+  check "no rules at first" "$OPEN" "$(protection)"
+  check "start with an app selected" 0 "$(script main start)"
+  check "the selected app is blocked" "$BLOCKED" "$(protection)"
+  check "another app is not" yes "$(reaches_home "$OTHER_UID" && echo yes)"
+
+  # Asked without a pause: not even a short gap is allowed.
+  watch="$TRIM_PKGVAR/watch"; : > "$watch"; : > "$watch.on"
+  while [ -e "$watch.on" ]; do reaches_home "$APP_UID" && echo open || echo blocked; done >> "$watch" &
+  upgrade no "upgrade"
+  rm "$watch.on"; wait $!
+  check "the app was watched during the upgrade" yes "$([ "$(grep -c blocked "$watch")" -gt 50 ] && echo yes)"
+  check "the app was never open during the upgrade" 0 "$(grep -c open "$watch")"
+  check "the settings are kept" yes "$(grep -q '"mine"' "$TRIM_PKGVAR/config.json" && echo yes)"
+  upgrade yes "upgrade from an old version"
+
+  check "stop" 0 "$(script main stop)"
+  config="$(cat "$TRIM_PKGVAR/config.json")"
+  check "an upgrade never deletes the settings" 0 "$(TRIM_APP_STATUS=UPGRADE wizard_delete_data=true script uninstall_callback)"
+  check "they are the same" yes "$([ "$config" = "$(cat "$TRIM_PKGVAR/config.json")" ] && echo yes)"
+  check "blocked before the uninstall" "$BLOCKED" "$(protection)"
+  check "install_callback of a new install" 0 "$(script install_callback)"
+
+  printf '{' | tee "$TRIM_PKGVAR/config.json" > "$TRIM_PKGVAR/config.json.bak"
+  check "upgrade with unreadable settings" 0 "$(TRIM_APP_STATUS=UPGRADE script install_callback)"
+  check "the rules stay" "$BLOCKED" "$(protection)"
+  settings false
+  check "upgrade with the kill switch off" 0 "$(TRIM_APP_STATUS=UPGRADE script install_callback)"
+  check "the apps are not blocked" "$OPEN" "$(protection)"
+
+  settings true
+  check "upgrade with the rules gone" 0 "$(TRIM_APP_STATUS=UPGRADE script install_callback)"
+  check "the apps are blocked again" "$BLOCKED" "$(protection)"
+  check "uninstall" 0 "$(script uninstall_callback)"
+  check "the uninstall removes every rule" "$OPEN" "$(protection)"
+  check "no route left" 0 "$({ ip -4 route show table all; ip -6 route show table all; } | grep -c 'table 518')"
+}
+case "$(uname -m)" in aarch64|arm64) ARCH=arm64 ;; *) ARCH=amd64 ;; esac
+if [ "${1:-}" = --network ]; then
+  W="$2"
+  export TRIM_APPDEST="$W/app" TRIM_PKGVAR="$W/netvar" TRIM_TEMP_LOGFILE="$W/err" TRIM_APPNAME="$APP"
+  trap 'bash "$W/pkg/cmd/main" stop >/dev/null 2>&1' EXIT
+  network_checks
+  [ "$fails" -eq 0 ]
+  exit
+fi
+
+# ---------- The package ----------
+PKG="${1:-dist/appvpn.fpk}"
+W="$(mktemp -d)"
 # The daemon only trusts root on the socket (no -socket-uids): FygoOS is played
 # by root, a rogue app by an ordinary user.
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }
@@ -80,5 +176,9 @@ check "socket removed" no "$([ -e "$W/app/app.sock" ] && echo yes || echo no)"
 check "uninstall keeps the sign-in" yes "$(wizard_delete_data=false cmd uninstall_callback >/dev/null; [ -e "$W/var/config.json" ] && echo yes || echo no)"
 # TRIM_PKGVAR is under /tmp here: the callback must refuse to delete outside /vol* and /var/apps.
 check "uninstall deletes only real app folders" yes "$(wizard_delete_data=true cmd uninstall_callback >/dev/null; [ -e "$W/var/config.json" ] && echo yes || echo no)"
+
+mkdir "$W/netvar"
+# Outside its own namespace this part would change the machine's network.
+as_root unshare -n bash "$(readlink -f "$0")" --network "$W" || { echo "FAIL network checks"; fails=$((fails + 1)); }
 
 if [ "$fails" -eq 0 ]; then echo "All checks passed."; else echo "$fails check(s) failed."; exit 1; fi

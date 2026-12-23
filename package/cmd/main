@@ -34,14 +34,6 @@ stop() {
   rm -f "${PID_FILE}"
 }
 
-# Do the server's own stop work when it crashed or had to be killed.
-take_down() {
-  local bin; bin="$(server_bin)"
-  if [ -x "$bin" ] && [ -d "${TRIM_PKGVAR}" ]; then
-    "$bin" -down -state "${TRIM_PKGVAR}" >> "${LOG_FILE}" 2>&1
-  fi
-}
-
 case "$1" in
   start) start ;;
   stop) stop ;;
