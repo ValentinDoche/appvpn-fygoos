@@ -18,11 +18,6 @@ import (
 	"time"
 )
 
-const (
-	connectTimeout = time.Minute
-	retryDelay     = time.Minute
-)
-
 // Connection states shown in the UI.
 const (
 	StateDisconnected = "disconnected"
@@ -42,7 +37,8 @@ type Options struct {
 type Status struct {
 	State     string    `json:"state"`
 	Error     string    `json:"error,omitempty"`
-	Server    string    `json:"server,omitempty"`
+	Attempt   int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
+	Server    string    `json:"server,omitempty"`  // while connecting: the one tried now
 	Country   string    `json:"country,omitempty"`
 	City      string    `json:"city,omitempty"`
 	DNS       string    `json:"dns,omitempty"`
@@ -75,11 +71,14 @@ type Manager struct {
 	missing  []string    // selected apps whose user is not known now
 	leak     *LeakResult
 	speed    speedMeter
-	checkErr error  // the last check of the tunnel failed
-	gen      int    // connection attempt, to drop stale results
-	pending  bool   // an attempt is running: the tunnel is in its hands
-	avoid    string // server that just failed
-	retryAt  time.Time
+	checkErr error // the last check of the tunnel failed
+	gen      int   // connection attempt, to drop stale results
+	// cancelAttempt ends the attempt that is running, nil when there is none.
+	// Until then the tunnel is in its hands.
+	cancelAttempt context.CancelFunc
+	attempts      int    // since the last success
+	avoid         string // server that just failed
+	retryAt       time.Time
 }
 
 // New loads the saved config. When it cannot be read (ErrConfigUnreadable)
@@ -241,9 +240,11 @@ func (m *Manager) applyRulesLocked() error {
 }
 
 // tunnelDNSLocked is the resolver of the tunnel in place, whatever the state
-// shown; with mu held. Invalid: tunnel down.
+// shown; with mu held. Invalid: tunnel down. A tunnel that waits for its
+// handshake has no route: with the kill switch the DNS is blocked behind it,
+// without it the apps still use the home connection, and their own resolver.
 func (m *Manager) tunnelDNSLocked() netip.Addr {
-	if m.tunnel == nil {
+	if m.tunnel == nil || !m.tunnel.routed && !m.cfg.KillSwitch {
 		return netip.Addr{}
 	}
 	return m.tunnel.DNS
@@ -257,94 +258,6 @@ func (m *Manager) tunnelDownLocked() {
 	m.net.tunnelDown()
 }
 
-// connect (re)starts the tunnel in the background. The rules come first: with
-// the kill switch, the apps are blocked while it connects.
-func (m *Manager) connect() {
-	m.mu.Lock()
-	if !m.cfg.signedIn() {
-		m.mu.Unlock()
-		return
-	}
-	if !m.applied {
-		m.resolveAppsLocked()
-		m.applyRulesLocked()
-	}
-	m.gen++
-	gen, cfg, avoid := m.gen, m.cfg, m.avoid
-	m.status = Status{State: StateConnecting}
-	m.leak = nil
-	m.pending = true
-	m.mu.Unlock()
-
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
-		ctx, cancel := context.WithTimeout(m.ctx, connectTimeout)
-		defer cancel()
-		tc, err := m.bringUp(ctx, cfg, avoid, gen)
-		m.mu.Lock()
-		if gen != m.gen {
-			m.mu.Unlock()
-			return
-		}
-		m.pending = false
-		if err != nil {
-			log.Printf("connect: %v", err)
-			m.status = Status{State: StateError, Error: userMessage(err)}
-			m.retryAt = time.Now().Add(retryDelay)
-			m.tunnelDownLocked()
-			m.applyRulesLocked()
-			m.mu.Unlock()
-			return
-		}
-		m.status = Status{State: StateConnected, Server: tc.Server, Country: tc.Country, City: tc.City,
-			DNS: tc.DNS.String(), Since: time.Now()}
-		m.avoid = ""
-		m.speed.reset(time.Now())
-		m.applyRulesLocked()
-		m.mu.Unlock()
-		if ip := m.publicIP(ctx); ip != "" {
-			m.mu.Lock()
-			if gen == m.gen {
-				m.status.PublicIP = ip
-			}
-			m.mu.Unlock()
-		}
-		m.leakTest(ctx)
-	}()
-}
-
-// errStale: a newer connection attempt started; this one must not touch
-// the tunnel.
-var errStale = errors.New("superseded by a newer connection")
-
-func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string, gen int) (TunnelConfig, error) {
-	p, ok := m.providers[cfg.Provider]
-	if !ok {
-		return TunnelConfig{}, ErrUnknownProvider
-	}
-	tc, err := p.Tunnel(ctx, cfg.credentials(), cfg.location(), avoid)
-	if err != nil {
-		return tc, err
-	}
-	// Locks in the usual order (mu, then netMu): a newer attempt cannot
-	// slip in between the check and the tunnel change.
-	m.mu.Lock()
-	if gen != m.gen {
-		m.mu.Unlock()
-		return tc, errStale
-	}
-	m.tunnel = &liveTunnel{TunnelConfig: tc, alive: time.Now()}
-	m.netMu.Lock()
-	m.mu.Unlock()
-	defer m.netMu.Unlock()
-	if err := m.net.tunnelUp(tc); err != nil {
-		return tc, fmt.Errorf("tunnel: %w", err)
-	}
-	log.Printf("connected to %s (%s)", tc.Server, tc.Endpoint)
-	return tc, nil
-}
-
 // userMessage turns an error into a sentence for the UI.
 func userMessage(err error) string {
 	switch {
@@ -354,6 +267,8 @@ func userMessage(err error) string {
 		return "Cannot reach the provider. Retrying in a minute."
 	case errors.Is(err, ErrNoServer):
 		return "No server available there. Pick another location."
+	case errors.Is(err, errNoHandshake):
+		return "The VPN server does not answer. Retrying in a minute."
 	case errors.Is(err, ErrInvalidWireGuard):
 		return "The WireGuard file can't be used. Disconnect and choose another one."
 	default:

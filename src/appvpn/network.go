@@ -12,7 +12,10 @@ type network interface {
 	removeRules() error
 	// ruleUIDs returns the users that the rules in place send to the tunnel.
 	ruleUIDs() ([]int, error)
+	// tunnelUp replaces the tunnel, without the routes that lead the apps to it.
 	tunnelUp(TunnelConfig) error
+	// routeTunnel leads the apps' tables to the tunnel.
+	routeTunnel() error
 	tunnelDown()
 	// tunnelState reads the interface and the last handshake.
 	tunnelState() (tunnelState, error)
@@ -30,6 +33,7 @@ func (kernel) apply(fr firewallRules) error   { return applyRules(fr) }
 func (kernel) removeRules() error             { return removeRules() }
 func (kernel) ruleUIDs() ([]int, error)       { return currentRuleUIDs() }
 func (kernel) tunnelUp(tc TunnelConfig) error { return tunnelUp(tc) }
+func (kernel) routeTunnel() error             { return routeTunnel() }
 func (kernel) tunnelDown()                    { tunnelDown() }
 
 func (kernel) tunnelState() (tunnelState, error)  { return readTunnel() }

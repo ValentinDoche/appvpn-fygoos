@@ -16,7 +16,6 @@ const (
 	checkEvery      = 15 // samples: every 30 s
 	speedHistory    = 300
 	handshakeMaxAge = 3 * time.Minute // WireGuard renews it every 2 minutes
-	handshakeWait   = 15 * time.Second
 )
 
 // Sample is the tunnel speed over sampleEvery, in bytes per second.
@@ -78,7 +77,7 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 		m.applyRulesLocked()
 	}
 	switch {
-	case !signedIn || m.pending:
+	case !signedIn || m.cancelAttempt != nil:
 		return false
 	case m.tunnel != nil:
 		return !m.checkTunnelLocked(now, check)

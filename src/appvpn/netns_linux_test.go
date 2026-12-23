@@ -401,7 +401,7 @@ func TestNetnsTheAppsStayBlockedUntilALostRouteIsPutBack(t *testing.T) {
 
 	tc := TunnelConfig{Address: netip.MustParsePrefix("10.5.0.2/32")}
 	for range 2 { // the second one finds everything in place
-		if err := configureLink(tc); err != nil {
+		if err := errors.Join(configureLink(tc), routeTunnel()); err != nil {
 			t.Fatal(err)
 		}
 		routed("repaired", true)

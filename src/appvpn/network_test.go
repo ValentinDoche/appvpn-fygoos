@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -25,7 +26,8 @@ type fakeNetwork struct {
 	routed    bool  // the tables of the apps lead to the tunnel
 	repairErr error // returned by repairTunnel
 
-	servers []TunnelConfig // the provider's answer, best first
+	servers []TunnelConfig  // the provider's answer, best first
+	silent  map[string]bool // servers that never answer the handshake
 }
 
 func (f *fakeNetwork) record(format string, args ...any) error {
@@ -44,9 +46,19 @@ func (f *fakeNetwork) tunnelDown() {
 	f.record("tunnel down")
 	f.change(func() { f.state, f.routed = tunnelState{}, false })
 }
-func (f *fakeNetwork) tunnelUp(TunnelConfig) error {
-	f.record("tunnel up")
-	f.change(func() { f.state, f.routed = tunnelState{exists: true, up: true, handshake: time.Now()}, true })
+func (f *fakeNetwork) tunnelUp(tc TunnelConfig) error {
+	f.record("tunnel up %s", tc.Server)
+	f.change(func() {
+		f.state, f.routed = tunnelState{exists: true, up: true}, false
+		if !f.silent[tc.Server] {
+			f.state.handshake = time.Now()
+		}
+	})
+	return nil
+}
+func (f *fakeNetwork) routeTunnel() error {
+	f.record("route")
+	f.change(func() { f.routed = true })
 	return nil
 }
 func (f *fakeNetwork) tunnelState() (tunnelState, error) {
@@ -148,14 +160,14 @@ func TestTheAppsAreBlockedBeforeTheTunnelStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.wg.Wait()
-	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", inPlace)
+	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up one", "route", inPlace)
 }
 
 func TestSigningInAgainAfterASignOutBlocksTheAppsFirst(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
 	m.connect()
 	m.wg.Wait()
-	expectCalls(t, "connect alone", net.take(), blocked, "ask provider", "tunnel up", inPlace)
+	expectCalls(t, "connect alone", net.take(), blocked, "ask provider", "tunnel up one", "route", inPlace)
 	if err := m.SignOut(); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +179,7 @@ func TestSigningInAgainAfterASignOutBlocksTheAppsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.wg.Wait()
-	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", inPlace)
+	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up one", "route", inPlace)
 }
 
 func TestAReconnectionDoesNotApplyRulesAlreadyInPlace(t *testing.T) {
@@ -459,4 +471,123 @@ default via 192.168.1.1 dev eth0 proto dhcp metric 100
 	if got := tunnelTables(out); len(got) != 1 || got[0] != appsTable {
 		t.Errorf("tables = %v", got)
 	}
+}
+
+// waiting starts a connection to a server that does not answer yet, in a
+// synctest bubble. The calls start after the interface is up.
+func waiting(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
+	t.Helper()
+	m, net := fakeManager(t, cfg)
+	net.silent = map[string]bool{"one": true}
+	m.connect()
+	time.Sleep(time.Second)
+	synctest.Wait()
+	if calls := net.take(); len(calls) == 0 || calls[len(calls)-1] != "tunnel up one" {
+		t.Fatalf("calls = %q", calls)
+	}
+	return m, net
+}
+
+func TestTheStateIsConnectedAndTheTunnelRoutedOnlyAfterAHandshake(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := waiting(t, oneApp())
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		expectState(t, "no handshake", m, StateConnecting)
+		if st := m.View(true).Status; st.Server != "one" || st.Attempt != 1 {
+			t.Errorf("status = %+v", st)
+		}
+		expectCalls(t, "no handshake", net.take())
+
+		net.change(func() { net.state.handshake = time.Now() })
+		time.Sleep(handshakePoll)
+		m.wg.Wait()
+		expectCalls(t, "handshake", net.take(), "route", inPlace)
+		expectState(t, "handshake", m, StateConnected)
+		if st := m.View(true).Status; st.Attempt != 0 || st.PublicIP == "" {
+			t.Errorf("status = %+v", st)
+		}
+	})
+}
+
+func TestAServerThatNeverAnswersIsNeverRouted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := waiting(t, oneApp())
+		start := time.Now().Add(-time.Second)
+		m.wg.Wait()
+		if d := time.Since(start); d != handshakeWait {
+			t.Errorf("gave up after %s", d)
+		}
+		expectCalls(t, "no answer", net.take(), "tunnel down", blocked)
+		expectState(t, "no answer", m, StateError)
+	})
+}
+
+func TestTheRulesKeepTheTunnelsDNSWhileWaitingForTheHandshake(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := waiting(t, oneApp())
+		if m.tick(time.Now(), true) {
+			t.Error("reconnects during an attempt")
+		}
+		expectCalls(t, "30 s check", net.take(), inPlace) // and no repair
+	})
+}
+
+func TestWithoutTheKillSwitchTheAppsKeepTheirOwnDNSUntilTheHandshake(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := oneApp()
+		cfg.KillSwitch = false
+		m, net := connected(t, cfg)
+		net.change(func() { net.silent = map[string]bool{"one": true} })
+		m.connect()
+		synctest.Wait()
+		const home = "apply [21001] kill switch false tunnel false"
+		expectCalls(t, "reconnection", net.take(), "ask provider", home, "tunnel up one")
+		m.tick(time.Now(), true)
+		expectCalls(t, "30 s check", net.take(), home)
+	})
+}
+
+func TestSigningOutWhileWaitingForAHandshakeRoutesNothingAndLeavesNoTunnel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := waiting(t, oneApp())
+		net.change(func() { net.state.handshake = time.Now() }) // too late
+		if err := m.SignOut(); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		time.Sleep(time.Minute)
+		expectCalls(t, "sign-out", net.take(), "remove rules", "tunnel down")
+		expectState(t, "sign-out", m, StateDisconnected)
+	})
+}
+
+func TestAStopDoesNotWaitForTheHandshake(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := waiting(t, oneApp())
+		start := time.Now()
+		m.Stop()
+		if d := time.Since(start); d != 0 {
+			t.Errorf("the stop took %s", d)
+		}
+		expectCalls(t, "stop", net.take(), blocked, "tunnel down")
+	})
+}
+
+func TestAChangeOfLocationReplacesTheAttemptThatWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := waiting(t, oneApp())
+		net.change(func() { net.servers = []TunnelConfig{{Server: "two"}} })
+		if err := m.SetLocation(Location{Country: "ch"}); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		calls := net.take()
+		if len(calls) != 4 || calls[1] != "tunnel up two" || calls[2] != "route" {
+			t.Errorf("calls = %q", calls)
+		}
+		if st := m.View(true).Status; st.State != StateConnected || st.Server != "two" {
+			t.Errorf("status = %+v", st)
+		}
+	})
 }

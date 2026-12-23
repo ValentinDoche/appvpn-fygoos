@@ -22,9 +22,8 @@ const (
 	encryptedMarkStr = "0x5c1/0xfff"
 )
 
-// tunnelUp creates the WireGuard interface, configures it and routes the
-// apps' tables through it. The address is always a /32: a shorter prefix
-// would add a route for the whole NAS and could cut it off its own network.
+// tunnelUp creates the WireGuard interface and configures it. The server is
+// asked for a handshake at once, but nothing is routed to the tunnel yet.
 func tunnelUp(tc TunnelConfig) error {
 	tunnelDown()
 	if err := run("ip", "link", "add", tunnelIf, "type", "wireguard"); err != nil {
@@ -33,8 +32,7 @@ func tunnelUp(tc TunnelConfig) error {
 	return configureTunnel(tc)
 }
 
-// configureTunnel sets the interface and the routes, whatever is already
-// there. Setting the peer again drops its session: a new handshake follows at
+// configureTunnel sets the interface, whatever is already there. Setting the peer again drops its session: a new handshake follows at
 // once, instead of up to 2 minutes later.
 func configureTunnel(tc TunnelConfig) error {
 	if err := wgSet(tunnelIf, tc.PrivateKey, tc.PeerKey, tc.PresharedKey, tc.Endpoint, encryptedMark); err != nil {
@@ -43,6 +41,9 @@ func configureTunnel(tc TunnelConfig) error {
 	return configureLink(tc)
 }
 
+// configureLink sets the address and starts the interface. The address is
+// always a /32: a shorter prefix would add a route for the whole NAS and could
+// cut it off its own network.
 func configureLink(tc TunnelConfig) error {
 	mtu := tc.MTU
 	if mtu == 0 {
@@ -51,6 +52,12 @@ func configureLink(tc TunnelConfig) error {
 	var b batch
 	b.run("ip", "addr", "replace", netip.PrefixFrom(tc.Address.Addr(), 32).String(), "dev", tunnelIf)
 	b.run("ip", "link", "set", tunnelIf, "mtu", strconv.Itoa(mtu), "up")
+	return b.err()
+}
+
+// routeTunnel leads the apps' tables to the tunnel.
+func routeTunnel() error {
+	var b batch
 	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", appsTable)
 	b.run("ip", "route", "replace", "default", "dev", tunnelIf, "table", dnsTable)
 	return b.err()
@@ -59,7 +66,12 @@ func configureLink(tc TunnelConfig) error {
 // repairTunnel puts back what the kernel dropped with the interface (its routes
 // go when it is set down). Nothing is removed first: the apps never lose the
 // routes that block them.
-func repairTunnel(tc TunnelConfig) error { return configureTunnel(tc) }
+func repairTunnel(tc TunnelConfig) error {
+	if err := configureTunnel(tc); err != nil {
+		return err
+	}
+	return routeTunnel()
+}
 
 // tunnelRouted reports whether both tables have their route to the tunnel.
 func tunnelRouted() (bool, error) {
@@ -126,6 +138,7 @@ func readLink() (tunnelState, error) {
 // liveTunnel is the tunnel in place, whatever the state shown to the user.
 type liveTunnel struct {
 	TunnelConfig
+	routed    bool      // the apps are sent to it
 	handshake time.Time // as last read, on the wall clock
 	// alive is when handshake last changed, on the monotonic clock: setting the
 	// NAS's clock does not make the tunnel look dead.

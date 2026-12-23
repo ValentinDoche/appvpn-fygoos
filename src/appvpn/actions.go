@@ -71,8 +71,8 @@ func (m *Manager) SignOut() error {
 	if err := m.storeLocked(cfg); err != nil {
 		return err
 	}
-	m.gen++
-	m.pending = false
+	m.endAttemptLocked()
+	m.attempts = 0
 	m.status, m.leak = Status{State: StateDisconnected}, nil
 	err := m.applyRulesLocked()
 	m.tunnelDownLocked()
