@@ -76,7 +76,7 @@ The server decides the status (`protection` in `GET /api/state`). It gives the d
 | --- | --- | --- | --- | --- |
 | `protected` | Protected | shield in the banner, tick in chips | green | Protected |
 | `blocked` | Apps blocked | lock | amber | Blocked |
-| `connecting` | Apps blocked | spinner in the banner, lock in chips | amber | Blocked |
+| `connecting` | Apps blocked | spinner in the banner, lock in chips. With the kill switch off the word is `exposed`: triangle, no spinner | amber | Blocked |
 | `exposed` | Apps exposed | warning triangle | solid red banner, soft red chip | Exposed |
 | `none` | No app uses the VPN | list | neutral | Not using VPN |
 | `unknown` | Status unknown | question mark | neutral | Unknown |

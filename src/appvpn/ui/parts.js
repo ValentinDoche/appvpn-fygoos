@@ -223,7 +223,7 @@ export const retryButton = '<button type="button" class="btn primary" data-actio
 export function vpnBanner(state, ui, { slim = false } = {}) {
   const s = status(state, ui), { retryAt } = state.status;
   if (ui.stale) return banner({ status: s, slim, text: stale.text, next: stale.updated(ui), action: retryButton });
-  return banner({ status: s, slim, ...say(state, ui, slim), spinning: state.status.state === "connecting" && ["warn", "bad"].includes(s.tone), next: retryAt ? countdown(retryAt) : "" });
+  return banner({ status: s, slim, ...say(state, ui, slim), spinning: state.status.state === "connecting" && s.tone === "warn", next: retryAt ? countdown(retryAt) : "" });
 }
 
 // ---------- Notices, headers, controls ----------

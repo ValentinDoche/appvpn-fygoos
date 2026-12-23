@@ -83,6 +83,7 @@ test("connecting, exposed", () => {
   const v = show("connecting-exposed");
   assert.equal(v.banner, "Apps exposed The VPN is connecting and the kill switch is off. 2 apps may use your home connection. Turn on the kill switch");
   assert.equal(tone(v), "alarm");
+  assert.doesNotMatch(v.raw.banner, /class="spin"/);
 });
 
 test("reconnecting", () => {
