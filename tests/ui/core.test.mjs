@@ -1,0 +1,108 @@
+// The order of the answers: what is shown is always the newest state.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { createStore } from "../../src/appvpn/ui/core.js";
+
+// server lets the test answer each request when it wants.
+function server(options = {}) {
+  const requests = [];
+  const fetch = (path, { method = "GET", signal }) => new Promise((resolve, reject) => {
+    const answer = (status, body) => resolve({ ok: status === 200, status, json: async () => body });
+    signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    requests.push({ path, method, signal, answer, fail: () => reject(new TypeError("network")) });
+  });
+  const store = createStore({ fetch, changed() {}, ...options });
+  return { store, requests };
+}
+
+test("only one read at a time: the newer replaces the older", async () => {
+  const { store, requests } = server();
+  const first = store.refresh(), second = store.refresh();
+  assert.ok(requests[0].signal.aborted);
+  requests[1].answer(200, { n: 2 });
+  await Promise.all([first, second]);
+  assert.equal(store.state.n, 2);
+  assert.equal(store.ui.loadFailed, false);
+});
+
+test("a read from before a change never replaces its answer", async () => {
+  const { store, requests } = server();
+  const read = store.refresh(), change = store.change("apps", {});
+  assert.equal(store.ui.busy, true);
+  requests[1].answer(200, { n: "new" });
+  assert.equal(await change, true);
+  requests[0].answer(200, { n: "old" });
+  await read;
+  assert.equal(store.state.n, "new");
+  assert.equal(store.ui.busy, false);
+});
+
+test("a read started during a change and answered after it is dropped", async () => {
+  const { store, requests } = server();
+  const change = store.change("apps", {}), read = store.refresh();
+  requests[0].answer(200, { n: "new" });
+  await change;
+  requests[1].answer(200, { n: "old" });
+  await read;
+  assert.equal(store.state.n, "new");
+});
+
+test("the answer to an older change does not hide the newer one", async () => {
+  const { store, requests } = server();
+  const leaktest = store.change("leaktest"), options = store.change("options", {});
+  assert.deepEqual([store.ui.testing, store.ui.busy], [true, true]);
+  requests[1].answer(200, { n: "options" });
+  await options;
+  assert.deepEqual([store.ui.testing, store.ui.busy], [true, false]);
+  requests[0].answer(200, { n: "leaktest" });
+  await leaktest;
+  assert.equal(store.state.n, "options");
+  await new Promise((done) => setTimeout(done, 5));
+  assert.equal(requests.length, 3, "the state is read again");
+});
+
+test("a refused change gives its sentence, code and delay", async () => {
+  const { store, requests } = server();
+  const refusal = { error: "No.", code: "rate_limited", retryAfter: 60 };
+  const change = store.change("signin", {});
+  requests[0].answer(400, refusal);
+  assert.equal(await change, false);
+  assert.deepEqual([store.ui.error, store.ui.errorCode, store.ui.busy], ["No.", "rate_limited", false]);
+  const send = store.send("signin", {});
+  requests.at(-1).answer(400, refusal);
+  await assert.rejects(send, { message: "No.", code: "rate_limited", retryAfter: 60, status: 400 });
+});
+
+test("three reads in a row without an answer make the state stale, one answer is enough to trust it", async () => {
+  const { store, requests } = server();
+  const read = async (reply) => { const r = store.refresh(); reply(requests.at(-1)); await r; };
+  await read((r) => r.fail());
+  assert.equal(store.ui.loadFailed, true);
+  await read((r) => r.answer(200, { n: 1 }));
+  assert.equal(store.ui.loadFailed, false);
+  for (const stale of [false, false, true]) {
+    await read((r) => r.fail());
+    assert.equal(store.ui.stale, stale);
+  }
+  assert.equal(store.state.n, 1);
+  await read((r) => r.answer(200, { n: 2 }));
+  assert.equal(store.ui.stale, false);
+});
+
+test("a read that never ends counts as no answer", async () => {
+  const { store } = server({ readTimeout: 5 });
+  await store.refresh();
+  assert.equal(store.ui.loadFailed, true);
+});
+
+test("a refused read forgets the state", async () => {
+  const { store, requests } = server();
+  let read = store.refresh();
+  requests[0].answer(200, { n: 1 });
+  await read;
+  read = store.refresh();
+  requests[1].answer(403, { error: "Open App VPN from the FygoOS desktop, as an admin." });
+  await read;
+  assert.deepEqual([store.state, store.ui.forbidden], [null, true]);
+});

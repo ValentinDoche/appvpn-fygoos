@@ -28,6 +28,10 @@ jobs:
         working-directory: src
         run: go vet ./... && go test ./...
 
+      # With the Node of the runner. The files are modules without a package.json.
+      - name: Window tests
+        run: node --test "tests/ui/*.test.mjs"
+
       - name: Known vulnerabilities
         working-directory: src
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
