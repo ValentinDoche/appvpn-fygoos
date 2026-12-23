@@ -42,6 +42,8 @@ func TestMain(m *testing.M) {
 	case "traffic":
 		tag, _ := strconv.Atoi(os.Args[1])
 		sendTraffic(tag)
+	case "close":
+		closeConnections(os.Args[1], os.Args[2], os.Args[3])
 	case "wgserver":
 		port, _ := strconv.ParseUint(os.Args[1], 10, 16)
 		private, _ := hex.DecodeString(os.Args[2])
