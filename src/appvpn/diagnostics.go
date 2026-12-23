@@ -251,9 +251,16 @@ func (s *scrubber) addKeys(tc TunnelConfig) {
 	}
 }
 
+// literalPattern matches this text. A pattern must be valid UTF-8,
+// the text of a file or of the log may not be: each wrong byte is replaced by
+// U+FFFD, which matches any wrong byte.
+func literalPattern(flags, text string) *regexp.Regexp {
+	return regexp.MustCompile(flags + regexp.QuoteMeta(string([]rune(text))))
+}
+
 func (s *scrubber) addSecret(text string) {
 	if text != "" {
-		s.secrets = append(s.secrets, regexp.MustCompile(regexp.QuoteMeta(text)))
+		s.secrets = append(s.secrets, literalPattern("", text))
 	}
 }
 
@@ -265,7 +272,7 @@ func (s *scrubber) addHost(endpoint string) string {
 		host = h
 	}
 	if _, err := netip.ParseAddr(host); err != nil && host != "" {
-		s.hosts = append(s.hosts, regexp.MustCompile(`(?i)`+regexp.QuoteMeta(host)))
+		s.hosts = append(s.hosts, literalPattern(`(?i)`, host))
 	}
 	return host
 }

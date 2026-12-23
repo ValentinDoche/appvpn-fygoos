@@ -170,6 +170,45 @@ func TestTheServerOfAFileThatIsNowRefusedIsHidden(t *testing.T) {
 	}
 }
 
+// brokenTexts are not valid UTF-8, or look like a regular expression.
+var brokenTexts = []string{"\xff", "\xff\xfe.example", "vpn\xc3.example", "\xed\xa0\x80h", "a\x00b", "(", "+*", `\`, `\Q\E`, "a{1001}", "(?", "\ufffd"}
+
+func TestTextThatIsNotUTF8IsHiddenToo(t *testing.T) {
+	for _, bad := range brokenTexts {
+		fromFile, fromTunnel, token := defaultConfig(), canaryTunnel(), defaultConfig()
+		fromFile.Conf = "[Interface]\n[Peer]\nEndpoint=" + bad + ":1\n"
+		fromTunnel.Server = bad
+		token.Token = bad
+		for name, s := range map[string]*scrubber{
+			"file":   newScrubber(fromFile, TunnelConfig{}, "", "", nil),
+			"tunnel": newScrubber(defaultConfig(), fromTunnel, "", "", nil),
+			"token":  newScrubber(token, TunnelConfig{}, "", "", nil),
+			"log":    newScrubber(defaultConfig(), TunnelConfig{}, "", "", []string{"no answer from " + bad + " after the repair"}),
+		} {
+			want := "at <vpn-server> now"
+			if name == "token" {
+				want = "at <secret> now"
+			}
+			if got := s.scrub("at " + bad + " now"); got != want {
+				t.Errorf("%s, %q: %q", name, bad, got)
+			}
+		}
+	}
+}
+
+func FuzzNewScrubber(f *testing.F) {
+	for _, bad := range brokenTexts {
+		f.Add(bad, bad, "connected to "+bad+" ("+bad+")")
+	}
+	f.Add(canaryToken, canaryHost+":51820", canaryLog())
+	f.Fuzz(func(t *testing.T, token, endpoint, line string) {
+		cfg, tunnel := defaultConfig(), canaryTunnel()
+		cfg.Token, tunnel.Server = token, endpoint
+		cfg.Conf = "[Interface]\nPrivateKey=" + token + "\n[Peer]\nEndpoint=" + endpoint
+		newScrubber(cfg, tunnel, endpoint, token, strings.Split(line, "\n")).scrub(line)
+	})
+}
+
 func TestTheDiagnosticsShowTheAgeOfTheLastHandshake(t *testing.T) {
 	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 	for want, at := range map[string]time.Time{
