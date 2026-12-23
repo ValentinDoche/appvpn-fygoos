@@ -162,6 +162,14 @@ func TestOnlyTheServersOfNordVPNAreShown(t *testing.T) {
 	}
 }
 
+func TestTheServerOfAFileThatIsNowRefusedIsHidden(t *testing.T) {
+	cfg := canaryConfig()
+	cfg.Conf += "[Peer]\n"
+	if got := scrubbed(cfg, "", "", "at "+canaryHost); got != "at <vpn-server>" {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestTheDiagnosticsShowTheAgeOfTheLastHandshake(t *testing.T) {
 	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 	for want, at := range map[string]time.Time{

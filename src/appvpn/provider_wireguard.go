@@ -109,8 +109,13 @@ func splitEndpoint(endpoint string) (host string, port uint16, err error) {
 	if err != nil || n == 0 {
 		return "", 0, errBadEndpoint
 	}
-	if ip, err := netip.ParseAddr(host); err == nil && !ip.Unmap().Is4() {
-		return "", 0, errEndpointIPv6
+	if ip, err := netip.ParseAddr(host); err == nil {
+		switch ip = ip.Unmap(); {
+		case checkHost(ip) != nil:
+			return "", 0, errBadEndpoint
+		case !ip.Is4():
+			return "", 0, errEndpointIPv6
+		}
 	}
 	return host, uint16(n), nil
 }
@@ -119,11 +124,14 @@ func splitEndpoint(endpoint string) (host string, port uint16, err error) {
 // PublicKey, PresharedKey, Endpoint. App VPN does the routing itself, so
 // AllowedIPs and the prefix length of Address are ignored: "/24" would send
 // the whole NAS's traffic for that network into the tunnel. Address and DNS
-// may be lists and may be repeated: the first IPv4 one counts.
+// may be lists and may be repeated: the first IPv4 one counts. A second [Peer]
+// is refused, even without a key: its Endpoint would replace the first one. The
+// endpoint is returned with an error too, as far as it was read.
 func parseWireGuard(text string) (TunnelConfig, string, error) {
 	var tc TunnelConfig
 	var endpoint, section string
 	wireGuard := false // it has one of our sections
+	peers := 0
 	sc := bufio.NewScanner(strings.NewReader(strings.TrimPrefix(text, "\ufeff")))
 	for sc.Scan() {
 		line := sc.Text()
@@ -137,6 +145,12 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 		if strings.HasPrefix(line, "[") {
 			section = strings.ToLower(strings.Trim(line, "[] "))
 			wireGuard = wireGuard || section == "interface" || section == "peer"
+			if section == "peer" {
+				peers++
+			}
+			if peers > 1 {
+				return tc, endpoint, errManyPeers
+			}
 			continue
 		}
 		key, value, ok := strings.Cut(line, "=")
@@ -162,7 +176,7 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 			}
 		case "peer.publickey":
 			if tc.PeerKey != nil {
-				return tc, "", errManyPeers
+				return tc, endpoint, errManyPeers
 			}
 			tc.PeerKey, err = decodeKey(value)
 		case "peer.presharedkey":
@@ -171,18 +185,18 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 			endpoint = value
 		}
 		if err != nil {
-			return tc, "", fmt.Errorf("%s: %w", key, err)
+			return tc, endpoint, fmt.Errorf("%s: %w", key, err)
 		}
 	}
 	switch {
 	case sc.Err() != nil || !wireGuard: // or a line far too long
-		return tc, "", errNotWireGuard
+		return tc, endpoint, errNotWireGuard
 	case tc.PrivateKey == nil:
-		return tc, "", errNoPrivateKey
+		return tc, endpoint, errNoPrivateKey
 	case !tc.Address.IsValid():
-		return tc, "", errNoAddress
+		return tc, endpoint, errNoAddress
 	case tc.PeerKey == nil:
-		return tc, "", errNoPeer
+		return tc, endpoint, errNoPeer
 	case endpoint == "":
 		return tc, "", errNoEndpoint
 	}

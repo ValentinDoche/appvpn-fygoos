@@ -70,6 +70,83 @@ func TestParseWireGuardRejectsIncompleteFiles(t *testing.T) {
 	}
 }
 
+func TestASecondPeerIsRefusedEvenWithoutAKey(t *testing.T) {
+	for name, second := range map[string]string{
+		"empty": "[Peer]\n", "endpoint only": "[Peer]\nEndpoint=198.51.100.9:51820\n", "other case": "  [ PEER ]\nEndpoint=198.51.100.9:1\n",
+		"after another section": "[Interface]\n[Peer]\nEndpoint=198.51.100.9:1\n", "with a key": "[Peer]\nPublicKey=" + testPeer + "\n",
+	} {
+		for order, conf := range map[string]string{"last": sampleConf + second, "first": second + sampleConf} {
+			if _, _, err := parseWireGuard(conf); !errors.Is(err, errManyPeers) {
+				t.Errorf("%s, %s: err = %v, want errManyPeers", name, order, err)
+			}
+		}
+	}
+	// A second key in the only section too.
+	if _, _, err := parseWireGuard(sampleConf + "PublicKey=" + testPeer + "\n"); !errors.Is(err, errManyPeers) {
+		t.Errorf("two keys: err = %v, want errManyPeers", err)
+	}
+}
+
+func TestAnEndpointThatIsNotAServerIsRefused(t *testing.T) {
+	for endpoint, want := range map[string]error{
+		"0.0.0.0:51820": errBadEndpoint, "[::]:51820": errBadEndpoint, "[::ffff:0.0.0.0]:51820": errBadEndpoint,
+		"127.0.0.1:51820": errBadEndpoint, "127.8.9.10:51820": errBadEndpoint, "[::1]:51820": errBadEndpoint,
+		"[::ffff:127.0.0.1]:51820": errBadEndpoint, "224.0.0.1:51820": errBadEndpoint, "239.1.2.3:51820": errBadEndpoint,
+		"[ff02::1]:51820": errBadEndpoint, "255.255.255.255:51820": errBadEndpoint,
+		"203.0.113.7:0": errBadEndpoint, "vpn.example:0": errBadEndpoint, "vpn.example:00": errBadEndpoint,
+		"[2001:db8::1]:51820": errEndpointIPv6,
+		"203.0.113.7:51820":   nil, "[::ffff:203.0.113.7]:51820": nil, "192.168.1.9:51820": nil, "vpn.example:51820": nil, "vpn-1.example.:1": nil,
+	} {
+		conf := strings.Replace(sampleConf, "203.0.113.7:51820", endpoint, 1)
+		if err := (wireGuardFile{}).Verify(context.Background(), Credentials{Conf: conf}); !errors.Is(err, want) {
+			t.Errorf("%s: err = %v, want %v", endpoint, err, want)
+		}
+	}
+}
+
+// dnsServer answers every query for an IPv4 address with this one.
+func dnsServer(t *testing.T, ip [4]byte) *net.Resolver {
+	t.Helper()
+	pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, from, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			end := 12 // of the question: its name, type and class
+			for end < n && buf[end] != 0 {
+				end += int(buf[end]) + 1
+			}
+			end += 5
+			if end > n {
+				continue
+			}
+			// Same id, a recursive answer, one question, one record.
+			reply := append([]byte{buf[0], buf[1], 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0}, buf[12:end]...)
+			reply = append(reply, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4)
+			pc.WriteTo(append(reply, ip[:]...), from)
+		}
+	}()
+	return &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "udp4", pc.LocalAddr().String())
+	}}
+}
+
+func TestAServerNameIsLookedUp(t *testing.T) {
+	w := wireGuardFile{resolver: dnsServer(t, [4]byte{198, 51, 100, 9})}
+	conf := strings.Replace(sampleConf, "203.0.113.7", "vpn.example", 1)
+	list, err := w.Tunnels(context.Background(), Credentials{Conf: conf}, Location{}, nil)
+	if err != nil || len(list) != 1 || list[0].Endpoint.String() != "198.51.100.9:51820" || list[0].Server != "vpn.example" {
+		t.Errorf("servers %v, err %v", serverNames(list), err)
+	}
+}
+
 func TestWireGuardTunnelUsesTheEndpointIP(t *testing.T) {
 	w := wireGuardFile{resolver: net.DefaultResolver}
 	list, err := w.Tunnels(context.Background(), Credentials{Conf: sampleConf}, Location{}, nil)

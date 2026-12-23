@@ -44,6 +44,8 @@ func wireGuardSeeds() []string {
 		key + address + peer + "Endpoint=h:-1", key + address + peer + "Endpoint=[fd00::1]:1",
 		key + address + peer + "Endpoint=[::ffff:1.2.3.4]:1", key + address + peer + "Endpoint=[::ffff:1.2.3.4%eth0]:1",
 		key + address + peer + "Endpoint=[fe80::1%eth0]:1", key + address + peer + "Endpoint=1.2.3.4:5:6",
+		// A second peer without a key.
+		valid + "[Peer]\nEndpoint=9.9.9.9:1\n", "[Peer]\nEndpoint=9.9.9.9:1\n" + valid, valid + "[Interface]\n[ PEER ]\n",
 		// Forms of the text.
 		"\ufeff" + strings.ReplaceAll(sampleConf, "\n", "\r\n"), "\ufeff\ufeff" + valid, strings.ReplaceAll(valid, "\n", "\r"),
 		strings.ToUpper(key) + address, strings.ReplaceAll(valid, "=", " \t=\t "), "  [ interface ]  \n" + valid, "[[peer]]\n" + valid,
@@ -60,7 +62,11 @@ func wireGuardSeeds() []string {
 		confWith("Address=" + strings.Repeat("1,", 30<<10) + "10.2.0.2"), valid + strings.Repeat("DNS=fd00::1,\n", 256<<10/13),
 	}
 	for _, a := range []string{"127.0.0.1", "0.0.0.0", "224.0.0.1", "239.1.2.3", "255.255.255.255"} {
-		seeds = append(seeds, confWith("Address="+a+"/32"), confWith("Address=10.2.0.2/32\nDNS="+a))
+		seeds = append(seeds, key+address+peer+"Endpoint="+a+":51820", key+address+peer+"Endpoint=[::ffff:"+a+"]:51820",
+			confWith("Address="+a+"/32"), confWith("Address=10.2.0.2/32\nDNS="+a))
+	}
+	for _, a := range []string{"::", "::1", "ff02::1"} {
+		seeds = append(seeds, key+address+peer+"Endpoint=["+a+"]:51820")
 	}
 	for _, mtu := range []string{"0", "1279", "1280", "1420", "1500", "1501", "-1380", "+1380", "99999999999999999999", "0x578", "\u0661\u0663\u0668\u0660"} {
 		seeds = append(seeds, confWith("Address=10.2.0.2/32\nMTU="+mtu))
@@ -125,18 +131,39 @@ func checkWireGuardFile(t *testing.T, conf string) bool {
 		return false
 	}
 
+	if n := peerSections(conf); n != 1 {
+		t.Errorf("%d [Peer] sections accepted", n)
+	}
 	host, port, err := splitEndpoint(endpoint)
 	if err != nil || host == "" || port == 0 {
 		t.Errorf("endpoint %q: host %q, port %d, err %v", endpoint, host, port, err)
 	}
-	if _, err := netip.ParseAddr(host); err != nil {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
 		return true // a name: no DNS query in a test
+	}
+	if !isHost(addr.Unmap()) {
+		t.Errorf("endpoint %q accepted", endpoint)
 	}
 	list, err := wireGuardFile{}.Tunnels(context.Background(), Credentials{Conf: conf}, Location{}, nil)
 	if err != nil || len(list) != 1 || !list[0].Endpoint.Addr().Is4() || list[0].Endpoint.Port() != port {
 		t.Errorf("endpoint %q: tunnels to %v, err %v", endpoint, serverNames(list), err)
 	}
 	return true
+}
+
+// peerSections counts them on its own, not with the parser, which is tested here.
+func peerSections(conf string) int {
+	n := 0
+	for _, line := range strings.Split(strings.TrimPrefix(conf, "\ufeff"), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		line, _, _ = strings.Cut(line, ";")
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") && strings.ToLower(strings.Trim(line, "[] ")) == "peer" {
+			n++
+		}
+	}
+	return n
 }
 
 // isHost says it on its own, not with checkHost, which is tested here.
