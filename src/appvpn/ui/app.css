@@ -188,7 +188,7 @@ dd svg { vertical-align: -3px; margin-right: var(--g-s); }
 /* Single choice: role="radiogroup" on .list, a <label> around a radio input .sr for each .item (countries) or .option (cities).
    The chosen country has a tick (16), the other rows keep its place. */
 .cols > .card > .list { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; }
-.item { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 42px; padding: 0 12px; border: 0; border-radius: var(--r-s); text-align: left; background: transparent; }
+.item { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 42px; padding: 0 12px; border-radius: var(--r-s); }
 .item .code { width: 28px; flex-shrink: 0; display: flex; font-size: var(--f-xs); font-weight: 700; color: var(--muted); }
 .item:hover { background: var(--chip); }
 .item:has(:checked) { background: var(--sel); font-weight: 600; }
@@ -196,7 +196,7 @@ dd svg { vertical-align: -3px; margin-right: var(--g-s); }
 label.item:not(:has(:checked))::after { content: ""; width: 16px; flex-shrink: 0; }
 .item .small { font-weight: 400; }
 .cols > .card > .options { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--g-s); scrollbar-width: thin; }
-.option { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 52px; padding: 0 16px; border: 1px solid var(--control); border-radius: var(--r-m); text-align: left; background: var(--card); }
+.option { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 52px; padding: 0 16px; border: 1px solid var(--control); border-radius: var(--r-m); background: var(--card); }
 .option b { flex-grow: 1; }
 label.option:hover { border-color: var(--muted); }
 .option:has(:checked), label.option:has(:checked):hover { border: 2px solid var(--accent); padding: 0 15px; }
