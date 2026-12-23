@@ -14,7 +14,7 @@ function connection(state, ui) {
     : on ? place(st) || st.server
       : chosenPlace(state, ui) || (state.country ? state.city : "Recommended server");
   const link = file ? '<a class="link" href="#settings" data-key="replace-file">Replace file</a>' : '<a class="link" href="#location" data-key="change-location">Change location</a>';
-  return `<div class="row"><h2 class="lbl">Connection</h2>${link}</div><p class="place">${title ? esc(title) : NONE}</p><dl>` +
+  return `<div class="row"><h2 class="lbl">Connection</h2>${link}</div><p class="place cut"${title ? ` title="${esc(title)}">${esc(title)}` : ">" + NONE}</p><dl>` +
     `<dt>VPN IP address</dt><dd class="num">${on && st.publicIP ? esc(st.publicIP) : NONE}</dd>` +
     `<dt>${file ? "Server address" : "Server"}</dt><dd>${on ? esc(st.server) : isConnecting(state) ? esc(trying(st, file)) : NONE}</dd>` +
     `<dt>Connected for</dt><dd>${on ? since(st.since) : NONE}</dd></dl>`;
@@ -112,7 +112,7 @@ function leakCard(state, ui) {
   const label = testing ? "Testing…" : v.result || v.again ? "Run again" : "Run test";
   const cannot = testing || v.cannot || !isOn(state) || off(ui);
   return `<div class="row"><h2 class="lbl">Leak test</h2><div class="grow"></div>` +
-    (v.result ? `<span class="muted small">Tested with ${esc(v.result.app)}, ${agoTime(v.result.at)}</span>` : "") +
+    (v.result ? `<span class="tested muted small"><span class="cut" title="${esc(v.result.app)}">Tested with ${esc(v.result.app)}</span><span>, ${agoTime(v.result.at)}</span></span>` : "") +
     `<button type="button" class="link" data-action="leaktest" data-key="leaktest"${cannot ? " disabled" : ""}>${label}</button></div>` +
     `<p class="verdict${v.tone ? " " + v.tone : ""}"${v.live ? ' data-live="polite"' : ""}>${v.icon ? icon(v.icon, 20) : ""}${v.title}</p>` +
     (v.text ? `<p class="muted">${esc(v.text)}</p>` : "") + (v.action ? `<div>${v.action}</div>` : "") +

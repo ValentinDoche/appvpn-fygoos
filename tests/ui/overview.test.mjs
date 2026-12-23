@@ -231,6 +231,12 @@ test("WireGuard file", () => {
   assert.match(show("wireguard", { protection: "blocked", status: { state: "error", code: "invalid_file", error: "Bad." } }).banner, /Bad\. Replace file$/);
 });
 
+test("long names are cut, with the whole name in a title", () => {
+  const file = "a".repeat(59) + ".conf", app = "b".repeat(41);
+  assert.ok(show("wireguard", { account: { fileName: file } }).raw.connection.includes(`<p class="place cut" title="${file}">${file}</p>`));
+  assert.ok(show("leak-passed", { leak: { app } }).raw.leak.includes(`<span class="cut" title="${app}">Tested with ${app}</span>`));
+});
+
 test("the token end is not on this page, and the server never in the banner", () => {
   for (const name of stateNames.filter((n) => n !== "signed-out" && readState(n).signedIn)) {
     const v = show(name), { account, status } = readState(name);

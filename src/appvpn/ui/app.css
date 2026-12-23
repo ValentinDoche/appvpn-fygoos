@@ -35,6 +35,8 @@ svg { flex-shrink: 0; }
 .muted { color: var(--muted); }
 .small { font-size: var(--f-s); }
 .grow { flex-grow: 1; }
+/* One line. The element has a title with the whole text. */
+.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .num { font-variant-numeric: tabular-nums; }
 /* Read by screen readers only. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -149,7 +151,9 @@ svg { flex-shrink: 0; }
 /* Overview: the banner, then the 2x2 grid of the canvas (Connection, Speed, Apps, Leak test). */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--g-l); }
 .grid2 > .card { padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-s); min-height: 0; overflow: hidden; }
-.grid2 .lbl { line-height: 24px; }
+.grid2 .lbl { line-height: 24px; white-space: nowrap; }
+/* A long name is cut, the time stays. */
+.tested { min-width: 0; display: flex; white-space: nowrap; }
 .place { font-size: var(--f-2xl); line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
 /* No row gap: the line height spaces the rows, and a link in a row does not change it. */
 dl { margin: 0; display: grid; grid-template-columns: 140px minmax(0, 1fr); line-height: 24px; }
