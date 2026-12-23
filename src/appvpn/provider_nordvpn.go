@@ -218,37 +218,19 @@ func (n *nordVPN) locationIDs(ctx context.Context, loc Location) (country, city 
 	return 0, 0, fmt.Errorf("country %s: %w", loc.Country, ErrNoServer)
 }
 
-// pickNordServer returns the first usable server, in NordVPN's order.
-func pickNordServer(list []nordServer, avoid string) (nordServer, error) {
-	for _, s := range list {
-		if s.Hostname == avoid || s.publicKey() == "" || (s.Status != "" && s.Status != "online") {
-			continue
-		}
-		return s, nil
-	}
-	return nordServer{}, ErrNoServer
-}
-
-func (n *nordVPN) Tunnel(ctx context.Context, c Credentials, loc Location, avoid string) (TunnelConfig, error) {
-	key, err := n.privateKey(ctx, c.Token)
-	if err != nil {
-		return TunnelConfig{}, err
-	}
-	list, err := n.servers(ctx, loc)
-	if err != nil {
-		return TunnelConfig{}, err
-	}
-	s, err := pickNordServer(list, avoid)
-	if err != nil {
-		return TunnelConfig{}, err
+// tunnel is the configuration for this server, false when it cannot be used:
+// offline, no WireGuard key or no IPv4 address.
+func (s nordServer) tunnel(key []byte) (TunnelConfig, bool) {
+	if s.Status != "" && s.Status != "online" {
+		return TunnelConfig{}, false
 	}
 	peer, err := decodeKey(s.publicKey())
 	if err != nil {
-		return TunnelConfig{}, fmt.Errorf("server %s: %w", s.Hostname, err)
+		return TunnelConfig{}, false
 	}
 	ip, err := netip.ParseAddr(s.Station)
 	if err != nil || !ip.Is4() {
-		return TunnelConfig{}, fmt.Errorf("server %s address %q: %w", s.Hostname, s.Station, ErrNoServer)
+		return TunnelConfig{}, false
 	}
 	country, city := s.place()
 	return TunnelConfig{
@@ -257,5 +239,33 @@ func (n *nordVPN) Tunnel(ctx context.Context, c Credentials, loc Location, avoid
 		Address:  netip.MustParsePrefix(nordAddress),
 		DNS:      netip.MustParseAddr(nordDNS),
 		Server:   s.Hostname, Country: country, City: city,
-	}, nil
+	}, true
+}
+
+// Tunnels asks for the key and the recommendations once, for all candidates.
+func (n *nordVPN) Tunnels(ctx context.Context, c Credentials, loc Location, failed []string) ([]TunnelConfig, error) {
+	key, err := n.privateKey(ctx, c.Token)
+	if err != nil {
+		return nil, err
+	}
+	servers, err := n.servers(ctx, loc)
+	if err != nil {
+		return nil, err
+	}
+	var list []TunnelConfig
+	for _, s := range servers {
+		if tc, ok := s.tunnel(key); ok {
+			list = append(list, tc)
+		}
+	}
+	if len(list) == 0 {
+		return nil, fmt.Errorf("NordVPN: %w", ErrNoServer)
+	}
+	// Order before the cut: servers that did not fail may be further down.
+	list = orderCandidates(list, failed)
+	return list[:min(len(list), maxCandidates)], nil
+}
+
+func (n *nordVPN) Tunnel(ctx context.Context, c Credentials, loc Location, avoid string) (TunnelConfig, error) {
+	return firstTunnel(n.Tunnels(ctx, c, loc, []string{avoid}))
 }
