@@ -4,6 +4,7 @@ package appvpn
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const testPrefix = "/app/appvpn"
@@ -288,6 +290,15 @@ func TestAppTitlesAreTranslatedFromI18n(t *testing.T) {
 	for name, want := range map[string]string{"a": "Tailscale", "b": "b", "c": "Sonarr", "d": "d"} {
 		if got := appTitle(filepath.Join(dir, name), name); got != want {
 			t.Errorf("%s: title %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestARateLimitIsExplainedToTheUser(t *testing.T) {
+	err := fmt.Errorf("NordVPN: %w", &rateLimitError{time.Minute})
+	for _, text := range []string{actionMessage(err), userMessage(err)} {
+		if !strings.HasPrefix(text, "The provider asks to wait") {
+			t.Errorf("message %q", text)
 		}
 	}
 }

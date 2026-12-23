@@ -150,6 +150,8 @@ func actionMessage(err error) string {
 	switch {
 	case errors.Is(err, ErrBadCredentials):
 		return "The provider refused these credentials."
+	case errors.Is(err, ErrRateLimited):
+		return "The provider asks to wait. Try again in a few minutes."
 	case errors.Is(err, ErrProviderDown):
 		return "Cannot reach the provider. Check the NAS's internet connection."
 	case errors.Is(err, ErrInvalidWireGuard):
