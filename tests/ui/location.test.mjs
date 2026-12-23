@@ -223,3 +223,12 @@ test("an answer about another provider that comes late is ignored", async () => 
     }
   }
 });
+
+test("the names of the file and of the provider are escaped", () => {
+  const evil = "<img src=x>", state = readState("wireguard");
+  for (const account of [{ fileName: evil }, {}]) {
+    const html = view({ ...state, providerName: evil, account, status: { ...state.status, server: evil, publicIP: evil } }, newUI());
+    assert.doesNotMatch(html, /<img/);
+    assert.equal(html.match(/&lt;img src=x&gt;/g).length, account.fileName ? 5 : 4); // header, card, server, address
+  }
+});
