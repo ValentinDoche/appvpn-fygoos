@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"time"
 )
 
 // Request bodies of the POST actions.
@@ -102,7 +103,7 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 	return diagnostics{
 		Version: m.version,
 		State:   status.State, Provider: cfg.Provider, Server: status.Server,
-		Attempt: status.Attempt, RetryAt: status.RetryAt,
+		Attempt: status.Attempt, RetryAt: status.RetryAt, Handshake: ago(status.Handshake, time.Now()),
 		KillSwitch: cfg.KillSwitch, IPv6Blocked: cfg.ipv6Blocked(), RulesFailed: rulesFailed,
 		Apps: slices.Clone(cfg.Apps), Network: networkState(run), Log: lines,
 	}.text(newScrubber(cfg, tunnel, status.DNS, homeIP, lines))

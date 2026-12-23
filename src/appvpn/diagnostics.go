@@ -29,6 +29,7 @@ type diagnostics struct {
 	Server      string
 	Attempt     int       // since the last success, 0 when connected
 	RetryAt     time.Time // of the next connection, after an error
+	Handshake   string    // age of the last one, "" when there is no tunnel
 	KillSwitch  bool
 	IPv6Blocked bool
 	RulesFailed bool
@@ -54,6 +55,7 @@ func (d diagnostics) text(s *scrubber) string {
 	if !d.RetryAt.IsZero() {
 		fmt.Fprintf(&b, "Next attempt: %s\n", d.RetryAt.Format("2006/01/02 15:04:05")) // as in the log
 	}
+	fmt.Fprintf(&b, "Last handshake: %s\n", orNone(d.Handshake))
 	fmt.Fprintf(&b, "Kill switch: %s\nIPv6 blocked: %s\nRules failed: %s\n", yesNo(d.KillSwitch), yesNo(d.IPv6Blocked), yesNo(d.RulesFailed))
 	fmt.Fprintf(&b, "Apps: %s\n", orNone(strings.Join(d.Apps, ", ")))
 	for _, r := range d.Network {
@@ -61,6 +63,14 @@ func (d diagnostics) text(s *scrubber) string {
 	}
 	fmt.Fprintf(&b, "\nLast %d log lines\n%s\n", len(d.Log), strings.Join(d.Log, "\n"))
 	return s.scrub(b.String())
+}
+
+// ago is the age of a time read on the wall clock, "" for none.
+func ago(t, now time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return max(now.Sub(t), 0).Round(time.Second).String() + " ago"
 }
 
 func orNone(s string) string {
