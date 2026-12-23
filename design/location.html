@@ -54,7 +54,7 @@
           <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Strasbourg</b><span class="muted small">24 servers</span></button>
           <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Lyon</b><span class="muted small">31 servers</span></button>
         </div>
-        <p class="muted small">Your apps are blocked for a few seconds during the change.</p>
+        <p class="muted small">Your apps have no internet access while the VPN changes location.</p>
         <button type="button" class="btn primary lg">Connect to France, Marseille</button></section>
         </div>
       </div>
@@ -138,7 +138,7 @@
           <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Strasbourg</b><span class="muted small">24 servers</span></button>
           <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Lyon</b><span class="muted small">31 servers</span></button>
         </div>
-        <p class="muted small">Your apps are blocked for a few seconds during the change.</p>
+        <p class="muted small">Your apps have no internet access while the VPN changes location.</p>
         <button type="button" class="btn primary lg">Connect to France, Marseille</button></section>
         </div>
       </div>
@@ -172,7 +172,7 @@
           <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Strasbourg</b><span class="muted small">24 servers</span></button>
           <button type="button" class="option" role="radio" aria-checked="false" tabindex="-1"><span class="radio" aria-hidden="true"></span><b>Lyon</b><span class="muted small">31 servers</span></button>
         </div>
-        <p class="muted small">Your apps are blocked for a few seconds during the change.</p>
+        <p class="muted small">Your apps have no internet access while the VPN changes location.</p>
         <button type="button" class="btn primary lg">Connect to France, Marseille</button></section>
         </div>
       </div>
@@ -192,16 +192,16 @@
     </nav>
     <div class="main">
       <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">WireGuard file</span></header>
-      <div class="content ">
+      <div class="content">
         <section class="card filecard">
-          <div class="head"><span class="mono" aria-hidden="true">WG</span><div class="grow"><b>office-paris.conf</b><span class="muted">WireGuard file</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain">Replace file</label></div>
+          <div class="head"><span class="mono" aria-hidden="true">WG</span><div class="grow"><b>office-fr.conf</b><span class="muted">WireGuard file</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain">Replace file</label></div>
           <dl><dt>Server address</dt><dd class="num">203.0.113.80, port 51820</dd><dt>VPN IP address</dt><dd class="num">203.0.113.24</dd></dl>
-          <p class="muted">Your file sets the location. To use another one, replace the file.</p>
+          <p class="muted">Your WireGuard file sets the location. To change it, replace the file.</p>
         </section>
       </div>
     </div>
   </div>
 </main>
-<p class="mocknote">Notes for developers. Both lists are single choices: <code>role="radiogroup"</code> with <code>role="radio"</code> and <code>aria-checked</code>. One Tab stop per list, arrow keys move and select, Space selects. Choosing changes nothing until Connect. Disable Connect when the choice is the current location. The line about blocked apps is true with the kill switch on; with it off, write "Your apps may use your home connection for a few seconds during the change." "Replace file" opens the dialog in <code>dialogs.html#state=replace-file</code>. The file name needs a new stored field: today only the content is kept.</p>
+<p class="mocknote">Notes for developers. Both lists are single choices: <code>role="radiogroup"</code> with <code>role="radio"</code> and <code>aria-checked</code>. One Tab stop per list, arrow keys move and select, Space selects. Choosing changes nothing until Connect. Disable Connect when the choice is the current location. With the kill switch off, the line above Connect is "Your apps may use your home connection while the VPN changes location." When the countries can't load and the VPN is not connected, the sentence is "NordVPN did not answer. Check the internet connection of your NAS, then try again." "Replace file" opens the dialog in <code>dialogs.html#state=replace-file</code>. The file name and the port need new fields. Texts: <code>COPY.md</code>.</p>
 </body>
 </html>

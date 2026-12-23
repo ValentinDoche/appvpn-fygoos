@@ -21,10 +21,10 @@
       <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
     </nav>
     <div class="main">
-      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps use the VPN</span></header>
+      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps chosen</span></header>
       <div class="content fit stack">
         <section class="card table"><table>
-          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">Public IP</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
+          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">IP address</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
           <tbody>
           <tr><th scope="row">qBittorrent</th><td><span class="chip ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Protected</span></td><td class="num">203.0.113.24</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="qBittorrent uses the VPN"></button></td></tr>
           <tr><th scope="row">Prowlarr</th><td><span class="chip ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Protected</span></td><td class="num">203.0.113.24</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Prowlarr uses the VPN"></button></td></tr>
@@ -51,11 +51,11 @@
       <span class="dot warn" role="img" aria-label="Apps blocked" title="Apps blocked"><span></span></span>
     </nav>
     <div class="main">
-      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps use the VPN</span></header>
+      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps chosen</span></header>
       <div class="content fit stack">
-        <section class="banner warn slim"><span class="sign"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg></span><p class="say" role="status"><b>VPN is down.</b> <span>2 apps are blocked until it is back.</span></p><button type="button" class="btn">Reconnect</button></section>
+        <section class="banner warn slim"><span class="sign"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg></span><p class="say"><span role="status"><b>Apps blocked</b> <span>The VPN is down. 2 apps have no internet access until it is back.</span></span> <span class="next">Next try in 25 s.</span></p><button type="button" class="btn primary">Reconnect</button></section>
         <section class="card table"><table>
-          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">Public IP</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
+          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">IP address</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
           <tbody>
           <tr><th scope="row">qBittorrent</th><td><span class="chip warn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>Blocked</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="qBittorrent uses the VPN"></button></td></tr>
           <tr><th scope="row">Prowlarr</th><td><span class="chip warn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>Blocked</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Prowlarr uses the VPN"></button></td></tr>
@@ -65,6 +65,7 @@
           <tr><th scope="row">Syncthing</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Syncthing uses the VPN"></button></td></tr>
           </tbody>
         </table></section>
+        <p class="muted small">The kill switch and IPv6 options are in <a class="link" href="settings.html">Settings</a>.</p>
       </div>
     </div>
   </div>
@@ -81,26 +82,27 @@
       <span class="dot bad" role="img" aria-label="Apps exposed" title="Apps exposed"><span></span></span>
     </nav>
     <div class="main">
-      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps use the VPN</span></header>
+      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps chosen</span></header>
       <div class="content fit stack">
-        <section class="banner alarm slim"><span class="sign"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg></span><p class="say" role="status"><b>Not protected.</b> <span>2 apps are using your home connection.</span></p><button type="button" class="btn">Turn on kill switch</button></section>
+        <section class="banner alarm slim"><span class="sign"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg></span><p class="say"><span role="status"><b>Apps exposed</b> <span>The VPN is down and the kill switch is off. 2 apps use your home connection.</span></span> <span class="next">Next try in 25 s.</span></p><button type="button" class="btn">Turn on the kill switch</button></section>
         <section class="card table"><table>
-          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">Public IP</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
+          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">IP address</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
           <tbody>
-          <tr><th scope="row">qBittorrent</th><td><span class="chip bad"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg>Exposed</span></td><td class="num">198.51.100.7 (home)</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="qBittorrent uses the VPN"></button></td></tr>
-          <tr><th scope="row">Prowlarr</th><td><span class="chip bad"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg>Exposed</span></td><td class="num">198.51.100.7 (home)</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Prowlarr uses the VPN"></button></td></tr>
+          <tr><th scope="row">qBittorrent</th><td><span class="chip bad"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg>Exposed</span></td><td class="num">Home connection</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="qBittorrent uses the VPN"></button></td></tr>
+          <tr><th scope="row">Prowlarr</th><td><span class="chip bad"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg>Exposed</span></td><td class="num">Home connection</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Prowlarr uses the VPN"></button></td></tr>
           <tr><th scope="row">Sonarr</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Sonarr uses the VPN"></button></td></tr>
           <tr><th scope="row">Jellyfin</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Jellyfin uses the VPN"></button></td></tr>
           <tr><th scope="row">Navidrome</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Navidrome uses the VPN"></button></td></tr>
           <tr><th scope="row">Syncthing</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Syncthing uses the VPN"></button></td></tr>
           </tbody>
         </table></section>
+        <p class="muted small">The kill switch and IPv6 options are in <a class="link" href="settings.html">Settings</a>.</p>
       </div>
     </div>
   </div>
 
   <!-- ==================== State: empty ==================== -->
-  <div class="vpn" data-state="empty" data-label="No compatible app">
+  <div class="vpn" data-state="empty" data-label="No app can use the VPN">
     <nav class="side" aria-label="App VPN">
       <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
       <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
@@ -113,7 +115,7 @@
     <div class="main">
       <header class="top"><h1>Apps</h1><div class="grow"></div></header>
       <div class="content fit stack">
-        <section class="card empty"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg><b>No compatible app installed</b><p class="muted">Apps that run as root can't use the VPN. Install an app from the App Center and it will appear here.</p></section>
+        <section class="card empty"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg><b>No app can use the VPN yet</b><p class="muted">Apps with full access to the NAS can't use it. Install another app from the App Center and it will appear here.</p></section>
       </div>
     </div>
   </div>
@@ -130,10 +132,10 @@
       <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
     </nav>
     <div class="main">
-      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps use the VPN</span></header>
+      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps chosen</span></header>
       <div class="content fit stack">
         <section class="card table"><table>
-          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">Public IP</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
+          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">IP address</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
           <tbody>
           <tr><th scope="row">qBittorrent</th><td><span class="chip ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Protected</span></td><td class="num">203.0.113.24</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="qBittorrent uses the VPN"></button></td></tr>
           <tr><th scope="row">Prowlarr</th><td><span class="chip ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Protected</span></td><td class="num">203.0.113.24</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Prowlarr uses the VPN"></button></td></tr>
@@ -148,13 +150,14 @@
           <tr><th scope="row">Immich</th><td colspan="3" class="muted">Docker app, not supported yet</td></tr>
           </tbody>
         </table></section>
-        <p class="muted small">3 apps run as root and can't use the VPN.</p>
+        <p class="muted small">3 apps with full access to the NAS can't use the VPN.</p>
+        <p class="muted small">The kill switch and IPv6 options are in <a class="link" href="settings.html">Settings</a>.</p>
       </div>
     </div>
   </div>
 
-  <!-- ==================== State: view-only ==================== -->
-  <div class="vpn" data-state="view-only" data-label="View only">
+  <!-- ==================== State: choose-again ==================== -->
+  <div class="vpn" data-state="choose-again" data-label="Choose again">
     <nav class="side" aria-label="App VPN">
       <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
       <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
@@ -165,24 +168,26 @@
       <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
     </nav>
     <div class="main">
-      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">3 of 6 apps use the VPN</span><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>View only</span></header>
+      <header class="top"><h1>Apps</h1><div class="grow"></div><span class="muted">2 of 7 apps chosen</span></header>
       <div class="content fit stack">
-        <p class="notice info">Only admins can make changes. Open App VPN from the FygoOS desktop, as an admin.</p>
+        <p class="notice warn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>Your choice of apps was lost. Choose your apps again. Until then, the ones that used the VPN keep the same protection.</span></p>
         <section class="card table"><table>
-          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">Public IP</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
+          <thead><tr><th scope="col" class="c-app">App</th><th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">IP address</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>
           <tbody>
-          <tr><th scope="row">qBittorrent</th><td><span class="chip ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Protected</span></td><td class="num">203.0.113.24</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="qBittorrent uses the VPN" disabled></button></td></tr>
-          <tr><th scope="row">Prowlarr</th><td><span class="chip ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Protected</span></td><td class="num">203.0.113.24</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Prowlarr uses the VPN" disabled></button></td></tr>
-          <tr><th scope="row">Sonarr</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Sonarr uses the VPN" disabled></button></td></tr>
-          <tr><th scope="row">Jellyfin</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Jellyfin uses the VPN" disabled></button></td></tr>
-          <tr><th scope="row">Navidrome</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Navidrome uses the VPN" disabled></button></td></tr>
-          <tr><th scope="row">Syncthing</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Syncthing uses the VPN" disabled></button></td></tr>
+          <tr><th scope="row">qBittorrent</th><td><span class="chip ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Protected</span></td><td class="num">203.0.113.24</td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="qBittorrent uses the VPN"></button></td></tr>
+          <tr><th scope="row">Prowlarr</th><td><span class="chip warn" title="This app is still protected, but your choice was lost. Turn its switch on or off."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg>Choose again</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Prowlarr uses the VPN"></button></td></tr>
+          <tr><th scope="row">Sonarr</th><td><span class="chip warn" title="This app is still protected, but your choice was lost. Turn its switch on or off."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg>Choose again</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Sonarr uses the VPN"></button></td></tr>
+          <tr><th scope="row">Radarr</th><td><span class="chip" title="App VPN can't find this app now. Its protection stays in place. Turn its switch off if you uninstalled it."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not found</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Radarr uses the VPN"></button></td></tr>
+          <tr><th scope="row">Jellyfin</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Jellyfin uses the VPN"></button></td></tr>
+          <tr><th scope="row">Navidrome</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Navidrome uses the VPN"></button></td></tr>
+          <tr><th scope="row">Syncthing</th><td><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></td><td class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></td><td class="r"><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Syncthing uses the VPN"></button></td></tr>
           </tbody>
         </table></section>
+        <p class="muted small">The kill switch and IPv6 options are in <a class="link" href="settings.html">Settings</a>.</p>
       </div>
     </div>
   </div>
 </main>
-<p class="mocknote">Notes for developers. Sonarr is chosen but stopped: its switch is on and its status is "Stopped". The count in the header is chosen apps; the banner counts running ones. An app is "Exposed" only when it is running. "Runs as" is gone: it is a technical name nobody can act on here. A Docker app has no switch; if an old config still has one switched on, show the switch on that row so it can be turned off. The count of apps that run as root needs a new field in <code>GET api/state</code>.</p>
+<p class="mocknote">Notes for developers. Sonarr is chosen but stopped: its switch is on and its status is "Stopped". The header counts the chosen apps, the banner the ones that run. A Docker app has no switch; if an old config still has one switched on, show the switch on that row so it can be turned off. The notice of <code>choose-again</code> is on every page, with the link "Choose apps" on the others. The help of "Choose again" and "Not found" is a tooltip and must also reach the keyboard and screen readers. The number of apps with full access to the NAS needs a new field in <code>GET api/state</code>. Texts: <code>COPY.md</code>.</p>
 </body>
 </html>
