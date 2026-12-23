@@ -20,6 +20,7 @@ type fakeNetwork struct {
 	calls []string
 	fail  error // returned by apply and removeRules
 	uids  []int // users of the rules in place
+	state tunnelState
 }
 
 func (f *fakeNetwork) record(format string, args ...any) error {
@@ -34,10 +35,26 @@ func (f *fakeNetwork) apply(fr firewallRules) error {
 }
 func (f *fakeNetwork) removeRules() error       { return f.record("remove rules") }
 func (f *fakeNetwork) ruleUIDs() ([]int, error) { return f.uids, nil }
-func (f *fakeNetwork) tunnelDown()              { f.record("tunnel down") }
+func (f *fakeNetwork) tunnelDown() {
+	f.record("tunnel down")
+	f.change(func() { f.state = tunnelState{} })
+}
 func (f *fakeNetwork) tunnelUp(TunnelConfig) error {
 	f.record("tunnel up")
-	return errors.New("no tunnel in the tests") // no leak test after it
+	f.change(func() { f.state = tunnelState{exists: true, up: true, handshake: time.Now()} })
+	return nil
+}
+func (f *fakeNetwork) tunnelState() (tunnelState, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.state, nil
+}
+
+// change does what another program or the VPN server does to the tunnel.
+func (f *fakeNetwork) change(do func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	do()
 }
 
 // take returns the operations since the last call.
@@ -60,7 +77,10 @@ func (p fakeProvider) Tunnel(context.Context, Credentials, Location, string) (Tu
 	return TunnelConfig{DNS: netip.MustParseAddr("10.2.0.1")}, nil
 }
 
-const blocked = "apply [21001] kill switch true tunnel false"
+const (
+	blocked = "apply [21001] kill switch true tunnel false"
+	inPlace = "apply [21001] kill switch true tunnel true"
+)
 
 // oneApp is signed in with one app, not readable: its last known user is used.
 func oneApp() Config {
@@ -86,6 +106,8 @@ func fakeManager(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
 func withFakes(t *testing.T, m *Manager) *fakeNetwork {
 	net := &fakeNetwork{}
 	m.net = net
+	m.publicIP = func(context.Context) string { return "203.0.113.7" }
+	m.leakTest = func(context.Context) {}
 	m.providers = map[string]Provider{ProviderNordVPN: fakeProvider{net}}
 	m.ctx, m.cancel = context.WithCancel(context.Background())
 	t.Cleanup(func() { m.cancel(); m.wg.Wait() })
@@ -107,14 +129,14 @@ func TestTheAppsAreBlockedBeforeTheTunnelStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.wg.Wait()
-	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", "tunnel down", blocked)
+	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", inPlace)
 }
 
 func TestSigningInAgainAfterASignOutBlocksTheAppsFirst(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
 	m.connect()
 	m.wg.Wait()
-	expectCalls(t, "connect alone", net.take(), blocked, "ask provider", "tunnel up", "tunnel down", blocked)
+	expectCalls(t, "connect alone", net.take(), blocked, "ask provider", "tunnel up", inPlace)
 	if err := m.SignOut(); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +148,7 @@ func TestSigningInAgainAfterASignOutBlocksTheAppsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.wg.Wait()
-	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", "tunnel down", blocked)
+	expectCalls(t, "sign-in", net.take(), blocked, "ask provider", "tunnel up", inPlace)
 }
 
 func TestAReconnectionDoesNotApplyRulesAlreadyInPlace(t *testing.T) {
@@ -192,7 +214,6 @@ func TestAFailedApplyIsReportedAndRetriedAtTheNextSample(t *testing.T) {
 
 func TestAChangeThatCannotBeAppliedIsSavedAndAnswersAnError(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
-	m.cancel() // no real leak test
 	net.fail = errors.New("locked")
 	on := true
 	if err := m.SetOptions(&on, nil); !errors.Is(err, ErrRulesFailed) {
@@ -281,4 +302,18 @@ func TestSigningOutThatCannotBeSavedKeepsTheRules(t *testing.T) {
 		t.Error("the lost settings are taken for read ones")
 	}
 	expectCalls(t, "failed sign-out", net.take())
+}
+
+func TestTheRulesKeepTheDNSOfTheTunnelInPlaceDuringAReconnection(t *testing.T) {
+	m, net := fakeManager(t, oneApp())
+	m.connect()
+	m.wg.Wait()
+	m.status = Status{State: StateConnecting} // the old tunnel is still there
+	net.take()
+	m.tick(time.Now(), true)
+	expectCalls(t, "30 s check", net.take(), inPlace)
+	m.tunnelDownLocked()
+	net.take()
+	m.tick(time.Now(), true)
+	expectCalls(t, "30 s check without a tunnel", net.take(), blocked)
 }

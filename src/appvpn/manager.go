@@ -56,6 +56,8 @@ type Manager struct {
 	opts      Options
 	providers map[string]Provider
 	net       network
+	publicIP  func(context.Context) string // of the tunnel, "" when unknown
+	leakTest  func(context.Context)
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -66,10 +68,11 @@ type Manager struct {
 	cfg      Config
 	lost     bool // the saved config is unreadable: the rules in place are not ours to remove
 	status   Status
-	uids     []int    // the rules in place are for these users
-	applied  bool     // the rules of the current config are in place
-	rulesErr error    // the last change of the network rules failed: tick tries again
-	missing  []string // selected apps whose user is not known now
+	tunnel   *liveTunnel // the tunnel in place, nil when there is none
+	uids     []int       // the rules in place are for these users
+	applied  bool        // the rules of the current config are in place
+	rulesErr error       // the last change of the network rules failed: tick tries again
+	missing  []string    // selected apps whose user is not known now
 	leak     *LeakResult
 	speed    speedMeter
 	gen      int    // connection attempt, to drop stale results
@@ -89,9 +92,11 @@ func New(opts Options) (*Manager, error) {
 			ProviderNordVPN:   newNordVPN(client),
 			ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
 		},
-		net:    kernel{},
-		status: Status{State: StateDisconnected},
+		net:      kernel{},
+		publicIP: tunnelIP,
+		status:   Status{State: StateDisconnected},
 	}
+	m.leakTest = m.LeakTest
 	removeStaleTemps(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
 	m.cfg = cfg
@@ -217,9 +222,8 @@ func (m *Manager) applyRulesLocked() error {
 	defer m.netMu.Unlock()
 	var err error
 	if m.cfg.signedIn() {
-		dns, _ := netip.ParseAddr(m.status.DNS) // invalid: tunnel down
 		m.uids = m.cfg.uidList()
-		err = m.net.apply(m.cfg.rules(dns))
+		err = m.net.apply(m.cfg.rules(m.tunnelDNSLocked()))
 	} else {
 		m.uids = nil
 		err = m.net.removeRules()
@@ -234,7 +238,18 @@ func (m *Manager) applyRulesLocked() error {
 	return err
 }
 
+// tunnelDNSLocked is the resolver of the tunnel in place, whatever the state
+// shown; with mu held. Invalid: tunnel down.
+func (m *Manager) tunnelDNSLocked() netip.Addr {
+	if m.tunnel == nil {
+		return netip.Addr{}
+	}
+	return m.tunnel.DNS
+}
+
+// tunnelDownLocked removes the tunnel; with mu held.
 func (m *Manager) tunnelDownLocked() {
+	m.tunnel = nil
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
 	m.net.tunnelDown()
@@ -284,14 +299,14 @@ func (m *Manager) connect() {
 		m.speed.reset(time.Now())
 		m.applyRulesLocked()
 		m.mu.Unlock()
-		if ip := tunnelIP(ctx); ip != "" {
+		if ip := m.publicIP(ctx); ip != "" {
 			m.mu.Lock()
 			if gen == m.gen {
 				m.status.PublicIP = ip
 			}
 			m.mu.Unlock()
 		}
-		m.LeakTest(ctx)
+		m.leakTest(ctx)
 	}()
 }
 
@@ -315,6 +330,7 @@ func (m *Manager) bringUp(ctx context.Context, cfg Config, avoid string, gen int
 		m.mu.Unlock()
 		return tc, errStale
 	}
+	m.tunnel = &liveTunnel{TunnelConfig: tc}
 	m.netMu.Lock()
 	m.mu.Unlock()
 	defer m.netMu.Unlock()

@@ -81,8 +81,8 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	}
 	switch m.status.State {
 	case StateConnected:
-		if peers, err := wgStatus(tunnelIf); err == nil && len(peers) > 0 && !peers[0].handshake.IsZero() {
-			m.status.Handshake = peers[0].handshake
+		if st, err := m.net.tunnelState(); err == nil && !st.handshake.IsZero() {
+			m.status.Handshake = st.handshake
 		}
 		last := m.status.Handshake
 		if last.IsZero() {

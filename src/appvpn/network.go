@@ -14,6 +14,8 @@ type network interface {
 	ruleUIDs() ([]int, error)
 	tunnelUp(TunnelConfig) error
 	tunnelDown()
+	// tunnelState reads the interface and the last handshake.
+	tunnelState() (tunnelState, error)
 }
 
 // kernel is the real network.
@@ -24,3 +26,5 @@ func (kernel) removeRules() error             { return removeRules() }
 func (kernel) ruleUIDs() ([]int, error)       { return currentRuleUIDs() }
 func (kernel) tunnelUp(tc TunnelConfig) error { return tunnelUp(tc) }
 func (kernel) tunnelDown()                    { tunnelDown() }
+
+func (kernel) tunnelState() (tunnelState, error) { return readTunnel() }
