@@ -64,6 +64,11 @@
     return Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min";
   }
 
+  function until(iso) {
+    var s = Math.ceil((new Date(iso).getTime() - Date.now()) / 1000);
+    return s <= 0 ? "Trying again…" : "Next try in " + (s < 60 ? s + " s" : Math.floor(s / 60) + " min " + s % 60 + " s");
+  }
+
   // Theme: follow FygoOS (same origin through the gateway), else the browser.
   function applyTheme() {
     var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -83,22 +88,22 @@
     if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
   }
 
-  function api(path, body) {
+  function request(path, body) {
     var opts = body === undefined ? { cache: "no-store" } : {
       method: "POST", cache: "no-store",
       headers: { "Content-Type": "application/json", "X-Requested-With": "appvpn" },
       body: JSON.stringify(body)
     };
     return fetch("api/" + path, opts).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (data) {
-        if (!r.ok) {
-          var err = new Error(data.error || "Request failed.");
-          err.fromServer = !!data.error;
-          throw err;
-        }
-        return data;
+      return r.ok ? r : r.json().catch(function () { return {}; }).then(function (data) {
+        var err = new Error(data.error || "Request failed.");
+        err.fromServer = !!data.error;
+        throw err;
       });
     });
+  }
+  function api(path, body) {
+    return request(path, body).then(function (r) { return r.json(); });
   }
 
   function refresh() {
@@ -147,6 +152,18 @@
       ui.busy = false; ui.error = e.message; render();
       return refresh(); // the change may be saved all the same
     });
+  }
+
+  function downloadDiagnostics() {
+    ui.error = "";
+    return request("diagnostics", {}).then(function (r) { return r.blob(); }).then(function (blob) {
+      var link = document.createElement("a"), url = URL.createObjectURL(blob);
+      link.href = url; link.download = "appvpn-diagnostics.txt";
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    }).catch(function () {
+      ui.error = "The diagnostics could not be downloaded.";
+    }).then(render);
   }
 
   function page() {
@@ -219,9 +236,17 @@
     return state.canEdit ? "" : '<p class="notice">Open App VPN from the FygoOS desktop, as an admin, to make changes.</p>';
   }
   function problem() {
-    var st = state.status;
-    if (st.state === "error") return '<p class="notice" role="alert">' + esc(st.error) + "</p>";
-    return ui.error ? '<p class="notice" role="alert">' + esc(ui.error) + "</p>" : "";
+    var st = state.status, html = "";
+    if (st.state === "error") {
+      html = '<p class="notice" role="alert">' + esc(st.error) +
+        (st.retryAt ? ' <span aria-live="off" data-until="' + esc(st.retryAt) + '">' + until(st.retryAt) + "</span>" : "") + "</p>";
+    }
+    return html + (ui.error ? notice(ui.error) : "");
+  }
+  // trying says what a connection in progress is doing.
+  function trying(st) {
+    if (!st.attempt) return "Waiting for " + st.server; // the tunnel was repaired
+    return (st.server ? "Trying " + st.server : "Looking for a server") + ", attempt " + st.attempt;
   }
 
   function overviewPage() {
@@ -237,7 +262,7 @@
       : '<button type="button" class="link" data-action="reconnect"' + (state.canEdit ? "" : " disabled") + ">Reconnect</button>";
     var connection = '<section class="card"><div class="row"><div class="lbl">Connection</div>' + action + '</div><div class="place">' + esc(place) + "</div><dl>" +
       "<dt>IP</dt><dd class=\"num\">" + esc(on && st.publicIP ? st.publicIP : "—") + "</dd>" +
-      "<dt>Server</dt><dd>" + esc(on ? st.server : "—") + "</dd>" +
+      "<dt>Server</dt><dd>" + esc(on ? st.server : st.state === "connecting" ? trying(st) : "—") + "</dd>" +
       "<dt>Connected for</dt><dd>" + (on ? ago(st.since) : "—") + "</dd>" +
       "<dt>Port forwarding</dt><dd>" + pf + "</dd></dl></section>";
 
@@ -263,13 +288,12 @@
         (!anyApp ? "No app uses the VPN" : on ? "Testing…" : "Not tested") + "</div>";
     } else if (leak.error) {
       verdict = '<div class="verdict muted">' + shield(22, "currentColor") + esc(leak.error) + "</div>";
-    } else if (leak.inconclusive) {
-      verdict = '<div class="verdict muted">' + shield(22, "currentColor") + "Could not check. Try again.</div>";
     } else {
-      verdict = '<div class="verdict" style="color:var(--' + (leak.noLeak ? "ok" : "bad") + ')">' + shield(22, "currentColor") +
-        (leak.noLeak ? "No leak found" : "Leak found") + "</div>";
+      verdict = leak.inconclusive ? '<div class="verdict muted">' + shield(22, "currentColor") + "Not conclusive</div>"
+        : '<div class="verdict" style="color:var(--' + (leak.noLeak ? "ok" : "bad") + ')">' + shield(22, "currentColor") +
+          (leak.noLeak ? "No leak found" : leak.dnsLeak && !leak.homeIP ? "DNS leak found" : "Leak found") + "</div>";
       rows = "<dl><dt>IP</dt><dd class=\"num\">" + esc(leak.ip || "None") + "</dd>" +
-        "<dt>DNS</dt><dd class=\"num\">" + (leak.dns ? esc(st.dns || "OK") : "Blocked") + "</dd>" +
+        "<dt>DNS</dt><dd class=\"num\">" + esc(leak.dnsLeak ? "Home connection" : leak.resolver || (leak.dns ? "Resolver not identified" : "Blocked")) + "</dd>" +
         "<dt>IPv6</dt><dd>" + (leak.ipv6 ? "Open" : "Blocked") + "</dd>" +
         "<dt>Kill switch</dt><dd>" + (state.killSwitch ? "On" : "Off") + "</dd></dl>";
     }
@@ -378,7 +402,10 @@
       '<section class="card" style="padding:4px 24px">' +
       setting("killSwitch", "Kill switch", "Cuts these apps off the internet if the VPN drops.", state.killSwitch) +
       setting("blockIPv6", "Block IPv6", state.killSwitch ? "Always on with the kill switch." : "Stops these apps from using IPv6 outside the VPN.",
-        state.ipv6Blocked, state.killSwitch) + "</section></div>";
+        state.ipv6Blocked, state.killSwitch) +
+      '<div class="setting"><div class="grow"><b>Diagnostics</b><span class="muted">A text file for a bug report. ' +
+      'It lists the selected apps and hides your keys and public addresses.</span></div>' +
+      '<button type="button" class="btn" data-action="diagnostics"' + (state.canEdit ? "" : " disabled") + ">Download diagnostics</button></div></section></div>";
   }
 
   // ---------- Events ----------
@@ -400,6 +427,9 @@
       change("reconnect", {});
     } else if (a === "leaktest") {
       change("leaktest", {});
+    } else if (a === "diagnostics") {
+      el.disabled = true;
+      downloadDiagnostics();
     } else if (a === "country") {
       ui.pickCountry = el.getAttribute("data-code"); ui.pickCity = ""; render();
     } else if (a === "city") {
@@ -454,6 +484,10 @@
   watchTheme();
   refresh();
   setInterval(refresh, 2000);
+  setInterval(function () { // the countdown alone: a full render each second would lose the focus
+    var el = app.querySelector("[data-until]");
+    if (el) el.textContent = until(el.getAttribute("data-until"));
+  }, 1000);
   // Durations ("Connected for") change without a state change.
   setInterval(function () { if (state && state.signedIn) { lastJSON = ""; } }, 30000);
 })();
