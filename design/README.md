@@ -1,6 +1,10 @@
-# App VPN 1.0.0 mockups
+# App VPN 0.4.0 mockups
 
 Static HTML mockups of every page of the App VPN window. They are not shipped in the package.
+
+Texts: [`COPY.md`](COPY.md) wins. When a page here and `COPY.md` disagree, the page is wrong.
+
+Decisions of the owner for 0.4.0: no Pause, ever. Admins only, no view-only mode. Not in 0.4.0: the list of events in Settings, and an automatic retry of a refused or unchecked token.
 
 ## Open them
 
@@ -8,20 +12,23 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 
 ## Files
 
-- `base.css`: the proposed stylesheet, meant to replace `src/appvpn/ui/app.css`. Class names are kept where possible.
-- `d2.css`: additions for sign in, settings and dialogs. Merge it into `base.css` when porting.
+- `COPY.md`: every text of the window, when it may be shown, and the errors.
+- `base.css`: tokens, window, shared parts, Overview, Location, Apps. With `d2.css` it replaces `src/appvpn/ui/app.css`. Class names are kept where possible.
+- `d2.css`: sign in, Settings, dialogs. Merge it into `app.css` when porting. No rule is in both files.
 - `NOTES-d2.md`: developer notes for sign in, settings and dialogs.
 - `canvas/`: the original design canvas of App VPN (1280x720 boards). It is the reference for the visual language. Its files need a `support.js` that is not here, so they don't render in a browser: read them as source.
 - `mock.js`, `mock.css`: the frame and the state bar around the window, not shipped.
 
 ## Pages and states
 
-- `signin.html`: `provider`, `provider-view-only`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`
-- `overview.html`: `connected`, `connecting`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `bad-token`, `no-server`, `paused`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-blocked`, `leak-inconclusive`
+- `signin.html`: `provider`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`
+- `overview.html`: `connected`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`
 - `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`
-- `apps.html`: `default`, `down-blocked`, `down-exposed`, `empty`, `with-docker`, `view-only`
-- `settings.html`: `default`, `wireguard`, `update-token`, `update-token-rejected`, `kill-switch-off`, `copied`, `view-only`
+- `apps.html`: `default`, `down-blocked`, `down-exposed`, `empty`, `with-docker`, `choose-again`
+- `settings.html`: `default`, `wireguard`, `update-token`, `update-token-rejected`, `kill-switch-off`, `copied`
 - `dialogs.html`: `sign-out`, `sign-out-file`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
+
+`not-admin` replaces the whole window, whatever the page.
 
 ## House rules
 
@@ -29,9 +36,27 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 - Light and dark are both designed. Dark is the class `dark` on `<html>`.
 - No inline style, no web font, no external file. Icons are inline SVG.
 - Plain English: "choose", "can't", "Recommended server", "VPN" (not "tunnel"). Sentence case.
-- Sizes follow the canvas, in the 1100x596 version already shipped in `app.css`: sidebar 72, header 64, page title 21, buttons 38 (main action 44), inputs 40, chips 26, content padding 16/24/20.
+- Sizes follow the canvas, in the 1100x596 version already shipped in `app.css`: sidebar 72, header 64, page title 20 (21 in `app.css`), buttons 38 (main action 44), inputs 40, chips 26, content padding 16/24/20.
 - The canvas loads Inter from Google Fonts. The app loads nothing from outside: Inter is first in the font stack, then the system font.
-- Never colour alone: each status has an icon and a word.
+- Never colour alone: each status has an icon and a word, a selected row has a tick.
+
+## Design system
+
+Everything comes from the tokens at the top of `base.css`. No colour, radius, gap or font size is written elsewhere, except fixed sizes of a component (height, icon).
+
+| Token | Values |
+| --- | --- |
+| Radius `--r-s`, `--r-m`, `--r-l`, `--r-pill` | 8 (buttons, inputs, rows), 10 (notices, options, tiles of the sidebar), 12 (cards, banner), pill (chips, switches) |
+| Gap `--g-s`, `--g-m`, `--g-l` | 8 inside a component, 12 between components, 16 between cards |
+| Card padding `--pad-card` | 16 20, for every card, the sign-in form and the dialogs |
+| Font `--f-xs` to `--f-2xl` | 12 labels, 13 help and chips, 14 text, 16 card titles and verdict, 20 page, banner and dialog titles, 24 place |
+| Surfaces | `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
+
+- Icon strokes follow the size: 12 is 2.6, 16 and 18 are 2, 20 is 1.8, 22 is 2.2, 24 is 1.8, 26 is 2, 32 is 1.6. The warning triangle has one drawing: 12 in a chip, 16 in a field error or a row, 18 in a notice, 20 in a verdict, 22 in the banner.
+- One icon per meaning: lock is "blocked" (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row.
+- The edge of a button, input, option or provider card is `--control`. `--line` is only for the edges of cards and the lines between rows, which carry no information.
+- The button of a banner is always the main style, "Reconnect" too. On the red banner it is white.
+- A chosen switch that is disabled keeps an opacity of 0.7, so that "on" is still readable. Off is 0.55.
 
 ## Canvas vs mockups
 
@@ -39,20 +64,22 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 
 | Page | Canvas | Mockups | Why |
 | --- | --- | --- | --- |
-| All | 3 sidebar links | 4, with Settings | New page in 1.0.0 |
-| All | Status dot green or red | Also amber and grey | "Blocked" is safe, "exposed" is not |
+| All | 3 sidebar links | 4, with Settings | New page in 0.4.0 |
+| All | Status dot green or red | Also amber and grey | "Blocked" is on purpose, "exposed" is not |
 | All | Chips on Apps without icon | Icon and word in every status chip | Never colour alone |
 | Overview | 2x2 grid only | Status banner above the same 2x2 grid | Says first if the apps are protected |
-| Overview | "Disconnect" | "Pause" and "Reconnect" | Sign out is now in Settings, with a confirmation |
+| Overview | "Disconnect" | "Reconnect" | Sign out is now in Settings, with a confirmation. There is no Pause |
 | Overview | "Port forwarding" row | Removed | Never available, nothing to do about it |
 | Overview | App rows 36 | 34 | 4 apps fit under the banner. More apps scroll in the card |
 | Overview | "Public IP" in Connection | "VPN IP address" | Not mistaken for the home address |
 | Overview | Upload line solid | Dashed, in the chart and its legend | Never colour alone |
 | Overview | DNS row shows an address | Says where the requests go | An address alone does not say if there is a leak |
 | Location | "Countries", "Server", "Fastest server" | "Country", "City", "Recommended server" | Says what is chosen, and promises no speed |
-| Location | "Pick a city, or let the app choose..." | "Your apps are blocked for a few seconds during the change." | The first option already says it. Both lines do not fit with 4 cities |
+| Location | "Pick a city, or let the app choose..." | "Your apps have no internet access while the VPN changes location." | The first option already says it. Both lines do not fit with 4 cities |
 | Location | "16% busy" | Number of servers | The app has this number, not the load by city (same in the shipped app) |
 | Location | No "Any country", no mark on the current city | Both added | Go back to automatic, see where you are |
+| Location | Selected country: background only | Background and tick | The background alone is 1.14 against the card |
+| Apps | "Public IP" column | "IP address" | It can also be "Home connection" |
 | Apps | "Runs as" column | Removed | Technical user name, nothing to do with it here |
 | Apps | Kill switch and IPv6 switches | Moved to Settings | They apply to all apps |
 | Apps | Intro sentence | Removed | Already absent from the shipped app. The full list needs the space |
@@ -60,9 +87,9 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | Sign in | 9 provider tiles, 3x3 | 2 cards in the tile style, with one line of help | Only NordVPN and WireGuard files work |
 | Sign in | Protocol selector | Removed | Only WireGuard exists |
 | Sign in | "Connect" | "Sign in", "Use this file" | Says what the button does |
-| Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch, setting row and badge | New in 1.0.0 |
+| Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch, setting row and badge | New in 0.4.0 |
 
-The leak test keeps the 4 rows of the canvas. Two hints under them were removed to fit: the banner already says the same and has the button.
+The leak card holds a verdict and 4 rows, or a verdict and a sentence: both do not fit. `leak-blocked` has the sentence and 3 rows, without "Kill switch".
 
 ### Colours that differ from the canvas
 
@@ -74,7 +101,7 @@ Each one can be accepted or refused alone. Contrast needed: 4.5 for text, 3 for 
 | Text on the accent, knob of a switch that is on (`--on-accent`) | Dark | `#FFFFFF` | `#111318` | 2.71 | 6.86 |
 | Switch off, empty radio (`--control`, was `--off`), on card | Light | `#C9CED6` | `#7F8794` | 1.58 | 3.62 |
 | Same | Dark | `#3A3F4A` | `#6F7787` | 1.60 | 3.75 |
-| Border of inputs, search and file zone (`--control`, was `--line`), on card | Light | `#E2E5EA` | `#7F8794` | 1.26 | 3.62 |
+| Border of inputs, search, file zone, default buttons, options and provider cards (`--control`, was `--line`), on card | Light | `#E2E5EA` | `#7F8794` | 1.26 | 3.62 |
 | Same | Dark | `#2C313B` | `#6F7787` | 1.29 | 3.75 |
 | Neutral chip background (`--chip`, was `--bg`), muted text on it | Light | `#F4F5F7` | `#F0F2F5` | 5.56 | 5.41 |
 | Same | Dark | `#111318` | `#232730` | 7.76 | 6.25 |
@@ -83,37 +110,59 @@ The neutral chip is a choice of look, not a contrast fix: the canvas value passe
 
 ## Status colours
 
-| Tone | Meaning | Where |
+| Tone | Status | Where |
 | --- | --- | --- |
-| Green | Traffic goes through the VPN | connected |
-| Amber | Safe, but the apps are offline | blocked, reconnecting, paused, token refused, no server |
-| Solid red | Traffic is outside the VPN | exposed, leak found |
-| Neutral | Nothing to protect, or status unknown | connecting, no app, not responding, loading |
+| Green | Protected | `connected`, `leak-running`, `leak-passed`, `leak-ipv6-open`, `leak-inconclusive` |
+| Amber | Apps blocked | kill switch on: `connecting`, `reconnecting`, `blocked`, `bad-token`, `no-server`, `leak-blocked` |
+| Solid red | Apps exposed | kill switch off: `connecting-exposed`, `exposed`. Any kill switch: `leak-found` |
+| Neutral | No app uses the VPN, Status unknown, Loading | `no-app`, `not-responding`, `rules-failed`, `loading` |
 
-If the kill switch is off, "token refused", "no server", "connecting" and "reconnecting" turn red and the chips say "Exposed". Pausing always blocks the apps, whatever the kill switch.
+The status word comes from the server and decides the dot, the banner title and the app chips. The order of the rules is in `COPY.md`, section 2. With the kill switch off, `bad-token`, `no-server` and `reconnecting` are red too.
 
 ## Choices
 
+- **After a leak**, every chosen app that runs is "Exposed", not only the tested one, until a later test passes.
+- **IPv6 open with both options off** is not a leak: the status stays "Protected", the verdict is "IPv6 is not blocked" in amber, with the button "Block IPv6".
+- **The leak test belongs to the moment it ran.** When the VPN is down, an earlier pass is shown in grey ("No leak at the last test"), never in green. "Run test" and "Run again" are disabled while the VPN is not connected.
+- **"Next try in..."** is in the banner, after the sentence and outside its live region: a screen reader must not read a countdown.
 - **"Runs as" is gone** from Apps: it shows a technical user name that nobody can act on here.
-- **View only** (not an admin): every button and switch that changes something is disabled, on all pages. It is drawn on Apps and Settings.
-- **The leak test belongs to the moment it ran.** When the VPN is down, an earlier pass is shown in grey ("No leak at the last test"), never in green.
+- **The data is the same on every page**: 6 apps, 3 chosen (qBittorrent, Prowlarr, Sonarr), 2 of them running. `choose-again` has one more, not found.
 
-## Contrast (WCAG AA: text 4.5, controls 3)
+## Contrast
+
+WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios measured on the colours of `base.css`. Soft backgrounds are blended over the card, or over the page for the banner.
 
 | Pair | Light | Dark |
 | --- | --- | --- |
-| Text on the accent (buttons) | 5.17 | 6.86 |
-| Green on its soft background | 6.28 | 7.20 |
-| Amber on its soft background | 6.08 | 7.12 |
-| Red on its soft background | 5.66 | 4.95 |
-| White on the solid red banner | 6.47 | 6.47 |
+| Text on page | 16.31 | 15.43 |
+| Text on card | 17.79 | 14.00 |
+| Text on the green banner | 15.67 | 11.75 |
+| Text on the amber banner | 15.92 | 11.72 |
+| White on the solid red banner and the red dialog button | 6.47 | 6.47 |
+| Muted text on page | 5.56 | 7.76 |
 | Muted text on card | 6.07 | 7.04 |
-| Muted text on page background | 5.56 | 7.76 |
 | Muted text on grey chip | 5.41 | 6.25 |
-| Muted text on selected row | 5.31 | 5.60 |
+| Muted text on selected row | 5.31 | 5.62 |
+| Text on the accent (main button) | 5.17 | 6.86 |
 | Link on card | 6.70 | 9.66 |
-| `--control` (input border, switch off, radio) on card | 3.62 | 3.75 |
+| Tick on selected row | 5.87 | 7.70 |
+| "Current" chip | 5.83 | 7.43 |
+| Green chip | 6.28 | 7.20 |
+| Amber chip and notice | 6.08 | 7.14 |
+| Red chip and notice | 5.66 | 4.97 |
+| Green title on its banner | 6.28 | 8.12 |
+| Amber title on its banner | 6.08 | 8.06 |
+| Download line on card | 5.17 | 6.23 |
+| Upload line on card | 4.16 | 8.11 |
+| Focus ring on card | 5.17 | 6.23 |
+| Focus ring on page | 4.74 | 6.86 |
+| `--control` on card (edges, switch off, radio) | 3.62 | 3.75 |
+| `--control` on page | 3.32 | 4.13 |
+| Knob on a switch that is off | 3.62 | 4.50 |
+| Edge of the red banner on page (`--alarm-line`) | 5.93 | 6.72 |
 
-The lowest text contrast found on all pages is 5.17 in light and 4.95 in dark.
+The lowest text contrast found in the browser, on every state of the 6 pages, is 5.17 in light and 4.97 in dark.
 
-Dark soft backgrounds are measured over the card colour. Disabled controls (opacity 0.55 or 0.6) are exempt from AA.
+Under the threshold on purpose: `--line` on card (1.26 and 1.29), only for decorative lines, and disabled controls, exempt from AA. A disabled switch that is on still has 3.03 and 3.74.
+
+To check again: for each colour, `c = v / 255`, linear `c / 12.92` up to 0.03928, else `((c + 0.055) / 1.055) ^ 2.4`; luminance `0.2126 R + 0.7152 G + 0.0722 B`; ratio `(lighter + 0.05) / (darker + 0.05)`.
