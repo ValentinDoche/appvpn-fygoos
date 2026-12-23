@@ -301,10 +301,13 @@ func (m *Manager) attemptFailed(ctx context.Context, gen int, err error) {
 }
 
 // retryLaterLocked removes the tunnel, shows the error and sets the time of the
-// next attempt; with mu held.
+// next attempt; with mu held. There is none for a provider that this version
+// does not know: only the user, or an update, can change that.
 func (m *Manager) retryLaterLocked(now time.Time, err error) {
-	m.status = Status{State: StateError, Error: userMessage(err, m.cfg), Code: errorCode(err), Attempt: m.attempts,
-		RetryAt: now.Add(m.backoff.next(err))}
+	m.status = Status{State: StateError, Error: userMessage(err, m.cfg), Code: errorCode(err), Attempt: m.attempts}
+	if !errors.Is(err, ErrUnknownProvider) {
+		m.status.RetryAt = now.Add(m.backoff.next(err))
+	}
 	m.leak = nil // no verdict without its tunnel
 	if m.tunnel != nil {
 		m.leaking = false // it was about this one

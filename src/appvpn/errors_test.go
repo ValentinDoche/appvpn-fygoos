@@ -155,6 +155,7 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{ErrNoServer, nord, "no_server", "No server is available now. App VPN keeps trying."},
 		{errNoHandshake, nord, "no_handshake", "The VPN server does not answer. App VPN keeps trying."},
 		{errNoHandshake, file, "no_handshake", "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."},
+		{ErrUnknownProvider, nord, "bad_request", "This provider is not supported. Choose NordVPN or a WireGuard file."},
 		{errTunnelLost, nord, "", "The VPN connection was lost. App VPN keeps trying."},
 		{errors.New("x"), nord, "", "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."},
 	}...), userMessage)
@@ -610,6 +611,35 @@ func TestAProviderThatDoesNotWorkYetIsRefusedLikeAnUnknownOne(t *testing.T) {
 		if text := actionMessage(ErrUnknownProvider, Config{}); !strings.Contains(text, findProvider(id).name) {
 			t.Errorf("%s is not in %q", id, text)
 		}
+	}
+}
+
+func TestASavedProviderThatIsNotKnownIsNotTriedAgainAndTheAppsStayBlocked(t *testing.T) {
+	cfg := oneApp()
+	cfg.Provider = "newer"
+	m, net := fakeManager(t, cfg)
+	m.connect()
+	m.wg.Wait()
+	v := m.View()
+	if st := v.Status; st.State != StateError || st.Code != "bad_request" || st.Error != "This provider is not supported. Choose NordVPN or a WireGuard file." || !st.RetryAt.IsZero() {
+		t.Errorf("status %+v", st)
+	}
+	if v.Protection != "blocked" || v.ProviderName != "newer" {
+		t.Errorf("protection %s, name %q", v.Protection, v.ProviderName)
+	}
+	expectCalls(t, "connect", net.take(), blocked, "tunnel down", blocked)
+	for _, later := range []time.Duration{0, time.Minute, 24 * time.Hour} {
+		if m.tick(time.Now().Add(later), true) {
+			t.Errorf("tried again after %s", later)
+		}
+		expectCalls(t, "check", net.take(), blocked)
+	}
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	m.wg.Wait()
+	if st := m.View().Status; st.State != StateConnected {
+		t.Errorf("after a sign-in: %+v", st)
 	}
 }
 

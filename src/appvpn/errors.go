@@ -31,6 +31,7 @@ var errBadRequest = errors.New("bad request")
 // name of the provider.
 const (
 	textBadRequest     = "App VPN did not understand this request. Reload the window, then try again."
+	textUnknownVPN     = "This provider is not supported. Choose NordVPN or a WireGuard file."
 	textConfigLost     = "Your settings could not be read. Sign in again, then choose your apps again."
 	textRateLimited    = " received too many requests."
 	textRulesFailed    = "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center."
@@ -96,6 +97,8 @@ func userMessage(err error, cfg Config) string {
 		return "No server is available now. App VPN keeps trying."
 	case errors.Is(err, ErrNoServer):
 		return "No server is available in this location. Choose another location."
+	case errors.Is(err, ErrUnknownProvider): // saved by a newer version
+		return textUnknownVPN
 	case errors.Is(err, errTunnelLost):
 		return "The VPN connection was lost. App VPN keeps trying."
 	case errors.Is(err, errNoHandshake) && cfg.Provider == ProviderWireGuard:
@@ -137,7 +140,7 @@ func actionMessage(err error, cfg Config) string {
 		errors.Is(err, ErrNoServer):
 		return userMessage(err, cfg)
 	case errors.Is(err, ErrUnknownProvider):
-		return "This provider is not supported. Choose NordVPN or a WireGuard file."
+		return textUnknownVPN
 	case errors.Is(err, ErrUnknownApp):
 		return "This app can't use the VPN now. Reload the window."
 	case errors.Is(err, ErrDockerApp):
