@@ -1,6 +1,6 @@
 #!/bin/bash
 # During an upgrade, block the selected apps again as soon as the new binary is
-# there: the uninstall script of versions up to 0.3.0-1 has just removed the
+# there: the uninstall script of versions up to 0.2.0-1 has just removed the
 # rules, and FygoOS starts App VPN some seconds later. Never fails the upgrade.
 . "$(dirname "$0")/common"
 umask 077 # as in main: the log is for root only

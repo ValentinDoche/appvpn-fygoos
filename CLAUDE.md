@@ -66,7 +66,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 ## Known limits
 
 - Boot: the rules do not survive a reboot; nothing blocks the apps before App VPN starts (never, if it was stopped), and the package can't choose its place in the start order. To verify on nas01: app start order.
-- Updating from a version up to 0.3.0-1 opens the apps for about a second, while FygoOS runs the old uninstall script, until the new `install_callback` (until the start if the settings can't be read). Later versions never do.
+- Updating from a version up to 0.2.0-1 opens the apps for about a second, while FygoOS runs the old uninstall script, until the new `install_callback` (until the start if the settings can't be read). Later versions never do.
 - Port forwarding not implemented. OpenVPN not implemented.
 - Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
 - Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP, and a TXT query for `o-o.myaddr.l.google.com` for the DNS resolver: asked as the app, from the home connection and through the tunnel. Nothing is asked while connecting with the kill switch off: the apps use the home connection then, which is not a leak. No leak needs an address of the VPN's network and the tunnel's resolver (/24, or /64 in IPv6); the resolver is shown only then, since another one may be a home address. IPv6 open (kill switch and Block IPv6 off) is never "no leak".
