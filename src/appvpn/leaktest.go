@@ -287,7 +287,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 		}
 	}
 	if app == nil {
-		res.Error = "No app uses the VPN."
+		res.Error = "No app to test"
 		m.setLeak(cond, res)
 		return
 	}
@@ -295,7 +295,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 	if status.State == StateConnecting && !cond.killSwitch {
 		// The apps use the home connection until the tunnel is routed: not a
 		// leak, and nothing to ask as the app. Another test follows.
-		res.Error = "The VPN is still connecting."
+		res.Error = "You can test when the VPN is connected."
 		m.setLeak(cond, res)
 		return
 	}
@@ -320,7 +320,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 		return // the window was closed, or App VPN stops: this says nothing
 	}
 	if err != nil {
-		res.Error = "The test could not run."
+		res.Error = "The test could not run"
 		m.setLeak(cond, res)
 		return
 	}
@@ -381,7 +381,7 @@ func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
 	switch {
 	case r.HomeIP || r.DNSLeak || r.IPv6 && seen.ipv6Blocked: // leak
 	case r.IPv6:
-		r.Inconclusive, r.Cause = true, "IPv6 is open: this app can use your home IPv6 address."
+		r.Inconclusive, r.Cause = true, r.App+" can use your home IPv6 address, outside the VPN."
 	case seen.homeIP.IsValid() && cutOff:
 		r.Blocked = true // not a pass: there is no VPN to test
 	case seen.homeIP.IsValid() && byVPN && proven:

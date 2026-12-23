@@ -24,7 +24,7 @@ func TestEachErrorHasItsCodeAndItsSentence(t *testing.T) {
 		code, action string
 	}{
 		{ErrBadCredentials, "bad_credentials", "NordVPN did not accept this token."},
-		{limited(0), "rate_limited", "NordVPN received too many requests. Try again in a few minutes."},
+		{limited(0), "rate_limited", "NordVPN received too many requests. Try again later."},
 		{limited(2*time.Minute + 10*time.Second), "rate_limited", "NordVPN received too many requests. Try again in 2 min 10 s."},
 		{ErrProviderDown, "provider_down", "Can't reach NordVPN."},
 		{fmt.Errorf("endpoint h: %w", errServerNotFound), "provider_down", "Can't find the server of your WireGuard file."},
@@ -77,6 +77,97 @@ func TestEachFailedConnectionHasItsCodeAndItsSentence(t *testing.T) {
 			t.Errorf("%v: %q %q, want %q %q", c.err, st.Code, st.Error, c.code, c.text)
 		}
 	}
+}
+
+// Each code has the sentence of design/COPY.md, word for word: there too, a
+// value is in braces.
+func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
+	design, err := os.ReadFile("../../design/COPY.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nord, abroad, file := oneApp(), oneApp(), oneApp()
+	abroad.Country, file.Provider = "FR", ProviderWireGuard
+	limited := &rateLimitError{12 * time.Second}
+	const rules = "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center."
+	type sentence struct {
+		err        error
+		cfg        Config
+		code, text string
+	}
+	check := func(where string, list []sentence, message func(error, Config) string) {
+		t.Helper()
+		for _, c := range list {
+			if got := message(c.err, c.cfg); got != c.text || errorCode(c.err) != c.code {
+				t.Errorf("%s, %v: %q %q, want %q %q", where, c.err, errorCode(c.err), got, c.code, c.text)
+			}
+			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules).Replace(c.text)
+			if errors.Is(c.err, ErrTunnelKept) {
+				_, written, _ = strings.Cut(written, ". ")
+			}
+			if !strings.Contains(string(design), "| "+written) && !strings.Contains(string(design), ": "+written) {
+				t.Errorf("%s: not in COPY.md: %q", where, written)
+			}
+		}
+	}
+	files := []sentence{
+		{errFileTooLarge, file, "file_too_large", "This file is too large for a WireGuard file. Choose another one."},
+		{errNoEndpoint, file, "file_no_endpoint", "This file has no server address. Download it again from your provider."},
+		{errManyPeers, file, "file_many_peers", "This file has more than one server. Use a file with one server."},
+		{errNotWireGuard, file, "invalid_file", "This is not a WireGuard file. Choose a .conf file from your provider."},
+		{errNoPrivateKey, file, "invalid_file", "This file has no private key. Download it again from your provider."},
+		{errBadKey, file, "invalid_file", "A key in this file is not valid. Download it again from your provider."},
+		{errNoAddress, file, "invalid_file", "This file has no IPv4 address. Ask your provider for a file with IPv4."},
+		{errBadAddress, file, "invalid_file", "An address in this file is not valid. Download it again from your provider."},
+		{errNoPeer, file, "invalid_file", "This file has no server key. Download it again from your provider."},
+		{errBadEndpoint, file, "invalid_file", "The server address in this file is not valid. Download it again from your provider."},
+		{errEndpointIPv6, file, "invalid_file", "The server of this file uses IPv6, which App VPN can't use. Ask your provider for a server with IPv4."},
+	}
+	both := append(files,
+		sentence{ErrProviderDown, nord, "provider_down", "Can't reach NordVPN. Check the internet connection of your NAS."},
+		sentence{errServerNotFound, file, "provider_down", "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."},
+		sentence{errNoAccountKey, nord, "", "NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again."})
+	check("form", append(both[:len(both):len(both)], []sentence{
+		{ErrBadCredentials, nord, "bad_credentials", "NordVPN did not accept this token. Check it or create a new one."},
+		{limited, nord, "rate_limited", "NordVPN received too many requests. Try again in 12 s."},
+		{&rateLimitError{}, nord, "rate_limited", "NordVPN received too many requests. Try again later."},
+		{fmt.Errorf("%w: %w", ErrTunnelKept, limited), nord, "tunnel_kept", "NordVPN received too many requests. Your current connection is kept."},
+		{fmt.Errorf("%w: %w", ErrTunnelKept, ErrNoServer), abroad, "tunnel_kept", "No server is available in this location. Your current connection is kept."},
+		{ErrRulesFailed, nord, "rules_failed", "Your change is saved. " + rules},
+		{ErrRulesRemain, nord, "rules_remain", "You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them."},
+		{ErrSignInFirst, nord, "config_unreadable", "Your settings could not be read. Sign in again first."},
+		{errBadRequest, nord, "bad_request", "App VPN did not understand this request. Reload the window, then try again."},
+		{ErrUnknownApp, nord, "bad_request", "This app is no longer installed. Reload the window."},
+		{ErrDockerApp, nord, "bad_request", "Docker apps can't use the VPN yet. Choose another app."},
+		{ErrBadLocation, nord, "bad_request", "This location does not exist. Choose another one."},
+		{ErrUnknownProvider, nord, "bad_request", "This provider is not supported. Choose NordVPN or a WireGuard file."},
+		{errNotSaved, nord, "", "Your change could not be saved. Check the free space of your NAS, then try again."},
+		{errors.New("x"), nord, "", "Something went wrong. Try again. If it happens again, download the diagnostics in Settings."},
+	}...), actionMessage)
+	check("status", append(both[:len(both):len(both)], []sentence{
+		{ErrBadCredentials, nord, "bad_credentials", "NordVPN refused your token. Update it to connect again."},
+		{limited, nord, "rate_limited", "NordVPN received too many requests."},
+		{ErrNoServer, abroad, "no_server", "No server is available in this location. Choose another location."},
+		{ErrNoServer, nord, "no_server", "No server is available now. App VPN keeps trying."},
+		{errNoHandshake, nord, "no_handshake", "The VPN server does not answer. App VPN keeps trying."},
+		{errNoHandshake, file, "no_handshake", "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."},
+		{errTunnelLost, nord, "", "The VPN connection was lost. App VPN keeps trying."},
+		{errors.New("x"), nord, "", "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."},
+	}...), userMessage)
+	said := func(err error, _ Config) string { return err.Error() }
+	check("refused request", []sentence{
+		{errNotFromFygoOS, nord, "", "Open App VPN from the FygoOS desktop, as an admin."},
+		{errNoRequestedWith, nord, "bad_request", "App VPN did not understand this request. Reload the window, then try again."},
+	}, said)
+	check("settings lost", []sentence{{ErrConfigUnreadable, nord, "config_unreadable", "Your settings could not be read. Sign in again, then choose your apps again."}},
+		func(error, Config) string { return textConfigLost })
+	check("rules, in the state", []sentence{{ErrRulesFailed, nord, "rules_failed", rules}}, func(error, Config) string { return textRulesFailed })
+
+	m := connectedManager(t, nord)
+	countries := func(error, Config) string { return m.countriesMessage() }
+	check("countries, connected", []sentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not answer. Your current connection is not affected."}}, countries)
+	m.status.State = StateError
+	check("countries, down", []sentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not answer. Check the internet connection of your NAS, then try again."}}, countries)
 }
 
 func TestFailedRulesHaveACodeThatDoesNotHideTheOneOfTheConnection(t *testing.T) {

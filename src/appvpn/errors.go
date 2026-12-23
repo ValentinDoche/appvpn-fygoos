@@ -31,7 +31,7 @@ var errBadRequest = errors.New("bad request")
 const (
 	textBadRequest     = "App VPN did not understand this request. Reload the window, then try again."
 	textConfigLost     = "Your settings could not be read. Sign in again, then choose your apps again."
-	textRateLimited    = "NordVPN received too many requests. Try again in "
+	textRateLimited    = "NordVPN received too many requests."
 	textRulesFailed    = "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center."
 	textRulesRemain    = "You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them."
 	textTokenNotTaken  = "NordVPN did not accept this token. Check it or create a new one."
@@ -86,7 +86,7 @@ func userMessage(err error, cfg Config) string {
 	case errors.Is(err, ErrBadCredentials):
 		return textTokenRefused
 	case errors.Is(err, ErrRateLimited):
-		return textRateLimited + "a few minutes." // the exact time is in retryAt
+		return textRateLimited // the window adds the time of the next try
 	case errors.Is(err, errServerNotFound):
 		return "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."
 	case errors.Is(err, ErrProviderDown):
@@ -120,8 +120,10 @@ func actionMessage(err error, cfg Config) string {
 	case errors.Is(err, ErrBadCredentials):
 		return textTokenNotTaken
 	case errors.Is(err, ErrRateLimited) && retryAfter(err) > 0:
-		return textRateLimited + duration(retryAfter(err)) + "."
-	case errors.As(err, &file), errors.Is(err, errNoAccountKey), errors.Is(err, ErrRateLimited), errors.Is(err, ErrProviderDown):
+		return textRateLimited + " Try again in " + duration(retryAfter(err)) + "."
+	case errors.Is(err, ErrRateLimited):
+		return textRateLimited + " Try again later."
+	case errors.As(err, &file), errors.Is(err, errNoAccountKey), errors.Is(err, ErrProviderDown):
 		return userMessage(err, cfg)
 	case errors.Is(err, ErrUnknownProvider):
 		return "This provider is not supported. Choose NordVPN or a WireGuard file."
