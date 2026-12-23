@@ -439,7 +439,7 @@ Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the
 
 The API sends `error` (the sentence), `code` and, when the provider asked to wait, `retryAfter` in seconds. The state has the same in `status.error`, `status.code` and `status.retryAt`. The window reads the code and never compares sentences. The shape is always: what happened, then what to do. The text of a Go error is never shown, it goes to the log only.
 
-"Form" is the sign-in or the token form. "Status" is the banner.
+"Form" is the sign-in or the token form. "Status" is the banner. "NordVPN" is the name of the provider in use, or of the one asked at sign-in: another provider gets the same sentence with its own name.
 
 | Code | Case | Final text | Replaces |
 | --- | --- | --- | --- |

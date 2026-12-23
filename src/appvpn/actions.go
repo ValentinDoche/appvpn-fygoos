@@ -22,6 +22,16 @@ var (
 	errNotSaved    = errors.New("save settings")
 )
 
+// signInError is a refused sign-in: its sentence names the provider that was
+// asked, not the current one.
+type signInError struct {
+	provider string
+	err      error
+}
+
+func (e *signInError) Error() string { return e.err.Error() }
+func (e *signInError) Unwrap() error { return e.err }
+
 // SignIn checks the credentials, saves them, blocks the apps already selected
 // (kill switch) and connects.
 func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) error {
@@ -31,7 +41,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	c.Token = strings.TrimSpace(c.Token)
 	if err := p.Verify(ctx, c); err != nil {
-		return err
+		return &signInError{provider, err}
 	}
 	m.mu.Lock()
 	cfg := m.cfg
@@ -223,10 +233,11 @@ func (m *Manager) Countries(ctx context.Context) ([]Country, error) {
 func (m *Manager) countriesMessage() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	text := m.cfg.providerName() + " did not send the list."
 	if m.status.State == StateConnected {
-		return "NordVPN did not send the list. Your current connection is not affected."
+		return text + " Your current connection is not affected."
 	}
-	return "NordVPN did not send the list. Check the internet connection of your NAS, or try again later."
+	return text + " Check the internet connection of your NAS, or try again later."
 }
 
 func (m *Manager) config() Config {
