@@ -55,6 +55,7 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
 
   function accept(state) {
     if (store.state && store.state.rulesFailed && !state.rulesFailed) ui.error = ui.errorCode = ""; // it was about these rules
+    if (ui.errorCode === "tunnel_kept" && state.status?.state !== "connected") ui.error = ui.errorCode = ""; // no longer kept
     failures = 0;
     Object.assign(ui, { stale: false, forbidden: false, loadFailed: false, updatedAt: Date.now() });
     store.state = state;

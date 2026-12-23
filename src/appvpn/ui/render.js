@@ -10,7 +10,7 @@ import { ago, duration, until } from "./parts.js";
 
 const boxes = new WeakMap(); // element: { frame, regions } shown now
 let wanted = null; // data-key of the control that had the focus, "" for one without
-const spoken = {};
+const spoken = { polite: [], assertive: [] };
 
 // patch shows html in box. Call settle once all the boxes are up to date.
 export function patch(box, html) {
@@ -112,16 +112,17 @@ export function tick(root) {
 }
 
 // speak copies the text of the data-live elements to the live regions of
-// index.html, which are never replaced: they speak only when the text changes.
+// index.html, which are never replaced. Only what is new is read: the banner is
+// not read again because a leak test ended.
 export function speak(root) {
   for (const kind of ["polite", "assertive"]) {
-    const text = [...root.querySelectorAll('[data-live="' + kind + '"]')].map((el) => {
+    const texts = [...root.querySelectorAll('[data-live="' + kind + '"]')].map((el) => {
       const copy = el.cloneNode(true);
       copy.querySelectorAll("[data-quiet]").forEach((q) => q.remove());
       return copy.textContent.trim();
-    }).join(" ");
-    if (spoken[kind] === text) continue;
-    spoken[kind] = text;
-    document.getElementById("live-" + kind).textContent = text;
+    });
+    const old = spoken[kind], fresh = texts.filter((t) => !old.includes(t));
+    spoken[kind] = texts;
+    if (fresh.length || old.some((t) => !texts.includes(t))) document.getElementById("live-" + kind).textContent = fresh.join(" ");
   }
 }

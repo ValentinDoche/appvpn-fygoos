@@ -106,3 +106,15 @@ test("a refused read forgets the state", async () => {
   await read;
   assert.deepEqual([store.state, store.ui.forbidden], [null, true]);
 });
+
+test("the connection is said to be kept only while it is there", async () => {
+  const { store, requests } = server();
+  const change = store.change("reconnect");
+  requests[0].answer(502, { error: "Your current connection is kept.", code: "tunnel_kept" });
+  assert.equal(await change, false);
+  const read = async (state) => { const r = store.refresh(); requests.at(-1).answer(200, { status: { state } }); await r; };
+  await read("connected");
+  assert.equal(store.ui.error, "Your current connection is kept.");
+  await read("error");
+  assert.equal(store.ui.error, "");
+});

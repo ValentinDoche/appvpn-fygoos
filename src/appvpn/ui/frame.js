@@ -50,7 +50,7 @@ function message(iconName, text, action = "") {
 
 function loading() {
   const card = (...lines) => `<section class="card" aria-hidden="true">${lines.map((l) => `<span class="skel ${l}"></span>`).join("")}</section>`;
-  return header("Overview") + `<div class="content fit">${banner({ status: status(null) })}<div class="grid2">` +
+  return header("Overview", '<button type="button" class="btn" data-key="reconnect" disabled>Reconnect</button>') + `<div class="content fit">${banner({ status: status(null) })}<div class="grid2">` +
     card("w1", "w2 tall", "w3", "w3", "w2") + card("w1", "w2 tall", "fill") + card("w1", "w3", "w2", "w3", "w2") + card("w1", "w2 tall", "w3", "w3", "w2") +
     "</div></div>";
 }
