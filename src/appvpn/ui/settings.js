@@ -9,7 +9,6 @@ const NOT_DOWNLOADED = "The diagnostics could not be downloaded. Try again.";
 
 // refused: NordVPN does not take the saved token any more.
 const refused = (state) => state.status.code === "bad_credentials" && !isFile(state);
-const connected = (state) => state.status.state === "connected";
 
 // ---------- Cards ----------
 
@@ -50,10 +49,18 @@ function option(ui, key, title, text, on, locked = false) {
     `data-action="${key}" data-key="${key}"${locked ? " disabled" : off(ui)}></button></div>`;
 }
 
+// killSwitchOff says where the apps are, or would be, without the kill switch.
+function killSwitchOff(state) {
+  const chosen = state.apps.filter((a) => a.selected || a.recovered), vpn = state.status.state;
+  if (!chosen.length) return "The kill switch is off. If the VPN drops, the apps you choose later will use your home connection.";
+  if (vpn === "connected") return "The kill switch is off. If the VPN drops, the apps that use it will use your home connection.";
+  if (vpn === "connecting") return "The VPN is connecting and the kill switch is off. The apps that use it may use your home connection.";
+  return "The kill switch is off and the VPN is down. " + (chosen.some((a) => a.running)
+    ? "The apps that use it are on your home connection now." : "Your chosen apps will use your home connection if they start now.");
+}
+
 function protectionCard(state, ui) {
-  const warning = state.killSwitch ? "" : notice(connected(state)
-    ? "The kill switch is off. If the VPN drops, the apps that use it will use your home connection."
-    : "The kill switch is off and the VPN is down. The apps that use it are on your home connection now.", { tone: "warn" });
+  const warning = state.killSwitch ? "" : notice(killSwitchOff(state), { tone: "warn" });
   return card("protection", "Protection", warning +
     option(ui, "killSwitch", "Kill switch", "Blocks internet access for the apps that use the VPN when it is down.", state.killSwitch) +
     option(ui, "blockIPv6", "Block IPv6", state.killSwitch ? "Always on while the kill switch is on." : "Stops the apps that use the VPN from using IPv6 outside it.",

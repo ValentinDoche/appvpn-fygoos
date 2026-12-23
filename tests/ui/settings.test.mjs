@@ -79,7 +79,15 @@ test("the kill switch notice says whether the VPN is up", () => {
   const off = { killSwitch: false };
   assert.doesNotMatch(setup().html, /The kill switch is off/);
   assert.match(setup("connected", { change: off }).html, /If the VPN drops, the apps that use it will use your home connection\./);
-  assert.match(setup("exposed").html, /The kill switch is off and the VPN is down\./);
+  assert.match(setup("exposed").html, /The kill switch is off and the VPN is down\. The apps that use it are on your home connection now\./);
+  assert.match(setup("connecting-exposed").html, /The VPN is connecting and the kill switch is off\. The apps that use it may use your home connection\./);
+  const stopped = readState("exposed").apps.map((a) => ({ ...a, running: false }));
+  assert.match(setup("exposed", { change: { apps: stopped } }).html, /VPN is down\. Your chosen apps will use your home connection if they start now\./);
+  for (const name of ["exposed", "connecting-exposed", "connected"]) {
+    const html = setup(name, { change: { ...off, apps: readState("no-app").apps } }).html;
+    assert.match(html, /The kill switch is off\. If the VPN drops, the apps you choose later will use your home connection\./, name);
+    assert.doesNotMatch(html, /now\.|may use/, name);
+  }
 });
 
 test("Block IPv6 is shown on and locked while the kill switch is on", () => {
