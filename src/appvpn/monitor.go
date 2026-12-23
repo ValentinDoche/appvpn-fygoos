@@ -78,7 +78,10 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 		m.applyRulesLocked()
 	}
 	switch {
-	case !signedIn || m.cancelAttempt != nil:
+	case !signedIn:
+		return false
+	case m.cancelAttempt != nil:
+		m.watchKeptTunnelLocked()
 		return false
 	case m.tunnel != nil:
 		if err := m.checkTunnelLocked(now, check); err != nil {
@@ -87,6 +90,21 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 		return false
 	}
 	return !now.Before(m.status.RetryAt)
+}
+
+// watchKeptTunnelLocked stops saying connected when the tunnel kept during an
+// attempt is gone or down; with mu held. It only reads: the tunnel is in the
+// hands of the attempt, and the check that follows it does the rest.
+func (m *Manager) watchKeptTunnelLocked() {
+	if m.status.State != StateConnected {
+		return
+	}
+	if st, err := m.net.tunnelState(); err != nil || st.exists && st.up {
+		return
+	}
+	log.Printf("tunnel: %s went down during a reconnection", tunnelIf)
+	m.status.State = StateConnecting
+	m.leak = nil // no verdict without its tunnel
 }
 
 // checkTunnelLocked verifies the tunnel in place and repairs it if needed; with

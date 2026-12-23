@@ -577,6 +577,106 @@ func TestAWorkingTunnelIsKeptWhenNoOtherServerCanBeFound(t *testing.T) {
 	}
 }
 
+// slowProvider answers once released, as an API that takes its time.
+type slowProvider struct {
+	fakeProvider
+	release chan struct{}
+}
+
+func (p slowProvider) Tunnels(ctx context.Context, c Credentials, l Location, failed []string) ([]TunnelConfig, error) {
+	select {
+	case <-p.release:
+		return p.fakeProvider.Tunnels(ctx, c, l, failed)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
+	const home, routed = "apply [21001] kill switch false tunnel false", "apply [21001] kill switch false tunnel true"
+	for name, c := range map[string]struct {
+		lose        func(*fakeNetwork)
+		state       string
+		afterFailed []string // operations of the next check, when no server was found
+	}{
+		"kept":       {func(*fakeNetwork) {}, StateConnected, nil},
+		"unreadable": {func(n *fakeNetwork) { n.stateErr = errors.New("netlink") }, StateConnected, nil},
+		"gone":       {func(n *fakeNetwork) { n.state = tunnelState{} }, StateConnecting, []string{"tunnel down", ""}},
+		"down":       {func(n *fakeNetwork) { n.state.up = false }, StateConnecting, []string{"repair"}},
+	} {
+		for _, killSwitch := range []bool{true, false} {
+			for _, found := range []bool{true, false} {
+				when := fmt.Sprintf("%s, kill switch %v, server found %v", name, killSwitch, found)
+				t.Run(when, func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) {
+						cfg := oneApp()
+						cfg.KillSwitch = killSwitch
+						m, net := connected(t, cfg)
+						release := make(chan struct{})
+						m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+						answer := make(chan error, 1)
+						go func() { answer <- m.Reconnect() }()
+						synctest.Wait()
+
+						net.change(func() { c.lose(net) })
+						gen, tunnel := m.gen, m.tunnel
+						for range 20 {
+							if m.tick(time.Now(), false) {
+								t.Errorf("%s: another reconnection", when)
+							}
+						}
+						expectState(t, when, m, c.state)
+						protection := map[bool]string{true: protectionConnecting, false: protectionExposed}[killSwitch]
+						if c.state == StateConnected {
+							protection = protectionProtected
+						}
+						expectProtection(t, when, m, protection)
+						if v := m.View(); (v.Leak == nil) != (c.state == StateConnecting) {
+							t.Errorf("%s: leak test %+v", when, v.Leak)
+						}
+						expectCalls(t, when, net.take())
+						if m.gen != gen || m.tunnel != tunnel || m.tunnel.lost || m.cancelAttempt == nil {
+							t.Errorf("%s: the attempt or its tunnel changed", when)
+						}
+
+						net.change(func() {
+							net.stateErr = nil
+							if !found {
+								net.providerErr = ErrProviderDown
+							}
+						})
+						close(release)
+						if err := <-answer; errors.Is(err, ErrTunnelKept) == found {
+							t.Errorf("%s: err = %v", when, err)
+						}
+						m.wg.Wait()
+						down, up := blocked, inPlace
+						if !killSwitch {
+							down, up = home, routed
+						}
+						if found {
+							want := []string{"ask provider", "tunnel up one", "route", up}
+							if !killSwitch { // their own resolver meanwhile
+								want = slices.Insert(want, 1, home)
+							}
+							expectCalls(t, when, net.take(), want...)
+							expectState(t, when+", new tunnel", m, StateConnected)
+							return
+						}
+						expectCalls(t, when, net.take(), "ask provider")
+						m.tick(time.Now(), false)
+						want := slices.Clone(c.afterFailed)
+						if i := slices.Index(want, ""); i >= 0 {
+							want[i] = down
+						}
+						expectCalls(t, when+", next check", net.take(), want...)
+					})
+				})
+			}
+		}
+	}
+}
+
 func TestATunnelOfAnotherAccountOrThatIsLostIsNotKept(t *testing.T) {
 	m, net := connected(t, oneApp())
 	net.providerErr = ErrProviderDown

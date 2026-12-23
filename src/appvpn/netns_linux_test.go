@@ -532,6 +532,54 @@ func TestNetnsTheManagerRepairsAWireGuardTunnel(t *testing.T) {
 	l.expect("stopped", appUID, "tcp4", "1.1.1.1:80", "blocked")
 }
 
+func TestNetnsATunnelLostDuringAReconnectionIsSeenWithoutTouchingTheNetwork(t *testing.T) {
+	l := newLab(t)
+	tc := l.wireGuardServer(51997)
+	m, net := fakeManager(t, oneApp())
+	m.net = kernel{}
+	net.servers = []TunnelConfig{tc}
+	m.connect()
+	m.wg.Wait()
+	expectState(t, "connect", m, StateConnected)
+	release := make(chan struct{})
+	m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+	network := func() string {
+		return stripCounters(l.sh("ip -4 rule; ip -6 rule; ip -4 route show table all; ip -6 route show table all; ip -o link; iptables-save | grep -v '^#'; ip6tables-save | grep -v '^#'"))
+	}
+	answer := make(chan error, 1)
+	go func() { answer <- m.Reconnect() }()
+	for ; ; time.Sleep(10 * time.Millisecond) { // the attempt has started
+		m.mu.Lock()
+		started := m.cancelAttempt != nil
+		m.mu.Unlock()
+		if started {
+			break
+		}
+	}
+	m.tick(time.Now(), false)
+	expectState(t, "slow provider", m, StateConnected)
+
+	l.sh("ip link del appvpn0")
+	before := network()
+	for range 20 {
+		m.tick(time.Now(), false)
+	}
+	expectState(t, "tunnel gone", m, StateConnecting)
+	expectProtection(t, "tunnel gone", m, protectionConnecting)
+	if after := network(); after != before {
+		t.Errorf("the check changed the network:\n%s\nbefore:\n%s", after, before)
+	}
+	l.expect("tunnel gone", appUID, "tcp4", "1.1.1.1:80", "blocked")
+	close(release)
+	if err := <-answer; err != nil {
+		t.Error(err)
+	}
+	m.wg.Wait()
+	expectState(t, "new tunnel", m, StateConnected)
+	l.expect("new tunnel", appUID, "tcp4", "1.1.1.1:80", "tunnel")
+	m.Stop()
+}
+
 func TestNetnsNoPacketLeavesByTheHomeConnectionWhateverHappensToTheTunnel(t *testing.T) {
 	l := newLab(t)
 	good := l.wireGuardServer(51998)
