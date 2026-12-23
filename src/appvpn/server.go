@@ -148,6 +148,8 @@ func (a api) change(action func(*http.Request, json.RawMessage) error) http.Hand
 // actionMessage turns an error from a user action into a sentence.
 func actionMessage(err error) string {
 	switch {
+	case errors.Is(err, ErrTunnelKept):
+		return userMessage(err) + " The current connection is kept."
 	case errors.Is(err, ErrBadCredentials):
 		return "The provider refused these credentials."
 	case errors.Is(err, ErrRateLimited):

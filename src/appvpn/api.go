@@ -50,8 +50,7 @@ func (a api) location(_ *http.Request, body json.RawMessage) error {
 }
 
 func (a api) reconnect(*http.Request, json.RawMessage) error {
-	a.m.Reconnect()
-	return nil
+	return a.m.Reconnect()
 }
 
 func (a api) app(_ *http.Request, body json.RawMessage) error {

@@ -139,6 +139,8 @@ func readLink() (tunnelState, error) {
 type liveTunnel struct {
 	TunnelConfig
 	routed    bool      // the apps are sent to it
+	since     time.Time // connected since, on the monotonic clock
+	lost      bool      // to be replaced, even when no other server can be found
 	handshake time.Time // as last read, on the wall clock
 	// alive is when handshake last changed, on the monotonic clock: setting the
 	// NAS's clock does not make the tunnel look dead.

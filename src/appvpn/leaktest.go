@@ -218,12 +218,26 @@ func (m *Manager) LeakTest(ctx context.Context) {
 }
 
 func (m *Manager) leakTest(ctx context.Context, probes leakProbes) {
+	if m.takeLeakSlot(ctx) {
+		defer m.freeLeakSlot()
+		m.runLeakTest(ctx, probes)
+	}
+}
+
+// takeLeakSlot waits for the running test, if any. False: ctx ended first.
+func (m *Manager) takeLeakSlot(ctx context.Context) bool {
 	select {
 	case m.leakSlot <- struct{}{}:
-		defer func() { <-m.leakSlot }()
+		return true
 	case <-ctx.Done():
-		return
+		return false
 	}
+}
+
+func (m *Manager) freeLeakSlot() { <-m.leakSlot }
+
+// runLeakTest is one test, with the slot taken.
+func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	m.mu.Lock()

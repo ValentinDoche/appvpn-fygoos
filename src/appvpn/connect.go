@@ -15,6 +15,9 @@ const (
 	connectTimeout = time.Minute // for the provider's API alone
 	handshakeWait  = 15 * time.Second
 	handshakePoll  = 500 * time.Millisecond
+	// stableAfter is how long a tunnel must last to forget the past failures: one
+	// that is lost sooner is retried after a delay.
+	stableAfter = 3 * time.Minute
 )
 
 var (
@@ -22,6 +25,10 @@ var (
 	// not touch the tunnel any more.
 	errStale       = errors.New("superseded by a newer connection")
 	errNoHandshake = errors.New("the server does not answer")
+	errTunnelLost  = errors.New("the tunnel was lost")
+	// ErrTunnelKept: no server was found for a reconnection asked by the user, so
+	// the tunnel in place stays.
+	ErrTunnelKept = errors.New("the current connection is kept")
 )
 
 // connect (re)starts the tunnel in the background. The rules come first: with
@@ -29,8 +36,15 @@ var (
 func (m *Manager) connect() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.connectLocked()
+}
+
+// connectLocked is connect with mu held. A working tunnel stays, and stays
+// connected, until the provider gave other servers. The channel then tells
+// whether it did (ErrTunnelKept if not); nil when there is no such tunnel.
+func (m *Manager) connectLocked() <-chan error {
 	if !m.cfg.signedIn() {
-		return
+		return nil
 	}
 	if !m.applied {
 		m.resolveAppsLocked()
@@ -40,20 +54,65 @@ func (m *Manager) connect() {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.cancelAttempt = cancel
 	m.attempts++
-	m.status = Status{State: StateConnecting, Attempt: m.attempts}
-	m.leak = nil
+	var asked chan error
+	if m.keepsTunnelLocked() {
+		asked = make(chan error, 1)
+	} else {
+		m.status = Status{State: StateConnecting, Attempt: m.attempts}
+		m.leak = nil
+	}
 	gen, cfg, failed := m.gen, m.cfg, slices.Clone(m.failed)
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		defer cancel()
-		err := m.attempt(ctx, cfg, failed, gen)
+		list, err := m.askProvider(ctx, cfg, failed)
+		if asked != nil {
+			if err != nil && m.keepTunnel(ctx, gen, err) {
+				asked <- fmt.Errorf("%w: %w", ErrTunnelKept, err)
+				close(asked)
+				m.checkConnection(gen) // the ones that were running are dropped
+				return
+			}
+			close(asked)
+		}
+		if err == nil {
+			err = m.tryServers(ctx, list, failed, gen)
+		}
 		if err != nil {
 			m.attemptFailed(ctx, gen, err)
 			return
 		}
 		m.checkConnection(gen)
 	}()
+	return asked
+}
+
+// wait returns the answer of connectLocked, without mu held.
+func wait(asked <-chan error) error {
+	if asked == nil {
+		return nil
+	}
+	return <-asked
+}
+
+// keepsTunnelLocked reports whether the tunnel in place still serves the apps;
+// with mu held.
+func (m *Manager) keepsTunnelLocked() bool {
+	return m.tunnel != nil && m.tunnel.routed && !m.tunnel.lost
+}
+
+// keepTunnel ends an attempt that found no server and leaves the tunnel in
+// place. False: the attempt was ended.
+func (m *Manager) keepTunnel(ctx context.Context, gen int, err error) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.currentLocked(ctx, gen) {
+		return false
+	}
+	log.Printf("connect: %v: the current connection is kept", err)
+	m.cancelAttempt, m.attempts = nil, 0
+	return true
 }
 
 // endAttemptLocked cancels the attempt that is running, if any: it changes
@@ -71,8 +130,7 @@ func (m *Manager) currentLocked(ctx context.Context, gen int) bool {
 	return gen == m.gen && ctx.Err() == nil
 }
 
-// startOverLocked forgets the past failures, after a success or a change made by
-// the user: the next ones are retried soon, and logged. With mu held.
+// startOverLocked forgets the past failures, after a change made by the user: the next ones are retried soon, and logged. With mu held.
 func (m *Manager) startOverLocked() {
 	m.attempts, m.connectErr = 0, ""
 	m.backoff.reset()
@@ -85,18 +143,14 @@ func (m *Manager) serverFailedLocked(name string) {
 	}
 }
 
-// attempt asks the provider for servers and tries them in order. A server that
-// does not answer is replaced by the next one; the rules stay in place.
-func (m *Manager) attempt(ctx context.Context, cfg Config, failed []string, gen int) error {
-	list, err := m.askProvider(ctx, cfg, failed)
-	if err != nil {
-		return err
-	}
+// tryServers tries the provider's servers in order. A server that does not answer
+// is replaced by the next one; the rules stay in place.
+func (m *Manager) tryServers(ctx context.Context, list []TunnelConfig, failed []string, gen int) error {
 	fresh := func(tc TunnelConfig) bool { return !slices.Contains(failed, tc.Server) }
 	if !slices.ContainsFunc(list, fresh) {
 		failed = nil // all have failed: from now on, only the ones tried again go last
 	}
-	err = ErrNoServer // empty list
+	var err error
 	for i, tc := range list[:min(len(list), maxCandidates)] {
 		if err = m.tryServer(ctx, tc, i > 0, gen); !errors.Is(err, errNoHandshake) {
 			break
@@ -133,7 +187,11 @@ func (m *Manager) askProvider(ctx context.Context, cfg Config, failed []string) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
-	return p.Tunnels(ctx, cfg.credentials(), cfg.location(), failed)
+	list, err := p.Tunnels(ctx, cfg.credentials(), cfg.location(), failed)
+	if err == nil && len(list) == 0 {
+		err = ErrNoServer
+	}
+	return list, err
 }
 
 // install replaces the tunnel, without the routes that lead the apps to it.
@@ -147,9 +205,9 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 	}
 	if again {
 		m.attempts++
-		m.status.Attempt = m.attempts
 	}
-	m.status.Server, m.status.Country, m.status.City = tc.Server, tc.Country, tc.City
+	m.status = Status{State: StateConnecting, Attempt: m.attempts, Server: tc.Server, Country: tc.Country, City: tc.City}
+	m.leak = nil
 	old := m.tunnel
 	m.tunnel = &liveTunnel{TunnelConfig: tc}
 	if old != nil && old.routed && !m.cfg.KillSwitch {
@@ -201,14 +259,13 @@ func (m *Manager) route(ctx context.Context, handshake time.Time, gen int) error
 		return fmt.Errorf("tunnel: %w", err)
 	}
 	now, t := time.Now(), m.tunnel
-	t.routed = true
+	t.routed, t.since = true, now
 	t.saw(handshake, now)
 	m.applyRulesLocked()
 	m.status = Status{State: StateConnected, Server: t.Server, Country: t.Country, City: t.City,
 		DNS: t.DNS.String(), Since: now, Handshake: handshake}
-	m.cancelAttempt = nil // done
-	m.startOverLocked()
-	m.failed = nil
+	m.cancelAttempt = nil                           // done
+	m.attempts, m.connectErr, m.failed = 0, "", nil // the backoff: once it has lasted
 	m.speed.reset(now)
 	log.Printf("connected to %s (%s)", t.Server, t.Endpoint)
 	return nil
@@ -227,10 +284,29 @@ func (m *Manager) attemptFailed(ctx context.Context, gen int, err error) {
 		m.connectErr = s
 		log.Printf("connect: %s", s)
 	}
+	m.retryLaterLocked(time.Now(), err)
+}
+
+// retryLaterLocked removes the tunnel, shows the error and sets the time of the
+// next attempt; with mu held.
+func (m *Manager) retryLaterLocked(now time.Time, err error) {
 	m.status = Status{State: StateError, Error: userMessage(err), Attempt: m.attempts,
-		RetryAt: time.Now().Add(m.backoff.next(err))}
+		RetryAt: now.Add(m.backoff.next(err))}
 	m.tunnelDownLocked()
 	m.applyRulesLocked()
+}
+
+// tunnelLostLocked gives up the tunnel in place, with mu held. True: reconnect
+// now. A tunnel that did not last waits its turn, or a program that keeps
+// removing it would have us ask the provider every 2 s.
+func (m *Manager) tunnelLostLocked(now time.Time, err error) bool {
+	if now.Sub(m.tunnel.since) >= stableAfter {
+		m.backoff.reset()
+		m.tunnel.lost = true
+		return true
+	}
+	m.retryLaterLocked(now, err)
+	return false
 }
 
 // checkConnection looks up the tunnel's public IP, then runs the leak test.
@@ -242,5 +318,7 @@ func (m *Manager) checkConnection(gen int) {
 		}
 		m.mu.Unlock()
 	}
-	m.LeakTest(m.ctx)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.retestLocked()
 }

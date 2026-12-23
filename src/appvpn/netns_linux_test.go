@@ -575,7 +575,7 @@ func TestNetnsNoPacketLeavesByTheHomeConnectionWhateverHappensToTheTunnel(t *tes
 	m.tick(time.Now(), true)
 	expectState(t, "repaired", m, StateConnected)
 	l.sh("ip link del appvpn0")
-	if !m.tick(time.Now(), false) {
+	if !m.tick(time.Now().Add(stableAfter), false) {
 		t.Error("the lost interface is not replaced")
 	}
 	answer(silent)

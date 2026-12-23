@@ -358,3 +358,26 @@ func TestALeakTestFollowsEachConnectionAndEachRepair(t *testing.T) {
 		t.Error("no test after the repair")
 	}
 }
+
+func TestAtMostOneLeakTestWaitsForTheRunningOne(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := connectedManager(t, oneApp())
+		runs := 0
+		home := m.probes.home
+		m.probes.home = func(ctx context.Context, ask bool) ProbeResult {
+			runs++ // one at a time
+			time.Sleep(10 * time.Second)
+			return home(ctx, ask)
+		}
+		for range 50 {
+			m.mu.Lock()
+			m.retestLocked()
+			m.mu.Unlock()
+			synctest.Wait()
+		}
+		m.wg.Wait()
+		if runs != 2 || m.leak == nil {
+			t.Errorf("%d tests ran, want the first and the last; result %+v", runs, m.leak)
+		}
+	})
+}

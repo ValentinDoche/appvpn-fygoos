@@ -56,6 +56,7 @@ type Manager struct {
 	publicIP  func(context.Context) string // of the tunnel, "" when unknown
 	probes    leakProbes
 	leakSlot  chan struct{} // held by the running leak test: one at a time
+	retesting bool          // a leak test waits for the slot: no need for another
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -273,6 +274,8 @@ func userMessage(err error) string {
 		return "The provider asks to wait before the next connection."
 	case errors.Is(err, ErrNoServer):
 		return "No server available there. Pick another location."
+	case errors.Is(err, errTunnelLost):
+		return "The tunnel was lost."
 	case errors.Is(err, errNoHandshake):
 		return "The VPN server does not answer."
 	case errors.Is(err, ErrInvalidWireGuard):

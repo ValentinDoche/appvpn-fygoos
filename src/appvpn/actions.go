@@ -48,16 +48,20 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	if provider != ProviderNordVPN {
 		cfg.Country, cfg.City = "", ""
 	}
+	other := cfg.Provider != m.cfg.Provider || cfg.credentials() != m.cfg.credentials()
 	if err := m.saveLocked(cfg); err != nil {
 		m.mu.Unlock()
 		return err
+	}
+	if m.tunnel != nil && other {
+		m.tunnel.lost = true // it belongs to the old account
 	}
 	m.startOverLocked()
 	m.failed = nil
 	m.resolveAppsLocked()
 	m.applyRulesLocked() // a failure is shown by the state, and retried
+	m.connectLocked()
 	m.mu.Unlock()
-	m.connect()
 	return nil
 }
 
@@ -85,7 +89,8 @@ func (m *Manager) SignOut() error {
 	return nil
 }
 
-// SetLocation saves the country and city, then reconnects.
+// SetLocation saves the country and city, then reconnects. ErrTunnelKept: saved,
+// but no server was found there now.
 func (m *Manager) SetLocation(loc Location) error {
 	loc.Country = strings.ToUpper(strings.TrimSpace(loc.Country))
 	if len(loc.Country) > 3 || len(loc.City) > 100 {
@@ -95,24 +100,26 @@ func (m *Manager) SetLocation(loc Location) error {
 	cfg := m.cfg
 	cfg.Country, cfg.City = loc.Country, loc.City
 	err := m.saveLocked(cfg)
+	var asked <-chan error
 	if err == nil {
 		m.startOverLocked()
+		asked = m.connectLocked()
 	}
 	m.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	m.connect()
-	return nil
+	return wait(asked)
 }
 
-// Reconnect restarts the tunnel on a new server.
-func (m *Manager) Reconnect() {
+// Reconnect restarts the tunnel on a new server. ErrTunnelKept: none was found.
+func (m *Manager) Reconnect() error {
 	m.mu.Lock()
 	m.startOverLocked()
 	m.serverFailedLocked(m.status.Server)
+	asked := m.connectLocked()
 	m.mu.Unlock()
-	m.connect()
+	return wait(asked)
 }
 
 // SetApp turns the VPN on or off for an installed app.
@@ -171,22 +178,31 @@ func (m *Manager) rulesChangedLocked() error {
 	}
 	m.leak = nil
 	err := m.applyRulesLocked()
-	m.retest()
+	m.retestLocked()
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrRulesFailed, err)
 	}
 	return nil
 }
 
-// retest runs the leak test again in the background, once the rules changed.
-func (m *Manager) retest() {
-	if m.ctx == nil {
-		return // not started (tests)
+// retestLocked runs the leak test again in the background, once the running one
+// is over; with mu held. One that waits already will see the latest state.
+func (m *Manager) retestLocked() {
+	if m.ctx == nil || m.retesting {
+		return // no context: not started (tests)
 	}
+	m.retesting = true
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
-		m.LeakTest(m.ctx)
+		ready := m.takeLeakSlot(m.ctx)
+		m.mu.Lock()
+		m.retesting = false
+		m.mu.Unlock()
+		if ready {
+			defer m.freeLeakSlot()
+			m.runLeakTest(m.ctx, m.probes)
+		}
 	}()
 }
 
