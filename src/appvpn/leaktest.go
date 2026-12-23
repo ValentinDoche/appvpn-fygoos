@@ -8,8 +8,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -17,6 +20,13 @@ import (
 const (
 	probeTimeout = 40 * time.Second
 	ipv6Target   = "api64.ipify.org:443"
+
+	// resolverName is answered by Google with the address of the resolver that
+	// asked. Final dot: no search domain.
+	resolverName    = "o-o.myaddr.l.google.com."
+	resolverTimeout = 5 * time.Second
+	// resolverEnv=1 makes "appvpn -probe" look for the resolver too.
+	resolverEnv = "APPVPN_PROBE_RESOLVER"
 )
 
 // ProbeResult is what the internet sees from one user.
@@ -25,6 +35,8 @@ type ProbeResult struct {
 	Country string `json:"country"`
 	DNS     bool   `json:"dns"`  // lookups work
 	IPv6    bool   `json:"ipv6"` // IPv6 reaches the internet
+	// Resolver that asked for this user, "" when not asked or not known.
+	Resolver string `json:"resolver,omitempty"`
 }
 
 // LeakResult is the last leak test, run as one of the selected apps' users.
@@ -37,7 +49,11 @@ type LeakResult struct {
 	IPv6    bool      `json:"ipv6"`
 	HomeIP  bool      `json:"homeIP"` // the app shows the NAS's own IP
 	NoLeak  bool      `json:"noLeak"`
-	// Inconclusive: no leak seen, but an address needed to compare is missing.
+	// Resolver that asked for the app. Left empty when it is the home one, or
+	// when that cannot be excluded: the home addresses are never shown here.
+	Resolver string `json:"resolver"`
+	DNSLeak  bool   `json:"dnsLeak"` // the app's DNS uses the home connection
+	// Inconclusive: no leak seen, but an answer is missing or proves nothing.
 	Inconclusive bool   `json:"inconclusive"`
 	Error        string `json:"error,omitempty"`
 }
@@ -45,7 +61,18 @@ type LeakResult struct {
 // Probe checks the public IPv4, DNS and IPv6 from the current user. The
 // "appvpn -probe" command prints it, run as an app's user.
 func Probe(ctx context.Context) ProbeResult {
+	return probe(ctx, os.Getenv(resolverEnv) == "1")
+}
+
+func probe(ctx context.Context, askResolver bool) ProbeResult {
 	var p ProbeResult
+	var wg sync.WaitGroup
+	if askResolver {
+		wg.Go(func() {
+			r := &net.Resolver{PreferGo: true}
+			p.Resolver = addrString(seenResolver(ctx, r.LookupTXT))
+		})
+	}
 	_, err := net.DefaultResolver.LookupHost(ctx, "api.nordvpn.com")
 	p.DNS = err == nil
 	dialer := &net.Dialer{Timeout: 8 * time.Second}
@@ -54,7 +81,44 @@ func Probe(ctx context.Context) ProbeResult {
 		p.IPv6 = true
 		conn.Close()
 	}
+	wg.Wait()
 	return p
+}
+
+// seenResolver asks which resolver the internet sees behind lookup; invalid
+// when there is no answer in time.
+func seenResolver(ctx context.Context, lookup func(context.Context, string) ([]string, error)) netip.Addr {
+	ctx, cancel := context.WithTimeout(ctx, resolverTimeout)
+	defer cancel()
+	records, err := lookup(ctx, resolverName)
+	if err != nil {
+		return netip.Addr{}
+	}
+	return resolverIn(records)
+}
+
+// resolverIn returns the first record that is an address. The others, such as
+// "edns0-client-subnet 192.0.2.0/24", are not about the resolver.
+func resolverIn(records []string) netip.Addr {
+	for _, r := range records {
+		if a := parseAddr(r); a.IsValid() {
+			return a
+		}
+	}
+	return netip.Addr{}
+}
+
+// parseAddr returns an invalid address when s is not one.
+func parseAddr(s string) netip.Addr {
+	a, _ := netip.ParseAddr(s)
+	return a.Unmap()
+}
+
+func addrString(a netip.Addr) string {
+	if !a.IsValid() {
+		return ""
+	}
+	return a.String()
 }
 
 // publicIP asks what IPv4 address the internet sees through dialer.
@@ -83,10 +147,10 @@ func publicIP(ctx context.Context, dialer *net.Dialer) (ip, country string) {
 	return ins.IP, ins.Country
 }
 
-// tunnelIP is the public IP of the tunnel, checked by App VPN itself: its
-// sockets carry probeMark, which the routing sends through the tunnel.
-func tunnelIP(ctx context.Context) string {
-	dialer := &net.Dialer{Timeout: 8 * time.Second, Control: func(_, _ string, c syscall.RawConn) error {
+// tunnelDialer opens App VPN's own sockets through the tunnel: they carry
+// probeMark, which the routing sends there.
+func tunnelDialer() *net.Dialer {
+	return &net.Dialer{Timeout: 8 * time.Second, Control: func(_, _ string, c syscall.RawConn) error {
 		var serr error
 		if err := c.Control(func(fd uintptr) {
 			serr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_MARK, probeMark)
@@ -95,13 +159,26 @@ func tunnelIP(ctx context.Context) string {
 		}
 		return serr
 	}}
-	ip, _ := publicIP(ctx, dialer)
+}
+
+// tunnelIP is the public IP of the tunnel, checked by App VPN itself.
+func tunnelIP(ctx context.Context) string {
+	ip, _ := publicIP(ctx, tunnelDialer())
 	return ip
+}
+
+// tunnelResolver is the resolver seen when dns is asked through the tunnel:
+// the answer an app must get.
+func tunnelResolver(ctx context.Context, dns netip.Addr) netip.Addr {
+	r := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return tunnelDialer().DialContext(ctx, network, netip.AddrPortFrom(dns, 53).String())
+	}}
+	return seenResolver(ctx, r.LookupTXT)
 }
 
 // probeAs runs "appvpn -probe" as the app's user, so its traffic follows the
 // app's rules.
-func probeAs(ctx context.Context, app App) (ProbeResult, error) {
+func probeAs(ctx context.Context, app App, askResolver bool) (ProbeResult, error) {
 	var p ProbeResult
 	self, err := os.Executable()
 	if err != nil {
@@ -109,6 +186,9 @@ func probeAs(ctx context.Context, app App) (ProbeResult, error) {
 	}
 	cmd := exec.CommandContext(ctx, self, "-probe")
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	if askResolver {
+		cmd.Env = append(cmd.Env, resolverEnv+"=1")
+	}
 	cmd.Dir = "/"
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{
 		Uid: uint32(app.UID), Gid: uint32(app.GID), Groups: []uint32{},
@@ -123,58 +203,156 @@ func probeAs(ctx context.Context, app App) (ProbeResult, error) {
 	return p, nil
 }
 
-// LeakTest compares what a selected app shows with the NAS's own IP.
+// leakProbes are the measurements of a leak test, replaced in the tests.
+type leakProbes struct {
+	apps     func(Config) []App
+	home     func(ctx context.Context, askResolver bool) ProbeResult
+	app      func(ctx context.Context, app App, askResolver bool) (ProbeResult, error)
+	expected func(ctx context.Context, dns netip.Addr) netip.Addr
+}
+
+// leakSlot is held by the running leak test: one at a time. It holds no state
+// beyond that, and there is one server per NAS.
+var leakSlot = make(chan struct{}, 1)
+
+// LeakTest compares what a selected app shows with the NAS's own IP and
+// resolver.
 func (m *Manager) LeakTest(ctx context.Context) {
+	m.leakTest(ctx, leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver})
+}
+
+func (m *Manager) leakTest(ctx context.Context, probes leakProbes) {
+	select {
+	case leakSlot <- struct{}{}:
+		defer func() { <-leakSlot }()
+	case <-ctx.Done():
+		return
+	}
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	m.mu.Lock()
-	cfg, connected := m.cfg, m.status.State == StateConnected
+	cfg, status, cond := m.cfg, m.status, m.leakConditionsLocked()
 	m.mu.Unlock()
 
 	res := LeakResult{At: time.Now()}
 	var app *App
-	for _, a := range m.selectedApps(cfg) {
+	for _, a := range probes.apps(cfg) {
 		if a.Missing {
 			continue // its user cannot be checked now
 		}
 		if app == nil || (a.Running && !app.Running) {
-			a := a
 			app = &a
 		}
 	}
 	if app == nil {
 		res.Error = "No app uses the VPN."
-		m.setLeak(res)
+		m.setLeak(cond, res)
 		return
 	}
 	res.App = app.Title
-	home := Probe(ctx) // root: the NAS's normal route
-	p, err := probeAs(ctx, *app)
+
+	// Without the tunnel and the kill switch, the app's question would itself
+	// go out through the home connection.
+	askResolver := cond.connected || cond.killSwitch
+	seen := leakAnswers{leakConditions: cond, vpnIP: parseAddr(status.PublicIP)}
+	var wg sync.WaitGroup
+	if dns := parseAddr(status.DNS); cond.connected && dns.IsValid() {
+		seen.sharedDNS = cfg.Provider == ProviderWireGuard && isPublic(dns)
+		wg.Go(func() { seen.expected = probes.expected(ctx, dns) })
+	}
+	home := probes.home(ctx, askResolver) // root: the NAS's normal route
+	wg.Wait()
+	seen.homeIP, seen.homeResolver = parseAddr(home.IP), parseAddr(home.Resolver)
+	if !m.leakStillValid(cond) {
+		return // the tunnel may be gone: do not ask as the app
+	}
+	p, err := probes.app(ctx, *app, askResolver)
 	if err != nil {
 		res.Error = "The test could not run."
-		m.setLeak(res)
+		m.setLeak(cond, res)
 		return
 	}
 	res.IP, res.Country, res.DNS, res.IPv6 = p.IP, p.Country, p.DNS, p.IPv6
-	res.judge(home.IP, cfg.ipv6Blocked(), connected)
-	m.setLeak(res)
+	res.judge(seen, parseAddr(p.Resolver))
+	m.setLeak(cond, res)
 }
 
-// judge sets the verdict from what the app shows and the NAS's own IP ("" when
-// unknown).
-func (r *LeakResult) judge(homeIP string, ipv6Blocked, connected bool) {
-	r.HomeIP = r.IP != "" && r.IP == homeIP
+// leakConditions are what a leak test depends on: once they change, its result
+// is about something else.
+type leakConditions struct {
+	gen                                int // connection attempt
+	connected, killSwitch, ipv6Blocked bool
+}
+
+func (m *Manager) leakConditionsLocked() leakConditions {
+	return leakConditions{gen: m.gen, connected: m.status.State == StateConnected,
+		killSwitch: m.cfg.KillSwitch, ipv6Blocked: m.cfg.ipv6Blocked()}
+}
+
+func (m *Manager) leakStillValid(c leakConditions) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return c == m.leakConditionsLocked()
+}
+
+// leakAnswers is what the app's answers are compared with. An address that is
+// not known is invalid.
+type leakAnswers struct {
+	leakConditions
+	homeIP       netip.Addr
+	homeResolver netip.Addr // seen from the home connection
+	expected     netip.Addr // seen by asking the tunnel's DNS directly
+	vpnIP        netip.Addr
+	// sharedDNS: the tunnel's DNS is one that the home connection may use too
+	// (1.1.1.1 in a WireGuard file).
+	sharedDNS bool
+}
+
+// judge sets the verdict from what the app shows and the resolver seen for it.
+func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
+	ip := parseAddr(r.IP)
+	r.HomeIP = ip.IsValid() && ip == seen.homeIP
+	atHome := resolver.IsValid() && resolver == seen.homeIP
+	nearHome := sameNetwork(resolver, seen.homeResolver)
+	r.DNSLeak = atHome || nearHome && !seen.sharedDNS
+	homeKnown := seen.homeIP.IsValid() && seen.homeResolver.IsValid()
+	if homeKnown && !atHome && !nearHome {
+		r.Resolver = addrString(resolver)
+	}
+	proven := r.Resolver != "" && seen.expected.IsValid() &&
+		(sameNetwork(resolver, seen.expected) || resolver == seen.vpnIP)
+	cutOff := !seen.connected && seen.killSwitch && !ip.IsValid() && !r.DNS && !resolver.IsValid()
 	switch {
-	case r.HomeIP || r.IPv6 && ipv6Blocked: // leak
-	case homeIP == "" || r.IP == "" && connected:
-		r.Inconclusive = true
-	default:
+	case r.HomeIP || r.DNSLeak || r.IPv6 && seen.ipv6Blocked: // leak
+	case seen.homeIP.IsValid() && (cutOff || ip.IsValid() && proven):
 		r.NoLeak = true
+	default:
+		r.Inconclusive = true
 	}
 }
 
-func (m *Manager) setLeak(r LeakResult) {
+// sameNetwork: the same address, or IPv4 addresses of the same /24. A resolver
+// service answers from several neighbouring addresses.
+func sameNetwork(a, b netip.Addr) bool {
+	if !a.IsValid() || !b.IsValid() {
+		return false
+	}
+	return a == b || a.Is4() && b.Is4() && netip.PrefixFrom(a, 24).Masked().Contains(b)
+}
+
+// isPublic reports whether an address can be reached without the tunnel.
+func isPublic(a netip.Addr) bool {
+	return a.IsGlobalUnicast() && !slices.ContainsFunc(localNetworks, func(n string) bool {
+		return netip.MustParsePrefix(n).Contains(a)
+	})
+}
+
+// setLeak keeps the result, unless the connection or the options changed since
+// the test started: another test follows.
+func (m *Manager) setLeak(c leakConditions, r LeakResult) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.leak = &r
+	if c == m.leakConditionsLocked() {
+		m.leak = &r
+	}
 }
