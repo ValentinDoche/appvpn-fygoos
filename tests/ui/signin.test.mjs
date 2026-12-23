@@ -1,23 +1,87 @@
 // Sign in: a test per state of design/signin.html, then what is sent and kept.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 
+import { mark } from "../../src/appvpn/ui/logos.js";
 import { frameHTML, mainHTML } from "../../src/appvpn/ui/frame.js";
 import { signin } from "../../src/appvpn/ui/signin.js";
 import { readState } from "./states.mjs";
 
 const TOKEN = "mock-token-not-a-real-one-0000", CONF = "[Interface]\nPrivateKey = mock-key\n";
 const confFile = (size) => new File([size ? "x".repeat(size) : CONF], "office-fr.conf");
-const html = (my) => signin.render({}, { signin: { ...signin.init(), ...my } });
+const { providers } = readState("signed-out"), known = (id) => providers.find((p) => p.id === id);
+const html = (my, list = providers) => signin.render({ providers: list }, { signin: { ...signin.init(), ...my } });
 const words = (h) => h.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|");
-const nord = (my) => html({ provider: "nordvpn", ...my });
-const wg = (my) => html({ provider: "wireguard", ...my });
+const nord = (my) => html({ provider: known("nordvpn"), ...my });
+const wg = (my) => html({ provider: known("wireguard"), ...my });
 const tag = (h, id) => h.match(new RegExp(`<input[^>]* id="${id}"[^>]*>`))[0];
 
-test("provider: two cards with their help, nothing coming soon", () => {
+const tiles = (h) => [...h.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]);
+const names = (h) => tiles(h).map((tile) => tile.match(/<b>(.*?)<\/b>/)[1]);
+
+test("provider: a logo and a name by tile, and no sentence", () => {
   const h = html({});
-  assert.equal(h.match(/class="choice"/g).length, 2);
-  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|N\|NordVPN\|Sign in with an access token from your Nord Account\.\|WG\|WireGuard file\|Works with any provider that gives you a WireGuard \.conf file\.\|$/);
+  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|NordVPN\|WireGuard file\|ProtonVPN\|, not available yet\|Soon\|Surfshark\|, not available yet\|Soon\|Private Internet Access\|, not available yet\|Soon\|$/);
+  assert.match(h, /<h1 id="providers-title">.*<ul class="choices" role="list" aria-labelledby="providers-title">/);
+  tiles(h).forEach((tile, i) => assert.ok(tile.includes(mark(providers[i].id, 40) + "<b>"), providers[i].id));
+});
+
+test("the tiles are those of the state, in its order", () => {
+  const list = [known("pia"), { id: "mullvad", name: "Mullvad", sign: "token" }, known("nordvpn")];
+  assert.deepEqual(names(html({}, list)), ["Private Internet Access", "Mullvad", "NordVPN"]);
+  assert.deepEqual(names(html({})), providers.map((p) => p.name));
+});
+
+test("only a usable provider is a control", () => {
+  const all = tiles(html({}));
+  assert.deepEqual(all.map((tile) => tile.startsWith("<button")), [true, true, false, false, false]);
+  for (const tile of all.slice(0, 2)) {
+    assert.match(tile, /^<button type="button" class="choice" data-action="provider" data-id="(\w+)" data-key="provider-\1">.*<\/button>$/);
+    assert.doesNotMatch(tile, /Soon|not available/);
+  }
+  for (const tile of all.slice(2)) {
+    assert.match(tile, /^<div class="choice soon">.*<\/b><span class="sr">, not available yet<\/span><span class="when" aria-hidden="true">Soon<\/span><\/div>$/);
+    assert.doesNotMatch(tile, /<button|<a |<input|disabled|tabindex|data-action|data-key|title=/);
+  }
+});
+
+test("a provider that is soon is no control, even with a form for it", () => {
+  assert.match(tiles(html({}, [{ ...known("nordvpn"), soon: true }]))[0], /^<div class="choice soon">/);
+});
+
+test("a provider the window has no form for is shown as not available", () => {
+  for (const sign of ["key", "login", "constructor", undefined]) {
+    const [tile] = tiles(html({}, [{ id: "protonvpn", name: "ProtonVPN", sign }]));
+    assert.match(tile, /^<div class="choice soon">.*not available yet/, sign);
+  }
+});
+
+test("a provider without a logo has the letters of its name, which is escaped", () => {
+  const [one, two, evil] = tiles(html({}, [{ id: "mullvad", name: "Mullvad", sign: "token" }, { id: "constructor", name: "new thing here", sign: "file" }, { id: '"><img src=x>', name: "<img src=x>", sign: "token" }]));
+  assert.match(one, /<span class="mono" aria-hidden="true">M<\/span><b>Mullvad</);
+  assert.match(two, /<span class="mono" aria-hidden="true">NT<\/span>/);
+  assert.doesNotMatch(evil, /<img/);
+  assert.doesNotMatch(html({ provider: { id: "x", name: "<img src=x>", sign: "token" } }), /<img/);
+});
+
+test("a long name is never cut, and the tiles do not stretch", () => {
+  const css = readFileSync(new URL("../../src/appvpn/ui/app.css", import.meta.url), "utf8");
+  const rules = [...css.matchAll(/^([^\n{}]*\.choices?\b[^{]*)\{([^}]*)\}/gm)].map((m) => [m[1].trim(), m[2]]);
+  assert.ok(rules.length > 5);
+  for (const [selector, rule] of rules) {
+    if (!selector.endsWith(".mono")) assert.doesNotMatch(rule, /text-overflow|line-clamp|nowrap|overflow: hidden|[^-]height: \d|aspect-ratio|max-height|flex-grow/, selector);
+  }
+  assert.match(rules.find(([s]) => s === ".choice")[1], / width: 140px; min-height: 140px;/);
+  assert.match(tiles(html({}, [{ id: "pia", name: "A Very Long Name Of A Provider", sign: "token" }]))[0], /<b>A Very Long Name Of A Provider<\/b>/);
+});
+
+test("step 2 is the one of what the provider asks for, with its name", () => {
+  const token = html({ provider: { id: "mullvad", name: "Mullvad", sign: "token" } });
+  assert.match(words(token), /\|Step 2 of 2: sign in\|M\|Mullvad\|Access token\|Sign in\|$/);
+  assert.doesNotMatch(token, /Nord|aria-describedby/); // the path of the help is the one of NordVPN
+  assert.match(html({ provider: { id: "mullvad", name: "Mullvad", sign: "token" }, error: "No." }), /aria-describedby="token-error" aria-invalid/);
+  assert.match(words(html({ provider: { id: "other", name: "Other file", sign: "file" } })), /\|Step 2 of 2: file\|OF\|Other file\|Drop a \.conf file here\|/);
 });
 
 test("not-admin: the window has only the sentence", () => {
@@ -27,7 +91,7 @@ test("not-admin: the window has only the sentence", () => {
 
 test("nord-empty: the help is linked to the field", () => {
   const h = nord();
-  assert.match(words(h), /\|Step 2 of 2: sign in\|N\|NordVPN\|Access token\|Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token\.\|Sign in\|$/);
+  assert.match(words(h), /\|Step 2 of 2: sign in\|NordVPN\|Access token\|Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token\.\|Sign in\|$/);
   assert.match(tag(h, "token"), /type="password".*aria-describedby="token-help"/);
   assert.doesNotMatch(h, /aria-invalid|readonly|disabled/);
   assert.match(h, /<form [^>]*novalidate/);
@@ -55,7 +119,7 @@ test("nord-unreachable: a notice and a button, no promise to try again", () => {
 });
 
 test("wg-empty and wg-error-empty: the input is reachable by keyboard", () => {
-  assert.match(words(wg()), /\|Step 2 of 2: file\|WG\|WireGuard file\|Drop a \.conf file here\|Choose file\|Your VPN provider gives you this file\. It stays on your NAS\.\|Use this file\|$/);
+  assert.match(words(wg()), /\|Step 2 of 2: file\|WireGuard file\|Drop a \.conf file here\|Choose file\|Your VPN provider gives you this file\. It stays on your NAS\.\|Use this file\|$/);
   assert.match(tag(wg(), "file"), /class="sr".*aria-describedby="file-help"/);
   assert.doesNotMatch(tag(wg(), "file"), /hidden|tabindex/);
   const h = wg({ error: "Choose a WireGuard file." });
@@ -118,6 +182,35 @@ test("the field has the focus when its step opens and after an error", async () 
   await submit();
   assert.deepEqual(focused.slice(2), ["provider-nordvpn", "file", "file"]);
   assert.equal(ctx.ui.signin.error, "Choose a WireGuard file.");
+});
+
+test("a tile that is not usable, or not there, opens nothing", () => {
+  ctx.state.providers.push({ id: "later", name: "Later", sign: "login" });
+  for (const id of ["protonvpn", "later", "unknown"]) pick(id);
+  assert.equal(ctx.ui.signin.provider, null);
+  assert.deepEqual([focused, ctx.shown], [[], ""]);
+});
+
+test("a sign-in from another window meanwhile breaks nothing", async () => {
+  pick("nordvpn");
+  field.value = TOKEN;
+  const done = submit();
+  ctx.state = readState("connected"); // without the list of providers
+  await done;
+  assert.deepEqual(ctx.pages, ["overview"]);
+  assert.deepEqual(ctx.ui.signin, signin.init());
+});
+
+test("what is sent follows what the provider asks for", async () => {
+  ctx.state.providers = [{ id: "mullvad", name: "Mullvad", sign: "token" }, { id: "other", name: "Other file", sign: "file" }];
+  pick("mullvad");
+  field.value = TOKEN;
+  await submit();
+  signin.enter(ctx);
+  pick("other");
+  chooseFiles(confFile());
+  await submit();
+  assert.deepEqual(sent.map(([, body]) => body), [{ provider: "mullvad", token: TOKEN }, { provider: "other", conf: CONF, confName: "office-fr.conf" }]);
 });
 
 test("the token is trimmed, sent, cleared, and never in ui nor in the HTML", async () => {

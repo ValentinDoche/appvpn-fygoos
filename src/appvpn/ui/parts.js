@@ -31,6 +31,8 @@
 //   data-quiet          a part of it that is not read, such as a countdown.
 // Every text and attribute from outside goes through esc.
 
+import { mark } from "./logos.js";
+
 const ICONS = {
   shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM9 12l2 2 4-4",
   overview: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
@@ -67,6 +69,25 @@ export function icon(name, size) {
     `stroke="currentColor" stroke-width="${STROKES[size]}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
     `<path d="${ICONS[name]}"></path></svg>`;
 }
+
+// ---------- Providers ----------
+
+// logo is the mark of a provider, beside its name. One without a mark, such as
+// a provider of a newer version, has the first letters of its name.
+export function logo(id, name, size) {
+  try {
+    return mark(id, size);
+  } catch {
+    const letters = String(name ?? "").trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
+    return `<span class="mono" aria-hidden="true">${esc(letters)}</span>`;
+  }
+}
+
+// Where a token is on the site of its provider, in the words of that site.
+const TOKEN_HELP = { nordvpn: "Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token." };
+
+// tokenHelp is "" for a provider without one.
+export function tokenHelp(id) { return Object.hasOwn(TOKEN_HELP, id) ? TOKEN_HELP[id] : ""; }
 
 // ---------- Status ----------
 
