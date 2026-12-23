@@ -4,6 +4,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 ## Conventions
 
+- Issues written by Claude (open, comment, close, reopen) go through `.github/workflows/issue.yml`, so that they come from `github-actions[bot]` and not from the owner: `gh workflow run issue.yml -f action=open -f title="..." -F body=@text.md`, or `-f action=comment|close|reopen -f number=N`. Never `gh issue create`, `comment` or `close` with the owner's account.
 - English everywhere, one commit per feature, no attribution line. LF line endings.
 - Go: `main.go` only parses flags and wires things; package `appvpn` does the work, one file per job (`tunnel.go`, `routing.go`, `firewall.go`, `apps.go`, `leaktest.go`, `monitor.go`, `server.go`, `api.go`…) and one file per provider (`provider_<name>.go`, implementing `Provider` in `provider.go`). No global mutable state, sentinel errors wrapped with `%w`, test names are sentences. Standard library only (plus gateway-fygoos).
 - Tests: `go test ./...` (portable tests run on Windows), Linux tests with `GOOS=linux go test -c` then run in WSL. `tests/integration.sh` in WSL before tagging.
