@@ -646,8 +646,15 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 							}
 						})
 						close(release)
-						if err := <-answer; errors.Is(err, ErrTunnelKept) == found {
-							t.Errorf("%s: err = %v", when, err)
+						err, text := <-answer, ""
+						if !found {
+							text = "The request to NordVPN failed. Check the internet connection of your NAS."
+							if c.state == StateConnected {
+								text = "The request to NordVPN failed. Your current connection is kept."
+							}
+						}
+						if (err == nil) != found || err != nil && actionMessage(err, cfg) != text {
+							t.Errorf("%s: err = %v, want %q", when, err, text)
 						}
 						m.wg.Wait()
 						down, up := blocked, inPlace
@@ -675,6 +682,18 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestATunnelLostJustBeforeTheAnswerIsNotSaidKept(t *testing.T) {
+	m, net := connected(t, oneApp())
+	net.change(func() { net.state, net.providerErr = tunnelState{}, ErrNoServer })
+	err := m.SetLocation(Location{Country: "CH"}) // no check of the monitor meanwhile
+	if err == nil || errors.Is(err, ErrTunnelKept) || errorCode(err) != "no_server" {
+		t.Errorf("err = %v", err)
+	}
+	expectState(t, "tunnel gone", m, StateConnecting)
+	m.wg.Wait()
+	expectCalls(t, "tunnel gone", net.take(), "ask provider")
 }
 
 func TestATunnelOfAnotherAccountOrThatIsLostIsNotKept(t *testing.T) {

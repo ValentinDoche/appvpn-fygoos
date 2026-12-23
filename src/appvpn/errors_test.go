@@ -133,6 +133,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{&rateLimitError{}, nord, "rate_limited", "NordVPN received too many requests. Try again later."},
 		{fmt.Errorf("%w: %w", ErrTunnelKept, limited), nord, "tunnel_kept", "NordVPN received too many requests. Your current connection is kept."},
 		{fmt.Errorf("%w: %w", ErrTunnelKept, ErrNoServer), abroad, "tunnel_kept", "No server is available in this location. Your current connection is kept."},
+		{ErrNoServer, abroad, "no_server", "No server is available in this location. Choose another location."},
+		{ErrNoServer, nord, "no_server", "No server is available now. App VPN keeps trying."},
 		{ErrRulesFailed, nord, "rules_failed", "Your change is saved. " + rules},
 		{ErrRulesRemain, nord, "rules_remain", "You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them."},
 		{ErrSignInFirst, nord, "config_unreadable", "Your settings could not be read. Sign in again first."},
