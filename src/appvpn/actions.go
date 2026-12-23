@@ -45,13 +45,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 		log.Printf("settings lost: users %v keep their rules until their apps are selected again", uids)
 		cfg.RecoveredUIDs = uids
 	}
-	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName = provider, c.Token, c.Conf, ""
-	if provider == ProviderWireGuard {
-		cfg.ConfName = cleanFileName(c.ConfName)
-	}
-	if provider != ProviderNordVPN {
-		cfg.Country, cfg.City = "", ""
-	}
+	cfg = cfg.withCredentials(provider, c)
 	other := cfg.Provider != m.cfg.Provider || cfg.credentials() != m.cfg.credentials()
 	if err := m.saveLocked(cfg); err != nil {
 		m.mu.Unlock()
@@ -78,8 +72,8 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 func (m *Manager) SignOut() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	cfg := m.cfg
-	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName, cfg.RecoveredUIDs = "", "", "", "", nil
+	cfg := m.cfg.withoutCredentials()
+	cfg.RecoveredUIDs = nil
 	// Even without the saved settings: this removes the rules, whatever they are.
 	if err := m.storeLocked(cfg); err != nil {
 		return err

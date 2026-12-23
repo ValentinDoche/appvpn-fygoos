@@ -110,13 +110,18 @@ var (
 	ErrInvalidWireGuard = errors.New("invalid WireGuard configuration")
 )
 
-// Credentials are what the user gives at sign-in: a token or a file.
+// Credentials are what the user gives at sign-in: a token or a file. They are
+// saved as fields of Config. Strings only, they are compared; a new field also
+// goes into secrets.
 type Credentials struct {
-	Token string
-	Conf  string
+	Token string `json:"token,omitempty"`
+	Conf  string `json:"conf,omitempty"`
 	// ConfName is the name of the file, only to show it.
-	ConfName string
+	ConfName string `json:"confName,omitempty"`
 }
+
+// secrets are the values that the diagnostics must never show.
+func (c Credentials) secrets() []string { return []string{c.Token, c.Conf} }
 
 // Location is the chosen country (code) and city; empty means any.
 type Location struct {

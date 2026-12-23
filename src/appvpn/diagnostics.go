@@ -162,7 +162,7 @@ func readLogLines(path string) ([]string, error) {
 // scrubber replaces what must not leave the NAS by placeholders. The same
 // address always gets the same one, so the text can still be followed.
 type scrubber struct {
-	secrets []*regexp.Regexp // of the current settings
+	secrets []string         // of the current settings
 	hosts   []*regexp.Regexp // servers of the user's WireGuard files
 	homeIP  netip.Addr
 	public  map[netip.Addr]bool // of the VPN provider: kept
@@ -205,7 +205,9 @@ const nordDomain = ".nordvpn.com"
 // homeIP the NAS's public address, "" when not known.
 func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines []string) *scrubber {
 	s := &scrubber{public: map[netip.Addr]bool{}, labels: map[string]string{}, count: map[string]int{}}
-	s.addSecret(cfg.Token)
+	for _, secret := range cfg.secrets() {
+		s.addSecret(secret)
+	}
 	keep := func(text string, ok bool) {
 		if a, err := netip.ParseAddr(text); err == nil {
 			s.public[a.Unmap()] = ok
@@ -253,7 +255,7 @@ func (s *scrubber) addKeys(tc TunnelConfig) {
 
 func (s *scrubber) addSecret(text string) {
 	if text != "" {
-		s.secrets = append(s.secrets, regexp.MustCompile(regexp.QuoteMeta(text)))
+		s.secrets = append(s.secrets, text)
 	}
 }
 
@@ -271,8 +273,8 @@ func (s *scrubber) addHost(endpoint string) string {
 }
 
 func (s *scrubber) scrub(text string) string {
-	for _, re := range s.secrets {
-		text = re.ReplaceAllLiteralString(text, "<secret>")
+	for _, secret := range s.secrets {
+		text = strings.ReplaceAll(text, secret, "<secret>")
 	}
 	text = keyPattern.ReplaceAllLiteralString(text, "<key>")
 	text = tokenPattern.ReplaceAllLiteralString(text, "<secret>")

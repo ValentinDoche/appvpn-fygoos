@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -185,6 +186,133 @@ func TestSettingsFromANewerVersionAreNotReadAsOurs(t *testing.T) {
 			if data, err := os.ReadFile(filepath.Join(dir, file)); err != nil || string(data) != want {
 				t.Errorf("%s: %s was changed: %s, %v", name, file, data, err)
 			}
+		}
+	}
+}
+
+// Written by 0.4.0, byte for byte.
+const (
+	config040Token = `{
+  "version": 1,
+  "provider": "nordvpn",
+  "token": "secret",
+  "country": "FR",
+  "city": "Paris",
+  "apps": [
+    "prowlarr"
+  ],
+  "appUids": {
+    "prowlarr": 958
+  },
+  "killSwitch": true,
+  "blockIPv6": false
+}`
+	config040File = `{
+  "version": 1,
+  "provider": "wireguard",
+  "conf": "[Interface]\nPrivateKey = x\n",
+  "confName": "office-fr.conf",
+  "country": "",
+  "city": "",
+  "apps": [],
+  "recoveredUids": [
+    959
+  ],
+  "killSwitch": false,
+  "blockIPv6": true
+}`
+)
+
+func TestAConfigOf040IsReadAndWrittenUnchanged(t *testing.T) {
+	for text, want := range map[string]Config{
+		config040Token: {Version: 1, Provider: "nordvpn", Credentials: Credentials{Token: "secret"}, Country: "FR", City: "Paris",
+			Apps: []string{"prowlarr"}, AppUIDs: map[string]int{"prowlarr": 958}, KillSwitch: true},
+		config040File: {Version: 1, Provider: "wireguard", Credentials: Credentials{Conf: "[Interface]\nPrivateKey = x\n", ConfName: "office-fr.conf"},
+			Apps: []string{}, RecoveredUIDs: []int{959}, BlockIPv6: true},
+	} {
+		dir := t.TempDir()
+		writeState(t, dir, configFile, text)
+		c, err := loadConfig(dir)
+		if err != nil || !reflect.DeepEqual(c, want) {
+			t.Fatalf("loaded %+v, %v, want %+v", c, err, want)
+		}
+		if err := c.save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(filepath.Join(dir, configFile)); err != nil || string(data) != text {
+			t.Errorf("saved %s, %v", data, err)
+		}
+	}
+}
+
+func TestASignOutErasesEveryCredential(t *testing.T) {
+	c := defaultConfig()
+	c.Provider = ProviderWireGuard
+	eachCredential(t, func(name string) { credentialField(&c.Credentials, name).SetString("canary-" + name) })
+	dir := t.TempDir()
+	if err := c.withoutCredentials().save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, configFile)); err != nil || strings.Contains(string(data), "canary") {
+		t.Errorf("signed out: %s, %v", data, err)
+	}
+	if got, err := loadConfig(dir); err != nil || got.signedIn() {
+		t.Errorf("signed out: %+v, %v", got, err)
+	}
+}
+
+func TestASignInReplacesEveryCredential(t *testing.T) {
+	eachCredential(t, func(name string) {
+		c := defaultConfig()
+		c.Provider = ProviderNordVPN
+		credentialField(&c.Credentials, name).SetString("old")
+		if got := c.withCredentials(ProviderNordVPN, Credentials{}); got.Credentials != (Credentials{}) {
+			t.Errorf("%s is kept: %+v", name, got.Credentials)
+		}
+	})
+}
+
+func credentialField(c *Credentials, name string) reflect.Value {
+	return reflect.ValueOf(c).Elem().FieldByName(name)
+}
+
+// eachCredential calls f with the name of each field of Credentials.
+func eachCredential(t *testing.T, f func(name string)) {
+	t.Helper()
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[Credentials]()) {
+		if field.Type.Kind() != reflect.String {
+			t.Fatalf("%s is not a string", field.Name)
+		}
+		f(field.Name)
+	}
+}
+
+func TestTheLocationGoesWithItsProvider(t *testing.T) {
+	nord := defaultConfig()
+	nord.Provider, nord.Country, nord.City = ProviderNordVPN, "FR", "Paris"
+	out040 := nord // signed out by 0.4.0, which does not say whose location it is
+	out040.Provider = ""
+	surfshark := nord.withCredentials("surfshark", Credentials{})
+	surfshark.Country, surfshark.City = "CH", "Zurich"
+	for name, c := range map[string]struct {
+		cfg      Config
+		provider string
+		want     Location
+	}{
+		"new token":                         {nord, ProviderNordVPN, Location{"FR", "Paris"}},
+		"another provider":                  {nord, "surfshark", Location{}},
+		"a file":                            {nord, ProviderWireGuard, Location{}},
+		"signed out, same provider":         {nord.withoutCredentials(), ProviderNordVPN, Location{"FR", "Paris"}},
+		"signed out, another provider":      {nord.withoutCredentials(), "surfshark", Location{}},
+		"signed out twice":                  {nord.withoutCredentials().withoutCredentials(), "surfshark", Location{}},
+		"signed out by 0.4.0":               {out040, ProviderNordVPN, Location{"FR", "Paris"}},
+		"signed out by 0.4.0, another":      {out040, "surfshark", Location{}},
+		"back to NordVPN":                   {surfshark, ProviderNordVPN, Location{}},
+		"back to NordVPN, after a sign-out": {surfshark.withoutCredentials(), ProviderNordVPN, Location{}},
+	} {
+		got := c.cfg.withCredentials(c.provider, Credentials{})
+		if got.location() != c.want || got.Provider != c.provider || got.LocationOf != "" {
+			t.Errorf("%s: %+v", name, got)
 		}
 	}
 }

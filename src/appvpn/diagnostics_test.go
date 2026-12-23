@@ -239,3 +239,15 @@ func TestTheServerOfAFileIsHiddenEvenWhenItIsAlsoItsDNS(t *testing.T) {
 		}
 	}
 }
+
+// A new field of Credentials is hidden by secrets, or listed here with the reason.
+func TestEveryCredentialIsHiddenInTheDiagnostics(t *testing.T) {
+	notSecret := map[string]string{"ConfName": "only a name, never written to the log"}
+	eachCredential(t, func(name string) {
+		cfg, canary := defaultConfig(), "canary of "+name
+		credentialField(&cfg.Credentials, name).SetString(canary)
+		if got := scrubbed(cfg, "", "", "log: "+canary); notSecret[name] == "" && got != "log: <secret>" {
+			t.Errorf("%s is shown: add it to Credentials.secrets: %s", name, got)
+		}
+	})
+}

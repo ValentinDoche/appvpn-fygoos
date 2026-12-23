@@ -460,3 +460,19 @@ func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestASignInWithAnotherProviderForgetsTheLocation(t *testing.T) {
+	cfg := oneApp()
+	cfg.Country, cfg.City = "FR", "Paris"
+	m, _ := fakeManager(t, cfg)
+	m.providers["surfshark"] = m.providers[ProviderNordVPN]
+	for _, c := range []struct{ provider, country string }{{ProviderNordVPN, "FR"}, {"surfshark", ""}} {
+		if err := m.SignIn(context.Background(), c.provider, Credentials{Token: "new"}); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if v := m.View(); v.Country != c.country || v.Provider != c.provider {
+			t.Errorf("%s: %q %q", c.provider, v.Country, v.City)
+		}
+	}
+}
