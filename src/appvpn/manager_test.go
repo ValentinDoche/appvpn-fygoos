@@ -3,6 +3,7 @@
 package appvpn
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -53,4 +54,20 @@ func TestAnUpdatedAppKeepsItsUIDAndStaysInTheList(t *testing.T) {
 	if v := m.View(true); len(v.Apps) != 1 || !v.Apps[0].Selected || !v.Apps[0].Missing {
 		t.Errorf("view apps = %+v", v.Apps)
 	}
+}
+
+func TestSettingsFromANewerVersionLeaveTheRulesInPlace(t *testing.T) {
+	dir := t.TempDir()
+	newer := `{"version":2,"accounts":[{"provider":"nordvpn"}]}`
+	writeState(t, dir, configFile, newer)
+	writeState(t, dir, configBackup, newer)
+	m, err := New(Options{StateDir: dir, AppsDir: t.TempDir(), AppName: "appvpn"})
+	if !errors.Is(err, ErrConfigUnreadable) {
+		t.Fatalf("err = %v, want ErrConfigUnreadable", err)
+	}
+	net := withFakes(t, m)
+	m.Start(context.Background())
+	expectCalls(t, "start", net.take())
+	m.Stop()
+	expectCalls(t, "stop", net.take(), "tunnel down")
 }
