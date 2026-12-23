@@ -36,7 +36,9 @@ func TestMain(m *testing.M) {
 	case "serve":
 		serveName(os.Args[1])
 	case "ask":
-		fmt.Print(ask(os.Args[1], os.Args[2]))
+		fmt.Print(ask(os.Args[1], os.Args[2], ""))
+	case "askfrom":
+		fmt.Print(ask(os.Args[1], os.Args[2], os.Args[3]))
 	case "count":
 		countPackets()
 	case "traffic":
@@ -104,9 +106,14 @@ func serveAddr(name, addr string) {
 	}()
 }
 
-// ask returns the name of the server reached, or "blocked".
-func ask(network, addr string) string {
-	conn, err := net.DialTimeout(network, addr, 700*time.Millisecond)
+// ask returns the name of the server reached, or "blocked". from: the address
+// of the socket, empty to let the kernel choose.
+func ask(network, addr, from string) string {
+	d := net.Dialer{Timeout: 700 * time.Millisecond}
+	if from != "" {
+		d.LocalAddr = &net.TCPAddr{IP: net.ParseIP(from)}
+	}
+	conn, err := d.Dial(network, addr)
 	if err != nil {
 		return "blocked"
 	}
@@ -242,8 +249,35 @@ func newLab(t *testing.T) lab {
 	l.sh("ip -6 addr add 2001:db8:1::2/64 dev home0 nodad; ip -6 route add default via 2001:db8:1::1")
 	l.provider = l.namespace("tunnel", "setup0")
 	l.sh("ip link del setup0")
-	t.Cleanup(func() { Cleanup(); l.sh("ip link del home0") })
+	t.Cleanup(func() { Cleanup(); l.sh("ip link del home0"); l.endClosedConnections() })
 	return l
+}
+
+// endClosedConnections waits until the kernel gives up the connections that
+// their process has closed. Without the network they would last minutes, and
+// send their last packets during the next test.
+func (l lab) endClosedConnections() {
+	l.t.Helper()
+	const retries = "/proc/sys/net/ipv4/tcp_orphan_retries"
+	l.sh("echo 1 > " + retries)
+	defer l.sh("echo 0 > " + retries) // the kernel's default
+	left := 0
+	for end := time.Now().Add(60 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		left = 0
+		for _, file := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
+			data, _ := os.ReadFile(file)
+			for _, line := range strings.Split(string(data), "\n") {
+				// The state (FIN_WAIT1, LAST_ACK or CLOSING), and no inode.
+				if f := strings.Fields(line); len(f) > 9 && f[9] == "0" && (f[3] == "04" || f[3] == "09" || f[3] == "0B") {
+					left++
+				}
+			}
+		}
+		if left == 0 {
+			return
+		}
+	}
+	l.t.Errorf("%d closed connections are still there", left)
 }
 
 func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {

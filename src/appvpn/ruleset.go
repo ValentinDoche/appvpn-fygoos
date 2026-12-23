@@ -21,6 +21,10 @@ import (
 //   - APPVPN_POST: last check with the kill switch, rewritten DNS leaves only
 //     by the tunnel. The OUTPUT chains see the interface chosen before the
 //     rewrite (lo for a local stub), only POSTROUTING sees the real one.
+//   - APPVPN_SRC: what bears the tunnel's address leaves only by the tunnel,
+//     whoever sends it, even without the kill switch. The kernel answers for
+//     the closed connections of an app (TCP resets, ICMP errors) as no user:
+//     only the address tells that they are the app's.
 //   - APPVPN_NAT: source NAT on the tunnel.
 //   - APPVPN_KILL6: IPv6 block, local prefixes allowed. Always on with the
 //     kill switch: the tunnel is IPv4 only.
@@ -35,10 +39,17 @@ var chains = []firewallChain{
 	{"iptables", "filter", "FORWARD", "APPVPN_FWD"},
 	{"iptables", "mangle", "OUTPUT", "APPVPN_MARK"},
 	{"iptables", "mangle", "POSTROUTING", "APPVPN_POST"},
+	sourceChain,
 	{"iptables", "nat", "OUTPUT", "APPVPN_DNS"},
 	{"iptables", "nat", "POSTROUTING", "APPVPN_NAT"},
 	{"ip6tables", "filter", "OUTPUT", "APPVPN_KILL6"},
 }
+
+var sourceChain = firewallChain{"iptables", "mangle", "POSTROUTING", "APPVPN_SRC"}
+
+// anyUser matches the packets of every process. Those of the kernel, and of a
+// socket that its process has closed, have no user.
+const anyUser = "-m owner --uid-owner 0-4294967294"
 
 var protocols = []string{"udp", "tcp"}
 
@@ -51,25 +62,37 @@ type firewallRules struct {
 	blockIPv6  bool
 
 	// Set by applyRules and applyFirewall.
-	tunnel        string   // tunnel interface
-	encryptedMark string   // mark of the tunnel's own packets
-	prefixes6     []string // the home network's global IPv6 prefixes
+	source        netip.Addr // the tunnel's address; invalid: none to guard
+	tunnel        string     // tunnel interface
+	encryptedMark string     // mark of the tunnel's own packets
+	prefixes6     []string   // the home network's global IPv6 prefixes
 }
 
-// ruleset returns the iptables-restore input (cmd "iptables" or "ip6tables")
-// that replaces the content of our chains. Declaring a chain empties it in the
+// chainsOf returns the chains of cmd, "iptables" or "ip6tables".
+func chainsOf(cmd string) []firewallChain {
+	var res []firewallChain
+	for _, c := range chains {
+		if c.cmd == cmd {
+			res = append(res, c)
+		}
+	}
+	return res
+}
+
+// ruleset returns the iptables-restore input that replaces the content of the
+// given chains, all of the same command. Declaring a chain empties it in the
 // same transaction, so each table goes from the old rules to the new ones at
 // once. Nothing outside our chains is touched.
-func (fr firewallRules) ruleset(cmd string) string {
+func (fr firewallRules) ruleset(chains []firewallChain) string {
 	rules := fr.chainRules()
 	var b strings.Builder
 	for i, c := range chains {
-		if c.cmd != cmd || (i > 0 && chains[i-1].cmd == cmd && chains[i-1].table == c.table) {
+		if i > 0 && chains[i-1].table == c.table {
 			continue
 		}
 		var names []string
 		for _, o := range chains {
-			if o.cmd == cmd && o.table == c.table {
+			if o.table == c.table {
 				names = append(names, o.name)
 			}
 		}
@@ -117,6 +140,15 @@ func (fr firewallRules) chainRules() map[string][]string {
 	add("APPVPN_FWD", "-o %s -j REJECT", fr.tunnel)
 	add("APPVPN_NAT", "-o %s -j MASQUERADE", fr.tunnel)
 
+	add("APPVPN_SRC", "-o %s -j RETURN", fr.tunnel)
+	add("APPVPN_SRC", "-o lo -j RETURN")
+	if fr.source.IsValid() {
+		add("APPVPN_SRC", "-s %s -j DROP", fr.source)
+		// The same after the source NAT, which comes later: the answers of a
+		// connection made through a local stub come back to the tunnel's address.
+		add("APPVPN_SRC", "-m conntrack --ctrepldst %s -j DROP", fr.source)
+	}
+
 	if fr.killSwitch {
 		add("APPVPN_POST", "! -o %s -m mark --mark %s -j DROP", fr.tunnel, dnsMark)
 	}
@@ -152,6 +184,11 @@ func (fr firewallRules) chainRules() map[string][]string {
 			add("APPVPN_KILL6", "%s -j REJECT", app)
 		}
 	}
+	// No other user. Without a user: the end of the apps' closed connections, and
+	// what the kernel answers for them. Refused, the server would not know that
+	// they are closed and would go on sending.
+	add("APPVPN_ONLY", "%s -j REJECT", anyUser)
+	add("APPVPN_ONLY", "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN")
 	add("APPVPN_ONLY", "-j REJECT")
 	return rules
 }

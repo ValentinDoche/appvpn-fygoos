@@ -1,6 +1,7 @@
 package appvpn
 
 import (
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,8 @@ const otherRules = `0:	from all lookup local
 5099:	from all fwmark 0x1/0xff lookup 100
 5099:	from 192.168.1.5 lookup 5181
 5099:	from all fwmark 0x5c0/0xfff iif eth0 lookup 5181
+5098:	from 10.5.0.2 lookup 200
+5098:	from 10.5.0.2 fwmark 0x1/0xff lookup 5181
 5100:	from all uidrange 1001-1001 lookup 200
 5100:	not from all uidrange 1001-1001 lookup 5180
 5100:	from all uidrange 1001-1001 unreachable
@@ -28,6 +31,9 @@ const ourRules = `5099:	from all fwmark 0x5c0/0xfff lookup 5181
 5099:	from all uidrange 1001-1001 ipproto tcp dport 53 lookup 5181
 5100:	from all uidrange 1001-1001 lookup 5180
 `
+
+// sourceRule: what is added while the tunnel has its address.
+const sourceRule = "5098:	from 10.5.0.2 lookup 5181\n"
 
 // ourRules6: the same for "ip -6 rule show".
 const ourRules6 = "5100:	from all uidrange 1001-1001 lookup 5182\n"
@@ -51,12 +57,13 @@ func TestRuleChangesMatchTheGoldenFile(t *testing.T) {
 		shown  string
 		want   []ipRule
 	}{
-		"first_start_two_apps":      {ipv4, otherRules, wantedRules([]int{1002, 1001})},
-		"no_apps":                   {ipv4, otherRules, wantedRules(nil)},
-		"one_app_replaced":          {ipv4, otherRules + ourRules, wantedRules([]int{1002})},
-		"one_app_added":             {ipv4, otherRules + ourRules, wantedRules([]int{1001, 1002})},
-		"everything_removed":        {ipv4, otherRules + ourRules, nil},
-		"duplicate_rule_erased":     {ipv4, ourRules + ourRules, wantedRules([]int{1001})},
+		"first_start_two_apps":      {ipv4, otherRules, wantedRules(firewallRules{uids: []int{1002, 1001}})},
+		"no_apps":                   {ipv4, otherRules, wantedRules(firewallRules{})},
+		"one_app_replaced":          {ipv4, otherRules + ourRules, wantedRules(firewallRules{uids: []int{1002}})},
+		"one_app_added":             {ipv4, otherRules + ourRules, wantedRules(firewallRules{uids: []int{1001, 1002}})},
+		"tunnel_address_replaced":   {ipv4, otherRules + ourRules + sourceRule, wantedRules(firewallRules{uids: []int{1001}, source: netip.MustParseAddr("10.2.0.2")})},
+		"everything_removed":        {ipv4, otherRules + ourRules + sourceRule, nil},
+		"duplicate_rule_erased":     {ipv4, ourRules + ourRules, wantedRules(firewallRules{uids: []int{1001}})},
 		"ipv6_first_start_two_apps": {ipv6, otherRules, wantedRules6([]int{1002, 1001})},
 		"ipv6_one_app_replaced":     {ipv6, otherRules + ourRules6, wantedRules6([]int{1002})},
 		"ipv6_everything_removed":   {ipv6, otherRules + ourRules6, nil},
@@ -66,7 +73,7 @@ func TestRuleChangesMatchTheGoldenFile(t *testing.T) {
 }
 
 func TestNothingChangesWhenTheRulesAreAlreadyThere(t *testing.T) {
-	got := changes(ipv4, otherRules+ourRules, wantedRules([]int{1001, 1001})) +
+	got := changes(ipv4, otherRules+ourRules, wantedRules(firewallRules{uids: []int{1001, 1001}})) +
 		changes(ipv6, otherRules+ourRules6, wantedRules6([]int{1001, 1001}))
 	if got != "" {
 		t.Errorf("unexpected changes:\n%s", got)

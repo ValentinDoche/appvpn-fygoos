@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -54,26 +56,86 @@ func (l lab) closing(network, addr, device string) func() {
 	return func() { r.read() }
 }
 
-// The two tests below fail: they show the known limits that the other network
-// tests leave out (kernelAnswer and expectTail in leak_linux_test.go). Once
-// fixed, remove these exceptions.
-
 func TestNetnsWhatTheKernelAnswersForAClosedSocketStaysInTheTunnel(t *testing.T) {
+	const noRule, noChain = "ip rule del priority 5098", "iptables -w 5 -t mangle -F APPVPN_SRC"
+	for _, killSwitch := range []bool{true, false} {
+		t.Run(fmt.Sprintf("kill switch %v", killSwitch), func(t *testing.T) {
+			l := newLab(t)
+			l.apply(killSwitch, "10.2.0.1", appUID)
+			if err := tunnelUp(l.wireGuardAtHome(51820)); err != nil {
+				t.Fatal(err)
+			}
+			if err := errors.Join(routeTunnel(), allowLoopbackDNS()); err != nil {
+				t.Fatal(err)
+			}
+			// Sent by no user: neither the rules of an app nor the refusal of the others.
+			answers := []string{"-p tcp --tcp-flags RST RST", "-p icmp"}
+			for _, a := range answers {
+				rule := "POSTROUTING -o appvpn0 " + a + " -m owner ! --uid-owner 0-4294967294"
+				l.sh("iptables -w 5 -t mangle -A " + rule)
+				defer func() { l.sh("iptables -w 5 -t mangle -D " + rule) }()
+			}
+			// A question whose socket is closed before the answer: an ICMP error.
+			l.sh("echo 0 > /proc/sys/net/ipv4/icmp_ratelimit") // the traffic uses it up
+			unanswered := fmt.Sprintf("for i in $(seq 20); do setpriv --reuid %d --clear-groups bash -c 'echo x > /dev/udp/1.1.1.1/80'; done", appUID)
+			// The traffic closes connections all the time while the server still sends.
+			w := l.watchLeaks()
+			step := func(when, do string) {
+				t.Helper()
+				l.apply(killSwitch, "10.2.0.1", appUID)
+				k := w.during(func() { l.sh(do); time.Sleep(2 * time.Second) })
+				t.Logf("%s: %s", when, k)
+				// With the kill switch off, "from the tunnel's address" is the only promise.
+				if killSwitch && k.of("app ") > 0 {
+					t.Errorf("%s: LEAK of %d packets: %s", when, k.of("app "), k)
+				}
+			}
+			step("both", unanswered)
+			for i, line := range strings.Split(strings.TrimSpace(l.sh("iptables -w 5 -t mangle -nvxL POSTROUTING | grep appvpn0")), "\n")[:len(answers)] {
+				if strings.Fields(line)[0] == "0" {
+					t.Errorf("the server is not told that a connection is closed (%s): %s", answers[i], line)
+				}
+			}
+			step("firewall alone", noRule)
+			step("rule alone", noChain)
+			step("routes to the tunnel lost", "ip route del default dev appvpn0 table 5180; ip route del default dev appvpn0 table 5181")
+			if err := routeTunnel(); err != nil {
+				t.Fatal(err)
+			}
+			l.expect("another user", otherUID, "tcp4", "1.1.1.1:80", "home")
+			if out, _ := helper("askfrom", nil, otherUID, "tcp4", "1.1.1.1:80", tunnelIP4).Output(); string(out) != "blocked" {
+				t.Errorf("another user that takes the tunnel's address reaches %q", out)
+			}
+
+			// Without both, resets leave by the home connection: the counter sees them.
+			l.apply(killSwitch, "10.2.0.1", appUID)
+			w.home.read()
+			l.sh(noRule + "; " + noChain + "; " + unanswered)
+			time.Sleep(time.Second)
+			if k := w.home.read(); k.Counts[kernelAnswer+" tcp4"] == 0 || k.Counts[kernelAnswer+" ip4 proto 1"] == 0 {
+				t.Errorf("the counter sees no reset or no ICMP error: %v", k.Counts)
+			}
+			l.apply(killSwitch, "10.2.0.1", appUID)
+			time.Sleep(settle)
+			step("tunnel gone", "ip link del appvpn0")
+			step("rules applied after it", "true")
+		})
+	}
+}
+
+// A VPN file may give any address, even the NAS's own: guarding it would cut the
+// NAS off its network.
+func TestNetnsAnAddressThatTheNASAlreadyHasIsNotGuarded(t *testing.T) {
 	l := newLab(t)
+	l.sh("ip link add appvpn0 type dummy; ip addr add 192.168.1.2/32 dev appvpn0; ip link set appvpn0 up")
 	l.apply(true, "10.2.0.1", appUID)
-	if err := tunnelUp(l.wireGuardAtHome(51820)); err != nil {
+	if err := guardSource(netip.MustParseAddr("192.168.1.2")); err != nil {
 		t.Fatal(err)
 	}
-	if err := errors.Join(routeTunnel(), allowLoopbackDNS()); err != nil {
-		t.Fatal(err)
+	for _, addr := range []string{"1.1.1.1:80", "192.168.1.1:80"} {
+		l.expect("the tunnel has the NAS's address", otherUID, "tcp4", addr, "home")
 	}
-	// The traffic closes connections all the time while the server still sends.
-	w := l.watchLeaks()
-	k := w.during(func() { time.Sleep(2 * time.Second) })
-	t.Logf("%s", k)
-	if k.of("app ") > 0 {
-		t.Errorf("LEAK of %d packets: %s", k.of("app "), k)
-	}
+	l.expect("the tunnel has the NAS's address", appUID, "tcp4", "1.1.1.1:80", "blocked")
 }
 
 func TestNetnsAConnectionOpenBeforeTheProtectionSendsNothingMoreOnceClosed(t *testing.T) {

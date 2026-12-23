@@ -46,9 +46,7 @@ const (
 var kinds = []string{"udp4", "tcp4", "udp4 dns", "tcp4 dns", "udp6", "tcp6", "udp6 dns", "tcp6 dns"}
 
 // kernelAnswer is a reset or an ICMP error that the kernel sends from the
-// tunnel's address for a socket the app has closed. Known limit: it is sent by
-// no user, so no rule leads it to the tunnel. It is logged by every check, and
-// is none of the app's own packets.
+// tunnel's address for a socket the app has closed: no user sends it.
 const kernelAnswer = "app closed"
 
 // report is what the helpers answer to each line on their input.
@@ -56,6 +54,7 @@ type report struct {
 	Counts  map[string]int    // "app udp4 dns", or "udp4 dns" from sendTraffic
 	Samples map[string]string // the first packet of each
 	Drops   int               // packets that the counter could not read
+	Address int               // packets from the tunnel's address, whoever sent them
 	LastApp time.Time         // when the last packet of the app arrived
 }
 
@@ -100,6 +99,9 @@ func countPackets() {
 				continue
 			}
 			mu.Lock()
+			if strings.HasPrefix(what, tunnelIP4+" ") {
+				r.Address++
+			}
 			if r.Counts[who+" "+kind]++; r.Samples[who+" "+kind] == "" {
 				r.Samples[who+" "+kind] = what
 			}
@@ -164,6 +166,9 @@ func classify(b []byte) (who, kind, what string) {
 		if port == 53 {
 			kind += " dns"
 		}
+	}
+	if proto == syscall.IPPROTO_ICMP || proto == syscall.IPPROTO_ICMPV6 {
+		tos = 0 // the kernel's errors have a mark of their own, 0xc0
 	}
 	switch tos & 0xfc {
 	case appTag:
@@ -411,7 +416,7 @@ func (w leakWatch) byUID() int {
 	total := 0
 	for _, cmd := range []string{"iptables", "ip6tables"} {
 		for _, line := range strings.Split(w.sh(cmd+" -w 5 -t mangle -nvxL POSTROUTING"), "\n") {
-			if f := strings.Fields(line); len(f) > 0 && strings.Contains(line, "owner UID match") {
+			if f := strings.Fields(line); len(f) > 0 && strings.Contains(line, "home0") && strings.Contains(line, "owner UID match") {
 				n, _ := strconv.Atoi(f[0])
 				total += n
 			}
@@ -431,6 +436,10 @@ func (w leakWatch) during(step func()) leaks {
 	step()
 	time.Sleep(settle)
 	res := leaks{report: w.home.read(), tried: w.app.read().Counts, byUID: w.byUID() - before}
+	// Whatever protects the app or not: even an exposed app has another address.
+	if res.Address > 0 {
+		w.t.Errorf("LEAK of %d packets from the tunnel's address: %s", res.Address, res)
+	}
 	if res.Drops > 0 {
 		w.t.Errorf("the counter lost %d packets", res.Drops)
 	}
@@ -472,13 +481,13 @@ func (k leaks) String() string {
 		k.of("app "), k.byUID, tried, other, strings.Join(keys, "; ")))
 }
 
-// expectNone wants no packet of the app, but for kernelAnswer and the kinds
-// starting with except: each of these is a known limit, explained where it is used.
+// expectNone wants no packet of the app, but for the kinds starting with except:
+// each of these is a known limit, explained where it is used.
 func (w leakWatch) expectNone(when string, k leaks, except ...string) {
 	w.t.Helper()
 	w.t.Logf("%s: %s", when, k)
 	leaked := k.of("app ")
-	for _, prefix := range append(except, kernelAnswer) {
+	for _, prefix := range except {
 		leaked -= k.of(prefix)
 	}
 	if leaked > 0 || k.byUID > 0 && len(except) == 0 {

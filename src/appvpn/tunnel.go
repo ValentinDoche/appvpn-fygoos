@@ -41,13 +41,17 @@ func configureTunnel(tc TunnelConfig) error {
 	return configureLink(tc)
 }
 
-// configureLink sets the address and starts the interface. The address is
+// configureLink sets the address and starts the interface, once nothing that
+// bears this address can leave by the home connection. The address is
 // always a /32: a shorter prefix would add a route for the whole NAS and could
 // cut it off its own network.
 func configureLink(tc TunnelConfig) error {
 	mtu := tc.MTU
 	if mtu == 0 {
 		mtu = defaultMTU
+	}
+	if err := guardSource(tc.Address.Addr()); err != nil {
+		return err
 	}
 	var b batch
 	b.run("ip", "addr", "replace", netip.PrefixFrom(tc.Address.Addr(), 32).String(), "dev", tunnelIf)
@@ -103,6 +107,7 @@ func tunnelDown() {
 	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", appsTable)
 	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", dnsTable)
 	remove("ip", "link", "del", tunnelIf)
+	unguardSource()
 }
 
 // tunnelState is what the kernel says of the tunnel.

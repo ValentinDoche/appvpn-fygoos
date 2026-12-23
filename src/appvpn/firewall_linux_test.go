@@ -32,7 +32,7 @@ func TestTheKillSwitchIsConnectedEvenWhenALaterTableFails(t *testing.T) {
 		// Only the filter table was committed: the other chains don't exist.
 		"iptables": `case "$*" in *"-t filter -C"*) exit 1;; *"-t filter -I"*) exit 0;; esac; exit 2`,
 	})
-	err := loadRules("iptables", testRules())
+	err := loadRules(chainsOf("iptables"), testRules())
 	if err == nil || !strings.Contains(err.Error(), "mangle: failed") {
 		t.Errorf("err = %v, want the failure of the load", err)
 	}
