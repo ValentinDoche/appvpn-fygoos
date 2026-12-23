@@ -46,6 +46,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - Tailscale uses marks `0x80000/0xff0000` and rules 5210-5270: keep ours distinct and below 5210.
 - Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID every 2 s. The last known UID is saved (`appUids` in `config.json`) and keeps its rules while the app can't be read (update, volume not mounted, uninstalled).
 - **Fail closed**: with the kill switch on and apps selected, a stop (`cmd/main stop`, SIGTERM, update, server error) applies the rules from the saved UIDs, then removes the tunnel: the apps are blocked. `appvpn -down` does the same after a crash or a kill. `Start` replaces the rules, never cleans first. Everything is removed only by sign-out, uninstall and `appvpn -cleanup` (or a stop with the kill switch off). `uninstall_callback` also cleans in shell, in case the binary is gone: keep its chain prefix and tables in step with `firewall.go` and `routing.go`.
+- **Upgrade**: FygoOS also runs the uninstall scripts of the old package, with `TRIM_APP_STATUS=UPGRADE` in every script (empty in a normal `cmd/main status`). Order measured on 1.2.1202: old `main stop`, new `upgrade_init`, old `uninstall_init`, old `uninstall_callback`, new `install_init` (no `bin` yet), new `install_callback`, new `upgrade_callback`, then about 5 s later new `main start`. So `uninstall_callback` does nothing during an upgrade, and `install_callback` runs `appvpn -down` to block the apps again after an older version's script removed the rules. With the kill switch off, signed out or no app selected, `-down` removes the rules, as a stop does; with unreadable settings it leaves them as they are.
 - `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. A `version` above `configVersion` (a newer package was installed before) counts as unreadable, and its backup, maybe older, is neither read nor restored: raise `configVersion` when the shape changes. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in. The UIDs found in the rules (`lookup 5180`) are then saved as `recoveredUids` and keep their rules until their app is turned on or off, or a sign-out.
 
 ## Providers
@@ -65,12 +66,12 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 ## Known limits
 
 - Boot: the rules do not survive a reboot; nothing blocks the apps before App VPN starts (never, if it was stopped), and the package can't choose its place in the start order. To verify on nas01: app start order.
-- Updating from 0.1.0: the old version's stop still removes all rules, once.
+- Updating from a version up to 0.3.0-1 opens the apps for about a second, while FygoOS runs the old uninstall script, until the new `install_callback` (until the start if the settings can't be read). Later versions never do.
 - Port forwarding not implemented. OpenVPN not implemented.
 - Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
 - Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP, and a TXT query for `o-o.myaddr.l.google.com` for the DNS resolver: asked as the app, from the home connection and through the tunnel. Nothing is asked while connecting with the kill switch off: the apps use the home connection then, which is not a leak. No leak needs an address of the VPN's network and the tunnel's resolver (/24, or /64 in IPv6); the resolver is shown only then, since another one may be a home address. IPv6 open (kill switch and Block IPv6 off) is never "no leak".
 - An interface that goes down and up between two samples (2 s) shows `connected` until the 30 s check, with the apps blocked by the kill switch.
-- Network rules are not tested in CI (root): run the network tests in WSL, then test on nas01 with the torrent IP-leak magnet.
+- In CI, `tests/integration.sh` checks the rules during an upgrade and an uninstall, in its own network namespace. The Go network tests are not run there (root): run them in WSL, then test on nas01 with the torrent IP-leak magnet.
 
 ## README images
 
