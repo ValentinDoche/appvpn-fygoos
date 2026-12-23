@@ -49,6 +49,7 @@ type LeakResult struct {
 	IPv6    bool      `json:"ipv6"`
 	HomeIP  bool      `json:"homeIP"` // the app shows the NAS's own IP
 	NoLeak  bool      `json:"noLeak"`
+	Blocked bool      `json:"blocked"` // the app could not get out at all
 	// Resolver that asked for the app, once proven to be the tunnel's: another one
 	// may be a home address, never shown here.
 	Resolver string `json:"resolver"`
@@ -57,6 +58,35 @@ type LeakResult struct {
 	Inconclusive bool   `json:"inconclusive"`
 	Cause        string `json:"cause,omitempty"` // of an inconclusive test, when there is one to act on
 	Error        string `json:"error,omitempty"`
+}
+
+// LastLeak is the last verdict, without any address. It may be about a tunnel
+// that is gone.
+type LastLeak struct {
+	At      time.Time `json:"at"`
+	App     string    `json:"app"`
+	Verdict string    `json:"verdict"`
+}
+
+// Verdicts of LastLeak.
+const (
+	verdictNoLeak       = "no_leak"
+	verdictLeak         = "leak"
+	verdictBlocked      = "blocked"
+	verdictInconclusive = "inconclusive"
+)
+
+// verdict sums up a test that ran (no Error).
+func (r LeakResult) verdict() string {
+	switch {
+	case r.Blocked:
+		return verdictBlocked
+	case r.NoLeak:
+		return verdictNoLeak
+	case r.Inconclusive:
+		return verdictInconclusive
+	}
+	return verdictLeak
 }
 
 // Probe checks the public IPv4, DNS and IPv6 from the current user. The
@@ -257,7 +287,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 		}
 	}
 	if app == nil {
-		res.Error = "No app uses the VPN."
+		res.Error = "No app to test"
 		m.setLeak(cond, res)
 		return
 	}
@@ -265,7 +295,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 	if status.State == StateConnecting && !cond.killSwitch {
 		// The apps use the home connection until the tunnel is routed: not a
 		// leak, and nothing to ask as the app. Another test follows.
-		res.Error = "The VPN is still connecting."
+		res.Error = "You can test when the VPN is connected."
 		m.setLeak(cond, res)
 		return
 	}
@@ -290,7 +320,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 		return // the window was closed, or App VPN stops: this says nothing
 	}
 	if err != nil {
-		res.Error = "The test could not run."
+		res.Error = "The test could not run"
 		m.setLeak(cond, res)
 		return
 	}
@@ -351,8 +381,10 @@ func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
 	switch {
 	case r.HomeIP || r.DNSLeak || r.IPv6 && seen.ipv6Blocked: // leak
 	case r.IPv6:
-		r.Inconclusive, r.Cause = true, "IPv6 is open: this app can use your home IPv6 address."
-	case seen.homeIP.IsValid() && (cutOff || byVPN && proven):
+		r.Inconclusive, r.Cause = true, r.App+" can use your home IPv6 address, outside the VPN."
+	case seen.homeIP.IsValid() && cutOff:
+		r.Blocked = true // not a pass: there is no VPN to test
+	case seen.homeIP.IsValid() && byVPN && proven:
 		r.NoLeak = true
 	default:
 		r.Inconclusive = true
@@ -384,7 +416,18 @@ func isPublic(a netip.Addr) bool {
 func (m *Manager) setLeak(c leakConditions, r LeakResult) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if c == m.leakConditionsLocked() {
-		m.leak = &r
+	if c != m.leakConditionsLocked() {
+		return
+	}
+	m.leak = &r
+	if r.Error != "" {
+		return
+	}
+	m.lastLeak = &LastLeak{At: r.At, App: r.App, Verdict: r.verdict()}
+	switch m.lastLeak.Verdict {
+	case verdictLeak:
+		m.leaking = true
+	case verdictNoLeak, verdictBlocked:
+		m.leaking = false
 	}
 }

@@ -124,6 +124,7 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 	case t.repaired.IsZero():
 		if m.status.State != StateConnected {
 			m.status.State = StateConnected
+			m.leak = nil // of a test made meanwhile
 			log.Printf("tunnel: %s answers again", t.Server)
 			m.retestLocked() // the result of a test cut by the repair was dropped
 		}
@@ -148,6 +149,7 @@ func (m *Manager) repairLocked(now time.Time, reason string) error {
 	err := m.net.repairTunnel(t.TunnelConfig)
 	m.netMu.Unlock()
 	m.status.State = StateConnecting
+	m.leak = nil
 	if err != nil {
 		log.Printf("tunnel: %s, the repair failed: %v: reconnecting", reason, err)
 		return errTunnelLost

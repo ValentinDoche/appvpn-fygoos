@@ -22,7 +22,7 @@ const (
 // Reasons to refuse an API request, shown to the user.
 var (
 	errNotFromFygoOS   = errors.New("Open App VPN from the FygoOS desktop, as an admin.") //nolint:staticcheck // a sentence for the UI
-	errNoRequestedWith = errors.New("Missing X-Requested-With header.")                   //nolint:staticcheck // a sentence for the UI
+	errNoRequestedWith = errors.New(textBadRequest)                                       //nolint:staticcheck // a sentence for the UI
 )
 
 // Access decides who may use the API. The socket is open to every local user,

@@ -509,11 +509,11 @@ func TestNetnsTheManagerRepairsAWireGuardTunnel(t *testing.T) {
 			if m.tick(time.Now(), true) {
 				t.Fatalf("%s: reconnects", when)
 			}
-			if m.View(true).Status.State == want {
+			if m.View().Status.State == want {
 				return
 			}
 		}
-		t.Fatalf("%s: status = %+v, want %s", when, m.View(true).Status, want)
+		t.Fatalf("%s: status = %+v, want %s", when, m.View().Status, want)
 	}
 	for _, c := range []struct{ when, lose string }{
 		{"interface down", "ip link set appvpn0 down"},

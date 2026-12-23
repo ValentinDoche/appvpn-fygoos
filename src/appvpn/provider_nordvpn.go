@@ -3,6 +3,7 @@ package appvpn
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -40,6 +41,9 @@ type nordVPN struct {
 func newNordVPN(client *http.Client) *nordVPN {
 	return &nordVPN{api: nordAPI, client: client}
 }
+
+// errNoAccountKey: the token is good, but the account has no WireGuard key.
+var errNoAccountKey = errors.New("no usable key for this account")
 
 type nordCountry struct {
 	ID      int    `json:"id"`
@@ -140,7 +144,11 @@ func (n *nordVPN) privateKey(ctx context.Context, token string) ([]byte, error) 
 	if err := n.get(ctx, "/users/services/credentials", nil, token, &creds); err != nil {
 		return nil, err
 	}
-	return decodeKey(creds.Key)
+	key, err := decodeKey(creds.Key)
+	if err != nil {
+		return nil, fmt.Errorf("NordVPN: %w", errNoAccountKey)
+	}
+	return key, nil
 }
 
 func (n *nordVPN) Verify(ctx context.Context, c Credentials) error {

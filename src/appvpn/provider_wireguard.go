@@ -18,13 +18,55 @@ const (
 	maxMTU = 1500
 )
 
+// maxConf is the size of the largest file accepted.
+const maxConf = 32 << 10
+
+// Classes of the files that can't be used.
+const (
+	codeInvalidFile    = "invalid_file"
+	codeFileTooLarge   = "file_too_large"
+	codeFileNoEndpoint = "file_no_endpoint"
+	codeFileManyPeers  = "file_many_peers"
+)
+
+// fileError is ErrInvalidWireGuard with its reason. It never quotes the file.
+type fileError struct {
+	code   string
+	reason string // for the log
+	text   string // for the window
+}
+
+func (e *fileError) Error() string { return e.reason + ": " + ErrInvalidWireGuard.Error() }
+func (e *fileError) Unwrap() error { return ErrInvalidWireGuard }
+
+var (
+	errFileTooLarge = &fileError{codeFileTooLarge, "too large", "This file is too large for a WireGuard file. Choose another one."}
+	errNotWireGuard = &fileError{codeInvalidFile, "no section", "This is not a WireGuard file. Choose a .conf file from your provider."}
+	errNoPrivateKey = &fileError{codeInvalidFile, "no PrivateKey", "This file has no private key. Download it again from your provider."}
+	errBadKey       = &fileError{codeInvalidFile, "unusable key", "A key in this file is not valid. Download it again from your provider."}
+	errNoAddress    = &fileError{codeInvalidFile, "no IPv4 Address", "This file has no IPv4 address. Ask your provider for a file with IPv4."}
+	errBadAddress   = &fileError{codeInvalidFile, "unusable address", "An address in this file is not valid. Download it again from your provider."}
+	errNoPeer       = &fileError{codeInvalidFile, "no peer PublicKey", "This file has no server key. Download it again from your provider."}
+	errNoEndpoint   = &fileError{codeFileNoEndpoint, "no peer Endpoint", "This file has no server address. Download it again from your provider."}
+	errBadEndpoint  = &fileError{codeInvalidFile, "unusable Endpoint", "The server address in this file is not valid. Download it again from your provider."}
+	errEndpointIPv6 = &fileError{codeInvalidFile, "Endpoint in IPv6", "The server of this file uses IPv6, which App VPN can't use. Ask your provider for a server with IPv4."}
+	errManyPeers    = &fileError{codeFileManyPeers, "more than one peer", "This file has more than one server. Use a file with one server."}
+)
+
+// errServerNotFound: the name of the file's server has no address now.
+var errServerNotFound = fmt.Errorf("name not found: %w", ErrProviderDown)
+
 // wireGuardFile uses a wg-quick style .conf file from any provider.
 type wireGuardFile struct {
 	resolver *net.Resolver
 }
 
 func (w wireGuardFile) Verify(_ context.Context, c Credentials) error {
-	_, _, err := parseWireGuard(c.Conf)
+	_, endpoint, err := parseWireGuard(c.Conf)
+	if err != nil {
+		return err
+	}
+	_, _, err = splitEndpoint(endpoint)
 	return err
 }
 
@@ -36,28 +78,40 @@ func (w wireGuardFile) Tunnels(ctx context.Context, c Credentials, _ Location, _
 	if err != nil {
 		return nil, err
 	}
-	host, port, err := net.SplitHostPort(endpoint)
+	host, port, err := splitEndpoint(endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("endpoint %q: %w", endpoint, ErrInvalidWireGuard)
-	}
-	p, err := strconv.ParseUint(port, 10, 16)
-	if err != nil || p == 0 {
-		return nil, fmt.Errorf("endpoint port %q: %w", port, ErrInvalidWireGuard)
+		return nil, err
 	}
 	ip, err := netip.ParseAddr(host)
 	if err != nil {
 		ips, lerr := w.resolver.LookupNetIP(ctx, "ip4", host)
 		if lerr != nil || len(ips) == 0 {
-			return nil, fmt.Errorf("endpoint %s: %w", host, ErrProviderDown)
+			return nil, fmt.Errorf("endpoint %s: %w", host, errServerNotFound)
 		}
 		ip = ips[0]
 	}
 	if ip = ip.Unmap(); !ip.Is4() {
-		return nil, fmt.Errorf("endpoint %s must be IPv4: %w", host, ErrInvalidWireGuard)
+		return nil, fmt.Errorf("endpoint %s must be IPv4: %w", host, errEndpointIPv6)
 	}
-	tc.Endpoint = netip.AddrPortFrom(ip, uint16(p))
+	tc.Endpoint = netip.AddrPortFrom(ip, port)
 	tc.Server = host
 	return []TunnelConfig{tc}, nil
+}
+
+// splitEndpoint reads host:port. The host is a name or an IPv4 address.
+func splitEndpoint(endpoint string) (host string, port uint16, err error) {
+	host, p, err := net.SplitHostPort(endpoint)
+	if err != nil || host == "" {
+		return "", 0, fmt.Errorf("endpoint %q: %w", endpoint, errBadEndpoint)
+	}
+	n, err := strconv.ParseUint(p, 10, 16)
+	if err != nil || n == 0 {
+		return "", 0, fmt.Errorf("endpoint port %q: %w", p, errBadEndpoint)
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && !ip.Unmap().Is4() {
+		return "", 0, fmt.Errorf("endpoint %s must be IPv4: %w", host, errEndpointIPv6)
+	}
+	return host, uint16(n), nil
 }
 
 // parseWireGuard reads [Interface] PrivateKey, Address, DNS, MTU and [Peer]
@@ -68,6 +122,7 @@ func (w wireGuardFile) Tunnels(ctx context.Context, c Credentials, _ Location, _
 func parseWireGuard(text string) (TunnelConfig, string, error) {
 	var tc TunnelConfig
 	var endpoint, section string
+	wireGuard := false // it has one of our sections
 	sc := bufio.NewScanner(strings.NewReader(strings.TrimPrefix(text, "\ufeff")))
 	for sc.Scan() {
 		line := sc.Text()
@@ -80,6 +135,7 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 		}
 		if strings.HasPrefix(line, "[") {
 			section = strings.ToLower(strings.Trim(line, "[] "))
+			wireGuard = wireGuard || section == "interface" || section == "peer"
 			continue
 		}
 		key, value, ok := strings.Cut(line, "=")
@@ -105,7 +161,7 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 			}
 		case "peer.publickey":
 			if tc.PeerKey != nil {
-				return tc, "", fmt.Errorf("more than one peer: %w", ErrInvalidWireGuard)
+				return tc, "", errManyPeers
 			}
 			tc.PeerKey, err = decodeKey(value)
 		case "peer.presharedkey":
@@ -117,18 +173,17 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 			return tc, "", fmt.Errorf("%s: %w", key, err)
 		}
 	}
-	if err := sc.Err(); err != nil {
-		return tc, "", fmt.Errorf("%w: %w", ErrInvalidWireGuard, err)
-	}
 	switch {
+	case sc.Err() != nil || !wireGuard: // or a line far too long
+		return tc, "", errNotWireGuard
 	case tc.PrivateKey == nil:
-		return tc, "", fmt.Errorf("no PrivateKey: %w", ErrInvalidWireGuard)
+		return tc, "", errNoPrivateKey
 	case !tc.Address.IsValid():
-		return tc, "", fmt.Errorf("no IPv4 Address: %w", ErrInvalidWireGuard)
+		return tc, "", errNoAddress
 	case tc.PeerKey == nil:
-		return tc, "", fmt.Errorf("no peer PublicKey: %w", ErrInvalidWireGuard)
+		return tc, "", errNoPeer
 	case endpoint == "":
-		return tc, "", fmt.Errorf("no peer Endpoint: %w", ErrInvalidWireGuard)
+		return tc, "", errNoEndpoint
 	}
 	if !tc.DNS.IsValid() {
 		tc.DNS = netip.MustParseAddr(fallbackDNS)
@@ -154,7 +209,7 @@ func firstIPv4(list string) netip.Addr {
 // checkHost refuses addresses that cannot be one machine on a network.
 func checkHost(a netip.Addr) error {
 	if a.IsUnspecified() || a.IsLoopback() || a.IsMulticast() || a == netip.AddrFrom4([4]byte{255, 255, 255, 255}) {
-		return fmt.Errorf("%s: %w", a, ErrInvalidWireGuard)
+		return errBadAddress
 	}
 	return nil
 }
