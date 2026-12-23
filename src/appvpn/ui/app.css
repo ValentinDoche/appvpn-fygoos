@@ -86,6 +86,8 @@ svg { flex-shrink: 0; }
 .btn:hover:not(:disabled) { border-color: var(--muted); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn:disabled, .btn:has(:disabled) { opacity: 0.6; cursor: default; }
+/* At work, not refused: its text says so and must be read. */
+.btn:has(.busy) { opacity: 1; }
 /* The one main action of a page: Sign in, Connect. */
 .btn.lg { height: 44px; }
 /* File button: <label class="btn"><input type="file" class="sr">Text</label> keeps keyboard focus. */
