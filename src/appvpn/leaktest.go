@@ -317,7 +317,8 @@ func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
 	r.HomeIP = ip.IsValid() && ip == seen.homeIP
 	atHome := resolver.IsValid() && resolver == seen.homeIP
 	nearHome := sameNetwork(resolver, seen.homeResolver)
-	// Home may use the VPN provider's DNS too: the tunnel's answer counts first.
+	// Seen from both the tunnel and home (which may use the VPN provider's DNS
+	// too), a resolver proves nothing: neither a leak nor its absence.
 	expected := seen.expected.IsValid() && resolver.IsValid() &&
 		(sameNetwork(resolver, seen.expected) || resolver == seen.vpnIP)
 	r.DNSLeak = atHome || nearHome && !expected && !seen.sharedDNS
@@ -325,7 +326,7 @@ func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
 	if homeKnown && !atHome && !nearHome {
 		r.Resolver = addrString(resolver)
 	}
-	proven := expected && homeKnown && !atHome
+	proven := expected && homeKnown && !atHome && !nearHome
 	cutOff := !seen.connected && seen.killSwitch && !ip.IsValid() && !r.DNS && !resolver.IsValid()
 	switch {
 	case r.HomeIP || r.DNSLeak || r.IPv6 && seen.ipv6Blocked: // leak
