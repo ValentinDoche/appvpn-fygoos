@@ -95,13 +95,14 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		cfg        Config
 		code, text string
 	}
+	provider := "NordVPN" // as the design writes it in these sentences
 	check := func(where string, list []sentence, message func(error, Config) string) {
 		t.Helper()
 		for _, c := range list {
 			if got := message(c.err, c.cfg); got != c.text || errorCode(c.err) != c.code {
 				t.Errorf("%s, %v: %q %q, want %q %q", where, c.err, errorCode(c.err), got, c.code, c.text)
 			}
-			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules).Replace(c.text)
+			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules, "NordVPN", provider).Replace(c.text)
 			if errors.Is(c.err, ErrTunnelKept) {
 				_, written, _ = strings.Cut(written, ". ")
 			}
@@ -165,6 +166,7 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		func(error, Config) string { return textConfigLost })
 	check("rules, in the state", []sentence{{ErrRulesFailed, nord, "rules_failed", rules}}, func(error, Config) string { return textRulesFailed })
 
+	provider = "{provider}"
 	m := connectedManager(t, nord)
 	countries := func(error, Config) string { return m.countriesMessage() }
 	check("countries, connected", []sentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not send the list. Your current connection is not affected."}}, countries)
