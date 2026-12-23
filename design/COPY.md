@@ -513,7 +513,8 @@ A file saved by an older version can still fail after the sign-in: the banner sh
 | "for a few seconds" | Never. One attempt tries up to 3 servers, 15 s each, then waits 30 s or more. With the kill switch off, the apps use the home connection meanwhile |
 | "Nothing leaks" | Never. "No leak found" needs `leak.noLeak` |
 | Blocked, on the leak card | `leak.blocked`. It is not a pass: there was no VPN to test |
-| No leak at the last test, Leak at the last test, Last test not conclusive | `leak` is empty, the VPN is not connected, and `lastLeak.verdict` says so. With the verdict `blocked`, write "Not tested yet" |
+| No leak at the last test, Leak at the last test, Last test not conclusive | `leak` is empty, the VPN is not connected, and `lastLeak.verdict` says so. `lastLeak` is only about tests made while connected; without it, write "Not tested yet" |
+| You can test when the VPN is connected | Not connected. With the kill switch off the server asks nothing then: the apps use the home connection on purpose, which is not a leak |
 | IP address leak found | `homeIP` |
 | DNS leak found | `dnsLeak` |
 | IPv6 leak found | `ipv6` true and `ipv6Blocked` true |

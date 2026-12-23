@@ -60,8 +60,8 @@ type LeakResult struct {
 	Error        string `json:"error,omitempty"`
 }
 
-// LastLeak is the last verdict, without any address. It may be about a tunnel
-// that is gone.
+// LastLeak is the last verdict of a test made while connected, without any
+// address. Its tunnel may be gone.
 type LastLeak struct {
 	At      time.Time `json:"at"`
 	App     string    `json:"app"`
@@ -292,7 +292,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 		return
 	}
 	res.App = app.Title
-	if status.State == StateConnecting && !cond.killSwitch {
+	if !cond.connected && !cond.killSwitch {
 		// The apps use the home connection until the tunnel is routed: not a
 		// leak, and nothing to ask as the app. Another test follows.
 		res.Error = "You can test when the VPN is connected."
@@ -300,8 +300,8 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 		return
 	}
 
-	// Without the tunnel and the kill switch, the app's question would itself
-	// go out through the home connection.
+	// Not without the tunnel nor the kill switch, whatever runs above: the app's question would
+	// itself go out through the home connection.
 	askResolver := cond.connected || cond.killSwitch
 	seen := leakAnswers{leakConditions: cond, vpnIP: parseAddr(status.PublicIP)}
 	var wg sync.WaitGroup
@@ -423,8 +423,11 @@ func (m *Manager) setLeak(c leakConditions, r LeakResult) {
 	if r.Error != "" {
 		return
 	}
-	m.lastLeak = &LastLeak{At: r.At, App: r.App, Verdict: r.verdict()}
-	switch m.lastLeak.Verdict {
+	verdict := r.verdict()
+	if c.connected { // otherwise it says nothing about a VPN
+		m.lastLeak = &LastLeak{At: r.At, App: r.App, Verdict: verdict}
+	}
+	switch verdict {
 	case verdictLeak:
 		m.leaking = true
 	case verdictNoLeak, verdictBlocked:
