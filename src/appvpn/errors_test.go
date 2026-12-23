@@ -243,6 +243,13 @@ func TestOnlyTheEndOfALongTokenIsShown(t *testing.T) {
 			t.Errorf("%d characters: %q, want %q", len(token), got, want)
 		}
 	}
+	for _, p := range registry { // a key or a password is not a token
+		cfg := oneApp()
+		cfg.Provider, cfg.Token = p.id, strings.Repeat("a", 60)+"wxyz"
+		if got := cfg.account().TokenEnd; (got != "") != (p.sign == signToken) {
+			t.Errorf("%s: %q", p.id, got)
+		}
+	}
 	if defaultConfig().account() != nil {
 		t.Error("an account though signed out")
 	}
