@@ -22,15 +22,15 @@ var (
 	errNotSaved    = errors.New("save settings")
 )
 
-// signInError is a refused sign-in: its sentence names the provider that was
-// asked, not the current one.
-type signInError struct {
+// providerError is a request that a provider refused or did not answer: its
+// sentence names the provider that was asked, not the current one.
+type providerError struct {
 	provider string
 	err      error
 }
 
-func (e *signInError) Error() string { return e.err.Error() }
-func (e *signInError) Unwrap() error { return e.err }
+func (e *providerError) Error() string { return e.err.Error() }
+func (e *providerError) Unwrap() error { return e.err }
 
 // SignIn checks the credentials, saves them, blocks the apps already selected
 // (kill switch) and connects.
@@ -41,7 +41,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	c.Token = strings.TrimSpace(c.Token)
 	if err := p.Verify(ctx, c); err != nil {
-		return &signInError{provider, err}
+		return &providerError{provider, err}
 	}
 	m.mu.Lock()
 	cfg := m.cfg
@@ -221,19 +221,25 @@ func (m *Manager) retestLocked() {
 // Countries lists the current provider's locations (none for a file).
 func (m *Manager) Countries(ctx context.Context) ([]Country, error) {
 	m.mu.Lock()
-	p, ok := m.providers[m.cfg.Provider]
+	provider := m.cfg.Provider
 	m.mu.Unlock()
+	p, ok := m.providers[provider]
 	if !ok {
 		return nil, nil
 	}
-	return p.Countries(ctx)
+	list, err := p.Countries(ctx)
+	if err != nil {
+		return nil, &providerError{provider, err}
+	}
+	return list, nil
 }
 
-// countriesMessage says that the countries could not be loaded.
-func (m *Manager) countriesMessage() string {
+// countriesMessage turns the error of Countries into a sentence. The user may
+// have signed out meanwhile.
+func (m *Manager) countriesMessage(err error) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	text := m.cfg.providerName() + " did not send the list."
+	text := askedConfig(err, m.cfg).providerName() + " did not send the list."
 	if m.status.State == StateConnected {
 		return text + " Your current connection is not affected."
 	}

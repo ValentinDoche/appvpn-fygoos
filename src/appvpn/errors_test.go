@@ -169,7 +169,7 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 
 	provider = "{provider}"
 	m := connectedManager(t, nord)
-	countries := func(error, Config) string { return m.countriesMessage() }
+	countries := func(err error, _ Config) string { return m.countriesMessage(err) }
 	check("countries, connected", []sentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not send the list. Your current connection is not affected."}}, countries)
 	m.status.State = StateError
 	check("countries, down", []sentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not send the list. Check the internet connection of your NAS, or try again later."}}, countries)
@@ -489,7 +489,7 @@ func TestTheSentencesNameTheProviderInUse(t *testing.T) {
 		}
 	}
 	m, _ := fakeManager(t, cfg)
-	if got := m.countriesMessage(); !strings.HasPrefix(got, "Surfshark did not send the list. Check") {
+	if got := m.countriesMessage(ErrProviderDown); !strings.HasPrefix(got, "Surfshark did not send the list. Check") {
 		t.Errorf("countries: %q", got)
 	}
 	if v := m.View(); v.ProviderName != "Surfshark" || v.Providers != nil || v.Account.TokenEnd != "" {
@@ -521,6 +521,30 @@ func TestARefusedSignInNamesTheProviderThatWasAsked(t *testing.T) {
 		if want := `{"error":"NordVPN did not accept this token. Check it or create a new one.","code":"bad_credentials"}`; code != http.StatusBadRequest || strings.TrimSpace(body) != want {
 			t.Errorf("%s: %d %s", name, code, body)
 		}
+	}
+}
+
+// leavingProvider answers no countries, after the user signed out.
+type leavingProvider struct {
+	refusingProvider
+	leave func() error
+}
+
+func (p leavingProvider) Countries(context.Context) ([]Country, error) {
+	return nil, errors.Join(ErrProviderDown, p.leave())
+}
+
+func TestAListThatFailsAfterASignOutNamesTheProviderThatWasAsked(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.providers[ProviderNordVPN] = leavingProvider{leave: m.SignOut}
+	resp := request(t, http.MethodGet, managerServer(t, m).URL+"/api/countries", "true")
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"error":"NordVPN did not send the list. Check the internet connection of your NAS, or try again later.","code":"provider_down"}`
+	if resp.StatusCode != http.StatusBadGateway || strings.TrimSpace(string(body)) != want || m.config().signedIn() {
+		t.Errorf("%d %s", resp.StatusCode, body)
 	}
 }
 

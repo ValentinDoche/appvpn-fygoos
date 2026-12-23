@@ -106,12 +106,18 @@ func userMessage(err error, cfg Config) string {
 	return textUnexplainedVPN
 }
 
+// askedConfig is cfg with the provider that the failed request asked, if any.
+func askedConfig(err error, cfg Config) Config {
+	if asked := (*providerError)(nil); errors.As(err, &asked) {
+		cfg.Provider = asked.provider
+	}
+	return cfg
+}
+
 // actionMessage turns the error of an action of the user into a sentence:
 // textUnexplained when it is not one we know.
 func actionMessage(err error, cfg Config) string {
-	if refused := (*signInError)(nil); errors.As(err, &refused) {
-		cfg.Provider = refused.provider
-	}
+	cfg = askedConfig(err, cfg)
 	var file *fileError
 	switch {
 	case errors.Is(err, ErrTunnelKept):
