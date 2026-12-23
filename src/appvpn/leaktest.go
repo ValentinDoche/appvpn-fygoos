@@ -211,23 +211,16 @@ type leakProbes struct {
 	expected func(ctx context.Context, dns netip.Addr) netip.Addr
 }
 
-// TODO: replace by a Manager field "leakSlot chan struct{}", made in New with capacity 1.
-var leakSlot = make(chan struct{}, 1)
-
-// leakSlotOf returns the slot held by the running leak test: one at a time.
-func leakSlotOf(_ *Manager) chan struct{} { return leakSlot }
-
 // LeakTest compares what a selected app shows with the NAS's own IP and
 // resolver.
 func (m *Manager) LeakTest(ctx context.Context) {
-	m.leakTest(ctx, leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver})
+	m.leakTest(ctx, m.probes)
 }
 
 func (m *Manager) leakTest(ctx context.Context, probes leakProbes) {
-	slot := leakSlotOf(m)
 	select {
-	case slot <- struct{}{}:
-		defer func() { <-slot }()
+	case m.leakSlot <- struct{}{}:
+		defer func() { <-m.leakSlot }()
 	case <-ctx.Done():
 		return
 	}
@@ -253,6 +246,13 @@ func (m *Manager) leakTest(ctx context.Context, probes leakProbes) {
 		return
 	}
 	res.App = app.Title
+	if status.State == StateConnecting && !cond.killSwitch {
+		// The apps use the home connection until the tunnel is routed: not a
+		// leak, and nothing to ask as the app. Another test follows.
+		res.Error = "The VPN is still connecting."
+		m.setLeak(cond, res)
+		return
+	}
 
 	// Without the tunnel and the kill switch, the app's question would itself
 	// go out through the home connection.

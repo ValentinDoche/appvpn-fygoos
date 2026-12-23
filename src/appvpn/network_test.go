@@ -148,7 +148,7 @@ func withFakes(t *testing.T, m *Manager) *fakeNetwork {
 	net := &fakeNetwork{servers: []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1")}}}
 	m.net = net
 	m.publicIP = func(context.Context) string { return "203.0.113.7" }
-	m.leakTest = func(context.Context) {}
+	m.probes = goodProbes()
 	m.providers = map[string]Provider{ProviderNordVPN: fakeProvider{net}}
 	m.ctx, m.cancel = context.WithCancel(context.Background())
 	t.Cleanup(func() { m.cancel(); m.wg.Wait() })

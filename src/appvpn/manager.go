@@ -54,7 +54,8 @@ type Manager struct {
 	providers map[string]Provider
 	net       network
 	publicIP  func(context.Context) string // of the tunnel, "" when unknown
-	leakTest  func(context.Context)
+	probes    leakProbes
+	leakSlot  chan struct{} // held by the running leak test: one at a time
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -97,9 +98,10 @@ func New(opts Options) (*Manager, error) {
 		},
 		net:      kernel{},
 		publicIP: tunnelIP,
+		leakSlot: make(chan struct{}, 1),
 		status:   Status{State: StateDisconnected},
 	}
-	m.leakTest = m.LeakTest
+	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
 	removeStaleTemps(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
 	m.cfg = cfg

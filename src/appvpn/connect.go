@@ -242,5 +242,5 @@ func (m *Manager) checkConnection(gen int) {
 		}
 		m.mu.Unlock()
 	}
-	m.leakTest(m.ctx)
+	m.LeakTest(m.ctx)
 }

@@ -119,6 +119,7 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) bool {
 		if m.status.State != StateConnected {
 			m.status.State = StateConnected
 			log.Printf("tunnel: %s answers again", t.Server)
+			m.retest() // the result of a test cut by the repair was dropped
 		}
 		if now.Sub(t.alive) <= handshakeMaxAge {
 			return true

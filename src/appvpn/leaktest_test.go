@@ -318,3 +318,43 @@ func TestTheKillSwitchCountsAsAnIPv6Block(t *testing.T) {
 		t.Errorf("in effect %v, option %v", v.IPv6Blocked, v.BlockIPv6)
 	}
 }
+
+func TestNothingIsAskedAndNoLeakReportedWhileConnectingWithoutTheKillSwitch(t *testing.T) {
+	cfg := oneApp()
+	cfg.KillSwitch = false
+	m := connectedManager(t, cfg)
+	m.status.State = StateConnecting
+	probes := goodProbes()
+	probes.home = func(context.Context, bool) ProbeResult {
+		t.Error("the home connection was asked")
+		return ProbeResult{}
+	}
+	probes.app = func(context.Context, App, bool) (ProbeResult, error) {
+		t.Error("the app was asked")
+		return ProbeResult{IP: testHome}, nil
+	}
+	m.leakTest(context.Background(), probes)
+	if r := m.leak; r == nil || r.Error == "" || r.HomeIP || r.DNSLeak || r.NoLeak {
+		t.Errorf("result %+v", r)
+	}
+}
+
+func TestALeakTestFollowsEachConnectionAndEachRepair(t *testing.T) {
+	m, net := connected(t, oneApp())
+	if m.leak == nil {
+		t.Error("no test after the connection")
+	}
+	m.leak = nil
+	net.change(func() { net.state.up = false })
+	m.tick(time.Now(), false)
+	m.wg.Wait()
+	if m.leak != nil {
+		t.Error("a test runs before the server answers")
+	}
+	net.change(func() { net.state.handshake = net.state.handshake.Add(time.Second) })
+	m.tick(time.Now(), false)
+	m.wg.Wait()
+	if m.leak == nil {
+		t.Error("no test after the repair")
+	}
+}

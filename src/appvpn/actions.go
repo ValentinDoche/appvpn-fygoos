@@ -186,7 +186,7 @@ func (m *Manager) retest() {
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
-		m.leakTest(m.ctx)
+		m.LeakTest(m.ctx)
 	}()
 }
 
