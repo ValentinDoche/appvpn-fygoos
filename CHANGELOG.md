@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.0-1
+
+Reliability version.
+
+### Features
+
+- The state is Connected only once the VPN server has answered, and the apps are sent to the tunnel only then. ([2ca85d3](https://github.com/ValentinDoche/appvpn-fygoos/commit/2ca85d3))
+- When a server does not answer, the next ones are tried; retries slow down, up to 5 minutes. ([844e97d](https://github.com/ValentinDoche/appvpn-fygoos/commit/844e97d))
+- The window shows the server being tried, the attempt and the time before the next try. ([63be30e](https://github.com/ValentinDoche/appvpn-fygoos/commit/63be30e))
+- The leak test checks which DNS resolver was really used. ([86bb7b3](https://github.com/ValentinDoche/appvpn-fygoos/commit/86bb7b3))
+- Diagnostics can be downloaded from the window, without keys or public addresses. ([9ab3b73](https://github.com/ValentinDoche/appvpn-fygoos/commit/9ab3b73))
+- The log is rotated at 1 MB, three files kept, readable by root only. ([3cd7ec6](https://github.com/ValentinDoche/appvpn-fygoos/commit/3cd7ec6))
+
+### Fixes
+
+- A tunnel whose routes or interface were lost is repaired, instead of staying Connected with the apps blocked. ([bc3661d](https://github.com/ValentinDoche/appvpn-fygoos/commit/bc3661d))
+- A city with a single server is tried again after a failure. ([5f52f03](https://github.com/ValentinDoche/appvpn-fygoos/commit/5f52f03))
+- Reconnecting or changing location keeps the working connection when the provider cannot be reached. ([57b851b](https://github.com/ValentinDoche/appvpn-fygoos/commit/57b851b))
+- Refused credentials, a rate limit and an unreachable provider are told apart. ([8a05ac3](https://github.com/ValentinDoche/appvpn-fygoos/commit/8a05ac3))
+- WireGuard files keep their own DNS in the rules while the VPN reconnects. ([77d17c9](https://github.com/ValentinDoche/appvpn-fygoos/commit/77d17c9))
+- The leak test says No leak only for an address of the VPN with IPv6 closed, and never shows an unproven resolver. ([e5d438e](https://github.com/ValentinDoche/appvpn-fygoos/commit/e5d438e))
+- Settings written by a newer version no longer open the rules. ([17dfe6c](https://github.com/ValentinDoche/appvpn-fygoos/commit/17dfe6c))
+- The log files are never changed through a link. ([6448d3a](https://github.com/ValentinDoche/appvpn-fygoos/commit/6448d3a))
+
 ## 0.2.0-1
 
 Security version. Updating from 0.1.0-8 opens the apps once, until the new version has started.
