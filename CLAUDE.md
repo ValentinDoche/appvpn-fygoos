@@ -5,7 +5,8 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 ## Conventions
 
 - English everywhere, one commit per feature, no attribution line. LF line endings.
-- Go: `main.go` only parses flags and wires things; package `appvpn` does the work, one file per job (`tunnel.go`, `routing.go`, `firewall.go`, `apps.go`, `leaktest.go`, `monitor.go`, `server.go`, `api.go`…) and one file per provider (`provider_<name>.go`, implementing `Provider` in `provider.go`). No global mutable state, sentinel errors wrapped with `%w`, test names are sentences. Standard library only (plus gateway-fygoos).
+- Go: `main.go` only parses flags and wires things; package `appvpn` does the work, one file per job (`tunnel.go`, `routing.go`, `firewall.go`, `apps.go`, `leaktest.go`, `connect.go`, `monitor.go`, `diagnostics.go`, `logfile.go`, `server.go`, `api.go`…) and one file per provider (`provider_<name>.go`, implementing `Provider` in `provider.go`). No global mutable state, sentinel errors wrapped with `%w`, test names are sentences. Standard library only (plus gateway-fygoos).
+- Network tests: `APPVPN_NETNS=1 unshare -n ./appvpn.test -test.run Netns -test.v`, as root in an empty namespace only. They load the real rules and a real WireGuard server on the loopback, and need a kernel with WireGuard for two of them.
 - Tests: `go test ./...` (portable tests run on Windows), Linux tests with `GOOS=linux go test -c` then run in WSL. `tests/integration.sh` in WSL before tagging.
 - CI runs `tests/integration.sh` on x86-64 and on a native ARM64 runner (`ubuntu-24.04-arm`, job `test-arm64` in `release.yml`); both must pass before a release.
 - Release through CI only, tag `v<manifest version>`, no previews. CI also installs and upgrades the package on a real FygoOS (`fygoos-test.yml` of openspeedtest-fygoos).
@@ -35,19 +36,29 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - IPv6, kill switch on: `ip -6 rule uidrange U-U lookup 5182` (prio 5100); table 5182 (IPv6 only): `unreachable default` + `throw` routes for `fe80::/10`, `fc00::/7` and the detected local prefixes. Blocks without ip6tables.
 - DNS: `uidrange … ipproto udp/tcp dport 53 lookup 5181` (prio 5099, tunnel only), DNAT to the provider's DNS, mangle mark `0x5c0` → 5181 if rerouted.
 - Chains `APPVPN_MARK`, `APPVPN_DNS`, `APPVPN_NAT`, `APPVPN_KILL`, `APPVPN_ONLY` (tunnel reserved to selected UIDs), `APPVPN_IN` (from the tunnel: replies only), `APPVPN_FWD`, `APPVPN_POST` (kill switch: rewritten DNS, mark `0x5c0`, dropped unless it leaves by `appvpn0`), `APPVPN_KILL6` (IPv6 block, also whenever the kill switch is on; local prefixes detected at runtime). Generated as text by `ruleset.go` and loaded with one `iptables-restore --noflush -w 5` per family, filter table first; jumps added only if missing, even when a later table failed.
-- Kill switch on: `unreachable default` (high metric) in tables 5180 and 5181, and port 53/853 refused outside `appvpn0`. Kill switch off: the apps fall back to the home connection when the tunnel is down. Stub DNS (127.x) is rewritten too: `route_localnet=1` on `appvpn0` only, set after `APPVPN_IN` is loaded.
+- Kill switch on: `unreachable default` (high metric) in tables 5180 and 5181, and port 53/853 refused outside `appvpn0`. Kill switch off: the apps use the home connection, and their own DNS, when the tunnel is down and until it is routed. Stub DNS (127.x) is rewritten too: `route_localnet=1` on `appvpn0` only, set after `APPVPN_IN` is loaded.
 - `manager.go` changes the network only through the `network` interface (`network.go`), replaced by a fake in the tests that check the order. `connect` applies the rules before anything else when they are not in place.
+- Connection (`connect.go`): rules, provider, interface, WireGuard handshake (15 s), routes to the tunnel, then `connected`. No lock is held during a wait; a sign-out, a stop or a new attempt cancels it. The rules stay in place between servers.
+- `m.tunnel` is the tunnel in place, `m.status` only what is shown: rules and checks use the first.
+- Every 2 s: interface, handshake (older than 3 min: reconnect, measured on the monotonic clock) and time of the next attempt. Every 30 s: the two routes to the tunnel, which the kernel drops when the interface goes down. A repair only adds (settings, `route replace ... dev appvpn0`), never deletes, and never touches the `unreachable` routes; it sets the peer again to force a handshake, and the state stays `connecting` until then.
 - The rules are applied again every 30 s, in case another program removed them. A failed apply (or removal, once signed out) is kept (`rulesErr`), retried at the next sample (2 s), sent to the UI as `rulesFailed`, and answered to the change that caused it (`ErrRulesFailed`, `ErrRulesRemain`).
 - Tailscale uses marks `0x80000/0xff0000` and rules 5210-5270: keep ours distinct and below 5210.
 - Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID every 2 s. The last known UID is saved (`appUids` in `config.json`) and keeps its rules while the app can't be read (update, volume not mounted, uninstalled).
 - **Fail closed**: with the kill switch on and apps selected, a stop (`cmd/main stop`, SIGTERM, update, server error) applies the rules from the saved UIDs, then removes the tunnel: the apps are blocked. `appvpn -down` does the same after a crash or a kill. `Start` replaces the rules, never cleans first. Everything is removed only by sign-out, uninstall and `appvpn -cleanup` (or a stop with the kill switch off). `uninstall_callback` also cleans in shell, in case the binary is gone: keep its chain prefix and tables in step with `firewall.go` and `routing.go`.
-- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in. The UIDs found in the rules (`lookup 5180`) are then saved as `recoveredUids` and keep their rules until their app is turned on or off, or a sign-out.
+- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. A `version` above `configVersion` (a newer package was installed before) counts as unreadable: raise `configVersion` when the shape changes. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in. The UIDs found in the rules (`lookup 5180`) are then saved as `recoveredUids` and keep their rules until their app is turned on or off, or a sign-out.
 
 ## Providers
 
-- NordVPN: token → `/v1/users/services/credentials` (NordLynx key); servers only from `/v1/servers/recommendations` (`filters[country_id]` or `filters[country_city_id]`, ids from `/v1/servers/countries`), first online one in NordVPN's order. Never the least loaded of `/v1/servers`: idle servers (load 0) never answer the handshake (seen on nas01). Address `10.5.0.2/32`, DNS `103.86.96.100`. No port forwarding.
+- NordVPN: token → `/v1/users/services/credentials` (NordLynx key); servers only from `/v1/servers/recommendations` (`filters[country_id]` or `filters[country_city_id]`, ids from `/v1/servers/countries`), up to 3 online candidates per attempt in NordVPN's order. Never the least loaded of `/v1/servers`: idle servers (load 0) never answer the handshake (seen on nas01). Address `10.5.0.2/32`, DNS `103.86.96.100`. No port forwarding.
 - WireGuard file: `[Interface]` PrivateKey, Address, DNS (first IPv4 of each, over lists and repeated lines), MTU (1280-1500, else 1420); one `[Peer]` with PublicKey, PresharedKey, Endpoint. AllowedIPs ignored. Address always installed as /32: a `/24` would route the NAS's own network into the tunnel. Loopback, multicast and unspecified addresses are refused.
+- `Provider.Tunnels` returns the candidates: the servers that failed since the last success go last, never left out (a city may have one). A WireGuard file has one candidate.
+- Error classes, for `errors.Is`: `ErrBadCredentials`, `ErrRateLimited`, `ErrProviderDown`, `ErrNoServer`. Wait after each failed attempt (`backoff.go`): 30 s, 1, 2, then 5 min; refused credentials wait 5 min at once; a longer `Retry-After` wins, up to 15 min. A success or a change by the user starts again from 30 s. The same error is logged once.
 - UI lists ProtonVPN, Surfshark, ExpressVPN, PIA, IPVanish, CyberGhost, OpenVPN file as "Coming soon".
+
+## Log and diagnostics
+
+- `cmd/main` appends to `server.log`. `logfile.go` copies it to `.1` at 1 MB, then truncates it: 3 files, 0600. Never rename it: the shell's `>>` descriptor would follow the renamed file.
+- `POST /api/diagnostics` (`diagnostics.go`): an allow-listed struct, then the whole text is scrubbed. Never add `Config`, `View` or netlink data to it. A new log message that names a server needs its pattern in `serverPatterns`.
 
 ## Known limits
 
@@ -55,8 +66,9 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - Updating from 0.1.0: the old version's stop still removes all rules, once.
 - Port forwarding not implemented. OpenVPN not implemented.
 - Docker apps (`config/resource` with `docker-project`, e.g. Home Assistant) are listed as "Docker, not supported": their traffic goes through Docker, not their package user. V2: route their Docker network through the tunnel.
-- Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP.
-- Network rules can't be tested in CI (root): test on nas01 with the torrent IP-leak magnet.
+- Leak test uses `api.nordvpn.com/v1/helpers/ips/insights` for the public IP, and a TXT query for `o-o.myaddr.l.google.com` for the DNS resolver: asked as the app, from the home connection and through the tunnel. Nothing is asked while connecting with the kill switch off: the apps use the home connection then, which is not a leak.
+- An interface that goes down and up between two samples (2 s) shows `connected` until the 30 s check, with the apps blocked by the kill switch.
+- Network rules are not tested in CI (root): run the network tests in WSL, then test on nas01 with the torrent IP-leak magnet.
 
 ## README images
 
