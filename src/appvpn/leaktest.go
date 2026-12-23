@@ -211,9 +211,11 @@ type leakProbes struct {
 	expected func(ctx context.Context, dns netip.Addr) netip.Addr
 }
 
-// leakSlot is held by the running leak test: one at a time. It holds no state
-// beyond that, and there is one server per NAS.
+// TODO: replace by a Manager field "leakSlot chan struct{}", made in New with capacity 1.
 var leakSlot = make(chan struct{}, 1)
+
+// leakSlotOf returns the slot held by the running leak test: one at a time.
+func leakSlotOf(_ *Manager) chan struct{} { return leakSlot }
 
 // LeakTest compares what a selected app shows with the NAS's own IP and
 // resolver.
@@ -222,9 +224,10 @@ func (m *Manager) LeakTest(ctx context.Context) {
 }
 
 func (m *Manager) leakTest(ctx context.Context, probes leakProbes) {
+	slot := leakSlotOf(m)
 	select {
-	case leakSlot <- struct{}{}:
-		defer func() { <-leakSlot }()
+	case slot <- struct{}{}:
+		defer func() { <-slot }()
 	case <-ctx.Done():
 		return
 	}
@@ -314,13 +317,15 @@ func (r *LeakResult) judge(seen leakAnswers, resolver netip.Addr) {
 	r.HomeIP = ip.IsValid() && ip == seen.homeIP
 	atHome := resolver.IsValid() && resolver == seen.homeIP
 	nearHome := sameNetwork(resolver, seen.homeResolver)
-	r.DNSLeak = atHome || nearHome && !seen.sharedDNS
+	// Home may use the VPN provider's DNS too: the tunnel's answer counts first.
+	expected := seen.expected.IsValid() && resolver.IsValid() &&
+		(sameNetwork(resolver, seen.expected) || resolver == seen.vpnIP)
+	r.DNSLeak = atHome || nearHome && !expected && !seen.sharedDNS
 	homeKnown := seen.homeIP.IsValid() && seen.homeResolver.IsValid()
 	if homeKnown && !atHome && !nearHome {
 		r.Resolver = addrString(resolver)
 	}
-	proven := r.Resolver != "" && seen.expected.IsValid() &&
-		(sameNetwork(resolver, seen.expected) || resolver == seen.vpnIP)
+	proven := expected && homeKnown && !atHome
 	cutOff := !seen.connected && seen.killSwitch && !ip.IsValid() && !r.DNS && !resolver.IsValid()
 	switch {
 	case r.HomeIP || r.DNSLeak || r.IPv6 && seen.ipv6Blocked: // leak
