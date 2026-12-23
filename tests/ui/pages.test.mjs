@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createStore } from "../../src/appvpn/ui/core.js";
-import { dialogHTML } from "../../src/appvpn/ui/dialog.js";
+import { dialogHTML, signOutDialog } from "../../src/appvpn/ui/dialog.js";
 import { PAGES, frameHTML, mainHTML, pageID } from "../../src/appvpn/ui/frame.js";
 import { age, ago, appChip, banner, bytes, count, duration, esc, notice, status, until } from "../../src/appvpn/ui/parts.js";
 import { readState, stateNames } from "./states.mjs";
@@ -47,6 +47,31 @@ for (const name of stateNames) {
     }
   });
 }
+
+test("every page takes the name of the provider from the state", () => {
+  for (const name of ["connected", "connecting", "no-app", "rules-failed"]) {
+    const state = { ...readState(name), provider: "surfshark", providerName: "Surf<i>shark" };
+    for (const change of [{}, { countries: null, error: "No.", noAnswer: true }, { editing: true }]) {
+      const ui = newUI();
+      Object.assign(ui.location, change);
+      Object.assign(ui.settings, change);
+      const all = Object.fromEntries(["overview", "location", "apps", "settings"].map((id) => [id, mainHTML(state, ui, id)]));
+      all.dialog = dialogHTML(signOutDialog(state));
+      for (const [id, html] of Object.entries(all)) {
+        assert.doesNotMatch(html, /NordVPN|Nord Account|<i>shark/, `${name}, ${id}`);
+        if (id === "overview" || id === "dialog" || (id === "location" && change.noAnswer) || (id === "settings" && !change.editing)) {
+          assert.match(html, /Surf&lt;i&gt;shark/, `${name}, ${id}`);
+        }
+      }
+    }
+  }
+  const file = { ...readState("wireguard"), providerName: "Another file", account: { provider: "wireguard" } };
+  for (const id of ["overview", "location", "settings"]) {
+    const html = mainHTML(file, newUI(), id);
+    assert.match(html.split("</header>")[1], />Another file</, id); // the header is not enough
+    assert.doesNotMatch(html, />WireGuard file</, id);
+  }
+});
 
 test("before the first state the window shows a skeleton", () => {
   const ui = newUI();

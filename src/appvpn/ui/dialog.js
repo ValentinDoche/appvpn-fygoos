@@ -34,13 +34,13 @@ function names(apps) {
   return `<b>${esc(apps.slice(0, 3).map((a) => a.title).join(", "))}${more > 0 ? ` and ${more} more` : ""}</b>`;
 }
 
-// signOutDialog, with NordVPN or a WireGuard file.
+// signOutDialog, with a token or a WireGuard file.
 export function signOutDialog(state) {
   if (!state?.signedIn) return null;
   const n = chosen(state).length, home = `${count(n, "app")} will use your home connection.`;
   const [title, text] = isFile(state)
     ? ["Remove your WireGuard file?", n ? `You are signed out, the file is deleted from the NAS and ${home}` : "You are signed out and the file is deleted from the NAS."]
-    : ["Sign out of NordVPN?", `Your token is deleted from the NAS${n ? " and " + home : "."}`];
+    : [`Sign out of ${state.providerName}?`, `Your token is deleted from the NAS${n ? " and " + home : "."}`];
   return { title, body: `<p>${text}</p>`, ok: "Sign out", danger: true };
 }
 
@@ -81,7 +81,7 @@ export function replaceFileDialog(state, newName) {
 // the dialog.
 export function replaceFile(ctx, file) {
   return ctx.confirm((state) => replaceFileDialog(state, file.name),
-    async () => ctx.send("signin", { provider: "wireguard", conf: await readFile(file), confName: file.name }));
+    async () => ctx.send("signin", { provider: ctx.state.provider, conf: await readFile(file), confName: file.name }));
 }
 
 export function fileChosen(input, ctx) {

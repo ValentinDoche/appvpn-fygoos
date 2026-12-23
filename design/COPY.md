@@ -182,6 +182,8 @@ Removed: `signin.nord.help` ("Sign in with an access token from your Nord Accoun
 
 ### 3.3 Overview: header and banner
 
+In 3.3 to 3.9, {provider} is the name of the provider in use, as the server gives it (`providerName`). The window never writes one itself.
+
 | Key | Final text | State | Replaces |
 | --- | --- | --- | --- |
 | header.provider | {provider} · WireGuard | all but loading | |
@@ -199,7 +201,7 @@ Removed: `signin.nord.help` ("Sign in with an access token from your Nord Accoun
 | banner.down | **Apps blocked** The VPN is down. {n} apps have no internet access until it is back. | blocked, leak-blocked | M: "VPN is down, apps are blocked", "2 apps are offline until the VPN is back. Nothing leaks." |
 | banner.exposed | **Apps exposed** The VPN is down and the kill switch is off. {n} apps use your home connection. | exposed | M: "Not protected" |
 | banner.exposedconnecting | **Apps exposed** The VPN is connecting and the kill switch is off. {n} apps may use your home connection. | connecting-exposed, reconnecting with the kill switch off | New |
-| banner.token | **Apps blocked** NordVPN refused your token. Update it to connect again. | bad-token | M: "NordVPN no longer accepts your token", "2 apps are blocked until you add a new one." |
+| banner.token | **Apps blocked** {provider} refused your token. Update it to connect again. | bad-token | M: "NordVPN no longer accepts your token", "2 apps are blocked until you add a new one." |
 | banner.server | **Apps blocked** No server is available in {place}. Choose another location. | no-server. {place} is added by the window, see 4 | M: "No server available in France, Paris", "Choose another city or country." |
 | banner.exposedreason | **Apps exposed** {reason} {n} apps use your home connection. | bad-token, no-server, any error, kill switch off | New |
 | banner.none | **No app uses the VPN** Choose the apps that should use it. | no-app | M: "No app uses the VPN yet", "The VPN is connected. Choose the apps that should use it." |
@@ -218,25 +220,25 @@ Removed: `signin.nord.help` ("Sign in with an access token from your Nord Accoun
 | banner.token.action | Update token | bad-token button, Settings | |
 | banner.server.action | Change location | no-server button, Connection card | |
 
-`banner.down` and `banner.exposed` are for `no_handshake` with NordVPN. Every other error of section 4 that has no row here uses the title of the status, then its sentence. Removed: the state `paused` ("Pause", "Resume", "VPN paused", "You paused the VPN...").
+`banner.down` and `banner.exposed` are for `no_handshake` without a WireGuard file. Every other error of section 4 that has no row here uses the title of the status, then its sentence. Removed: the state `paused` ("Pause", "Resume", "VPN paused", "You paused the VPN...").
 
 ### 3.4 Overview: cards
 
 | Key | Final text | State | Replaces |
 | --- | --- | --- | --- |
 | conn.title | Connection | all | |
-| conn.change | Change location | NordVPN | |
+| conn.change | Change location | not a file | |
 | conn.replace | Replace file | WireGuard file | S: "Reconnect" (now in the header) |
-| conn.place | {place} | NordVPN | S: "Connecting…", "Not connected" |
+| conn.place | {place} | not a file | S: "Connecting…", "Not connected" |
 | conn.placefile | {file name}, or "WireGuard file" when it is not known | WireGuard file, connected or not | New |
 | conn.placeany | Recommended server | no location chosen, not connected | New |
 | conn.ip | VPN IP address | all | S: "IP" |
-| conn.server | Server | NordVPN | |
+| conn.server | Server | not a file | |
 | conn.serverfile | Server address | WireGuard file. The value is the address in the file, only while connected | S: "Server" |
-| conn.trying | Trying {server}, attempt {n} | connecting, NordVPN | S: "Looking for a server, attempt 2" |
-| conn.looking | Looking for a server, attempt {n} | connecting, NordVPN, no server yet | |
+| conn.trying | Trying {server}, attempt {n} | connecting, not a file | S: "Looking for a server, attempt 2" |
+| conn.looking | Looking for a server, attempt {n} | connecting, not a file, no server yet | |
 | conn.tryingfile | Connecting, attempt {n} | connecting, WireGuard file | S: "Trying" and the address |
-| conn.waiting | Waiting for {server} | the connection was repaired, NordVPN | |
+| conn.waiting | Waiting for {server} | the connection was repaired, not a file | |
 | conn.waitingfile | Waiting for the VPN server | the connection was repaired, WireGuard file | S: "Waiting for" and the address |
 | conn.since | Connected for | all | |
 | speed.title | Speed | all | |
@@ -333,8 +335,8 @@ Removed: `signin.nord.help` ("Sign in with an access token from your Nord Accoun
 | loc.connectany | Connect to the recommended server | "Any country" chosen | S: "Connect to the fastest server" |
 | loc.loading | Loading countries… | loading | S: "Loading the countries…" |
 | loc.failed | Can't load the countries | failed | |
-| loc.failed.help | NordVPN did not send the list. Your current connection is not affected. | failed, connected | Go: "Cannot load the locations from the provider." |
-| loc.failed.help2 | NordVPN did not send the list. Check the internet connection of your NAS, or try again later. | failed, not connected | New |
+| loc.failed.help | {provider} did not send the list. Your current connection is not affected. | failed, connected | Go: "Cannot load the locations from the provider." |
+| loc.failed.help2 | {provider} did not send the list. Check the internet connection of your NAS, or try again later. | failed, not connected | New |
 | loc.file.server | Server address | wireguard-file | |
 | loc.file.server.value | {address} | wireguard-file | M: "203.0.113.80, port 51820" (the API does not send the port) |
 | loc.file.ip | VPN IP address | wireguard-file | |
@@ -375,7 +377,7 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.replace | Replace file | wireguard | |
 | set.signout | Sign out | default | S: "Disconnect" |
 | set.newtoken | New access token | update-token | M: "New NordVPN access token" |
-| set.newtoken.help | Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token. | update-token | M: "Find the token in Nord Account › ..." |
+| set.newtoken.help | Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token. | update-token. The path is the one of NordVPN: a provider without one has the first sentence only | M: "Find the token in Nord Account › ..." |
 | set.save | Save | update-token | |
 | set.cancel | Cancel | update-token, dialogs | |
 | set.saving | Checking… | new token being saved (not drawn): on the Save button, with the spinner. The field is read-only, Save and Cancel are disabled | New |
@@ -414,7 +416,7 @@ Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the
 
 | Key | Final text | State | Replaces |
 | --- | --- | --- | --- |
-| dlg.out.title | Sign out of NordVPN? | sign-out | |
+| dlg.out.title | Sign out of {provider}? | sign-out | |
 | dlg.out.text | Your token is deleted from the NAS and {n} apps will use your home connection. | sign-out | M: "Your token is deleted and 2 apps will use your home connection." |
 | dlg.out.textnone | Your token is deleted from the NAS. | no chosen app | |
 | dlg.outfile.title | Remove your WireGuard file? | sign-out-file | M: "Sign out?" |

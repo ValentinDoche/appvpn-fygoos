@@ -67,7 +67,7 @@ test("the texts of the page are those of COPY.md", () => {
   for (const [name, ctx] of Object.entries(cases)) {
     for (const [, raw] of ctx.html.replace(/<svg.*?<\/svg>/g, "").matchAll(/>([^<]+)</g)) {
       const text = raw.replace(/&#39;/g, "'");
-      if (["N", "WG", "NordVPN", "WireGuard file", "office-fr.conf", "App VPN 0.4.0-1", "Settings"].includes(text) || /^Token ending in \w{4}$/.test(text)) continue;
+      if (["NordVPN", "WireGuard file", "office-fr.conf", "App VPN 0.4.0-1", "Settings"].includes(text) || /^Token ending in \w{4}$/.test(text)) continue;
       assert.ok(known(text), `${name}: "${text}" is not in COPY.md`);
     }
   }
@@ -141,6 +141,15 @@ test("the token form replaces the provider, checks the token and never shows it"
   assert.match(ctx.html, /Token ending in/);
   assert.equal(ctx.field("new-token").value, "");
   assert.doesNotMatch(during + ctx.html + JSON.stringify(ctx.ui), new RegExp(TOKEN));
+});
+
+test("the account and its new token are those of the provider in use", async () => {
+  const ctx = setup("connected", { change: { provider: "mullvad", providerName: "Mullvad" } });
+  assert.match(ctx.html, />M<\/span><div class="grow who"><b>Mullvad<\/b>/);
+  ctx.click("update-token");
+  assert.match(ctx.html, /id="token-help">Your apps and location stay the same\.<\/p>/);
+  await ctx.save(TOKEN);
+  assert.deepEqual(ctx.calls, [["signin", { provider: "mullvad", token: TOKEN }]]);
 });
 
 test("a refused token stays in the field, and the old one stays in use", async () => {

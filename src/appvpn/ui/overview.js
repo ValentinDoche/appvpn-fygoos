@@ -10,7 +10,7 @@ const isConnecting = (state) => state.status.state === "connecting";
 
 function connection(state, ui) {
   const st = state.status, on = isOn(state), file = isFile(state);
-  const title = file ? state.account?.fileName || "WireGuard file"
+  const title = file ? state.account?.fileName || state.providerName
     : on ? place(st) || st.server
       : chosenPlace(state, ui) || (state.country ? state.city : "Recommended server");
   const link = file ? '<a class="link" href="#settings" data-key="replace-file">Replace file</a>' : '<a class="link" href="#location" data-key="change-location">Change location</a>';
@@ -129,7 +129,7 @@ export const overview = {
   enter: countryNames,
   render(state, ui) {
     const top = vpnBanner(state, ui), card = (name, html) => `<section class="card" data-region="${name}">${html}</section>`;
-    return header("Overview", `<span class="muted">${isFile(state) ? "WireGuard file" : "NordVPN · WireGuard"}</span>` +
+    return header("Overview", `<span class="muted">${esc(state.providerName)}${isFile(state) ? "" : " · WireGuard"}</span>` +
       `<span data-region="reconnect">${top.includes('data-action="reconnect"') ? "" : `<button type="button" class="btn" data-action="reconnect" data-key="reconnect"${off(ui)}>Reconnect</button>`}</span>`) +
       `<div class="content fit"><div data-region="banner">${top}</div><div class="alerts in" data-region="problem">${changeError(ui)}</div>` +
       `<div class="grid2${ui.stale ? " stale" : ""}">${card("connection", connection(state, ui))}${card("speed", speed(state))}` +

@@ -106,6 +106,14 @@ test("a failed load says so and is never repeated by itself", async () => {
   assert.match(view(ctx.state, ctx.ui), /aria-label="Country"/);
 });
 
+test("an empty list is a failure of the provider in use", async () => {
+  const ctx = newCtx([[], COUNTRIES], { ...readState("connected"), providerName: "Surfshark" });
+  await location.enter(ctx);
+  assert.match(text(view(ctx.state, ctx.ui)), /Can't load the countries Surfshark did not send the list\. Your current connection is not affected\./);
+  await location.on.click.reload(null, ctx);
+  assert.match(view(ctx.state, ctx.ui), /aria-label="Country"/);
+});
+
 test("NordVPN is not blamed when App VPN does not answer", async () => {
   const ctx = newCtx([refusal("App VPN is not responding. Try again.", 0)]);
   await location.enter(ctx);
@@ -134,6 +142,7 @@ test("each list is a group of native radio inputs", () => {
 test("a WireGuard file shows its name and server address, without a port", () => {
   const state = readState("wireguard"), html = view(state, newUI({ countries: null }));
   assert.match(html, new RegExp(`<b>${state.account.fileName}</b><span class="muted">WireGuard file</span>`));
+  assert.match(view({ ...state, providerName: "Another file" }, newUI()), /<\/b><span class="muted">Another file<\/span>/);
   assert.match(text(html), new RegExp(`Server address ${state.status.server} VPN IP address ${state.status.publicIP} `));
   assert.match(html, /Your WireGuard file sets the location\. To change it, replace the file\./);
   assert.doesNotMatch(html, /port|Connected to|Search countries/i);
