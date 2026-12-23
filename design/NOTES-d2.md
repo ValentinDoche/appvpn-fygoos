@@ -20,6 +20,10 @@ Last nav item, after Apps: `href="#settings"`, `aria-label="Settings"`, `title="
 - `aria-live="polite"` on `#app` makes screen readers read the page again. Remove it. The errors and the "copied" status have their own live roles.
 
 **Sign in**
+- Provider tiles: 140 px squares in a `<ul>`, a logo (40 px, `mark()` of `logos.js`) above the name. They wrap and never grow with the window. `.choices` is not in the 860 px rule any more.
+- A usable tile is a `<button>`. A "Soon" tile is a `<div>`, not a disabled button: nothing to press, so no focus and no hover. It is quieter by its colours (`--muted`, `--line`, no card background), never by its opacity.
+- The logos have one colour, the one of the text: the brand colours do not have enough contrast on our cards in both themes.
+- The same logo, at 32 px, replaces the letters beside the title in step 2.
 - Step 2 opens with focus on the token field or the file input. After an error, focus goes back there.
 - The form has `novalidate`: Enter and the button show the same error.
 - Clear the error when the user types or chooses another file.

@@ -2,6 +2,7 @@
 // per state, inside <main class="frame">. This script shows one state at a time in a 1100x596 frame
 // and adds a bar (outside the frame) to pick the state and the theme. The choice is kept in the URL hash:
 // page.html#state=blocked&theme=dark
+// Add &width=400 for a narrower window. The media queries still see the width of the browser.
 (function () {
   "use strict";
   var frame = document.querySelector(".frame");
@@ -25,6 +26,8 @@
     var now = read();
     var state = now.state || (states[0] && states[0].dataset.state);
     document.documentElement.classList.toggle("dark", now.theme === "dark");
+    frame.classList.toggle("narrow", Number(now.width) > 0);
+    frame.style.setProperty("--mock-width", Number(now.width) + "px");
     states.forEach(function (el) { el.hidden = el.dataset.state !== state; });
     bar.querySelectorAll("[data-pick]").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.dataset.pick === state));
