@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { location } from "../../src/appvpn/ui/location.js";
+import { countryNames, location } from "../../src/appvpn/ui/location.js";
 import { readState } from "./states.mjs";
 
 globalThis.document = { querySelectorAll: () => [] };
@@ -181,4 +181,45 @@ test("nothing is said to be current once App VPN stops answering", () => {
   const html = view(readState("connected"), { ...newUI(), stale: true });
   assert.doesNotMatch(html, /Connected to|>Current</);
   assert.match(connect(html), /disabled/);
+});
+
+const OTHERS = [{ code: "FR", name: "Other France", cities: [] }], surfshark = () => ({ ...readState("connected"), provider: "surfshark", providerName: "Surfshark" });
+// later is an answer that comes when it is told to.
+function later() { const a = {}; a.promise = new Promise((yes, no) => Object.assign(a, { yes, no })); return a; }
+
+test("the countries of another provider are dropped, also when the VPN names a place", async () => {
+  for (const open of [location.enter, countryNames]) {
+    const ctx = newCtx([COUNTRIES, OTHERS]);
+    await open(ctx);
+    await open(ctx);
+    assert.deepEqual(ctx.calls, ["countries"], "once for the same provider");
+    ctx.state = surfshark();
+    const done = open(ctx);
+    assert.equal(ctx.ui.location.countries, null);
+    await done;
+    assert.deepEqual(ctx.ui.location.countries, OTHERS);
+  }
+  const ctx = newCtx([COUNTRIES, []]);
+  await countryNames(ctx);
+  ctx.state = surfshark();
+  await countryNames(ctx);
+  assert.equal(ctx.ui.location.countries, null);
+});
+
+test("an answer about another provider that comes late is ignored", async () => {
+  for (const open of [location.enter, countryNames]) {
+    for (const end of ["yes", "no"]) {
+      const [slow, quick] = [later(), later()], ctx = newCtx([slow.promise, quick.promise]);
+      const first = open(ctx);
+      ctx.state = surfshark();
+      const second = open(ctx);
+      slow[end](end === "yes" ? COUNTRIES : refusal("Too late.", 502));
+      await first;
+      assert.equal(ctx.ui.location.countries, null);
+      assert.equal(ctx.ui.location.error, "");
+      quick.yes(OTHERS);
+      await second;
+      assert.deepEqual(ctx.ui.location.countries, OTHERS);
+    }
+  }
 });

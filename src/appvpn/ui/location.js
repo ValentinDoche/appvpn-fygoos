@@ -21,20 +21,30 @@ function isCurrent(state, choice) {
     choice.name === st.country && (!choice.city || choice.city === st.city);
 }
 
+// ofProvider drops what is known of the countries when it is about another
+// provider. A list still on its way is then ignored.
+function ofProvider(ctx) {
+  const u = ctx.ui.location, { provider } = ctx.state;
+  if (u.provider !== provider) Object.assign(u, { provider, countries: null, loading: null, error: "", noAnswer: false });
+  return u;
+}
+
 // load asks for the countries once. After a failure only the user asks again.
 async function load(ctx) {
-  const u = ctx.ui.location;
+  const u = ofProvider(ctx);
   if (u.loading) return;
-  Object.assign(u, { loading: true, error: "", noAnswer: false });
+  const mine = u.loading = {}, end = { loading: null };
+  Object.assign(u, { error: "", noAnswer: false });
   ctx.render();
   try {
     const list = await ctx.request("countries");
-    if (list.length) u.countries = list;
-    else u.noAnswer = true;
+    if (list.length) end.countries = list;
+    else end.noAnswer = true;
   } catch (e) {
-    Object.assign(u, { error: e.message, noAnswer: e.status === 502 }); // else App VPN itself did not answer
+    Object.assign(end, { error: e.message, noAnswer: e.status === 502 }); // else App VPN itself did not answer
   }
-  u.loading = false;
+  if (u.loading !== mine) return;
+  Object.assign(u, end);
   ctx.render();
   reveal();
 }
@@ -42,11 +52,11 @@ async function load(ctx) {
 // countryNames loads the list for the pages that name a place. Without it they
 // name none: a failure is only shown here.
 export async function countryNames(ctx) {
-  const u = ctx.ui.location;
+  const u = ofProvider(ctx), { provider } = u;
   if (u.countries || isFile(ctx.state) || !ctx.state.country) return;
   try {
     const list = await ctx.request("countries");
-    if (!list.length) return;
+    if (!list.length || u.provider !== provider) return;
     u.countries = list;
     ctx.render();
   } catch { /* asked again when a page opens */ }
@@ -137,10 +147,11 @@ function setSearch(ctx, text) {
 
 export const location = {
   title: "Location",
+  // provider: whose countries these are. loading: the request in progress.
   // country null: no choice in progress. "" is any country.
-  init: () => ({ countries: null, loading: false, error: "", noAnswer: false, search: "", country: null, city: "" }),
+  init: () => ({ provider: null, countries: null, loading: null, error: "", noAnswer: false, search: "", country: null, city: "" }),
   enter(ctx) {
-    const u = ctx.ui.location;
+    const u = ofProvider(ctx);
     Object.assign(u, { search: "", country: null, city: "" });
     if (isFile(ctx.state)) return;
     if (!u.countries) return load(ctx);

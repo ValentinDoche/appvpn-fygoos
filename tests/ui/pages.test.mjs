@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { createStore } from "../../src/appvpn/ui/core.js";
 import { dialogHTML, signOutDialog } from "../../src/appvpn/ui/dialog.js";
-import { PAGES, frameHTML, mainHTML, pageID } from "../../src/appvpn/ui/frame.js";
+import { PAGES, frameHTML, mainHTML, pageID, visit } from "../../src/appvpn/ui/frame.js";
 import { age, ago, appChip, banner, bytes, count, duration, esc, notice, status, until } from "../../src/appvpn/ui/parts.js";
 import { readState, stateNames } from "./states.mjs";
 
@@ -174,4 +174,12 @@ test("without the name of the provider, its id is shown, never undefined nor not
       assert.match(dialogHTML(signOutDialog(state)), id === "wireguard" ? /Remove your WireGuard file\?/ : /Sign out of nordvpn\?/);
     }
   }
+});
+
+test("a page opens again when the provider changes, not at each refresh", () => {
+  const state = readState("connected"), now = visit(state, "location");
+  assert.equal(visit({ ...state, country: "DE" }, "location"), now);
+  assert.notEqual(visit({ ...state, provider: "surfshark" }, "location"), now);
+  assert.notEqual(visit(state, "apps"), now);
+  assert.equal(visit(null, null), null);
 });
