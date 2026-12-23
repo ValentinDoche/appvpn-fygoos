@@ -113,15 +113,21 @@ func (n *nordVPN) get(ctx context.Context, path string, query url.Values, token 
 		return fmt.Errorf("NordVPN: %w", ErrProviderDown)
 	}
 	defer resp.Body.Close()
-	switch resp.StatusCode {
-	case http.StatusOK:
-	case http.StatusUnauthorized, http.StatusForbidden:
+	// Without a token, a 401 or 403 says nothing about the credentials.
+	refused := resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden
+	switch {
+	case resp.StatusCode == http.StatusOK:
+	case refused && token != "":
 		return fmt.Errorf("NordVPN: %w", ErrBadCredentials)
+	case resp.StatusCode == http.StatusTooManyRequests:
+		after := parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+		return fmt.Errorf("NordVPN %s: %w", path, &rateLimitError{after})
 	default:
 		return fmt.Errorf("NordVPN %s: HTTP %d: %w", path, resp.StatusCode, ErrProviderDown)
 	}
 	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
-		return fmt.Errorf("NordVPN %s: %w", path, err)
+		// Not the decoder's error: it can quote the answer, which holds the key.
+		return fmt.Errorf("NordVPN %s: unreadable answer: %w", path, ErrProviderDown)
 	}
 	return nil
 }

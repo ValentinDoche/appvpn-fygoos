@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const fakeServers = `[
@@ -188,6 +189,93 @@ func TestNordVPNReportsNoServerWhenAllAreOffline(t *testing.T) {
 	})
 	if _, err := n.Tunnels(context.Background(), Credentials{Token: "good"}, Location{}, nil); !errors.Is(err, ErrNoServer) {
 		t.Errorf("err = %v, want ErrNoServer", err)
+	}
+}
+
+func TestNordVPNTellsRefusedCredentialsFromARateLimitAndAnUnreachableProvider(t *testing.T) {
+	classes := []error{ErrBadCredentials, ErrRateLimited, ErrProviderDown, ErrNoServer}
+	for status, want := range map[int]error{
+		http.StatusUnauthorized:        ErrBadCredentials,
+		http.StatusForbidden:           ErrBadCredentials,
+		http.StatusTooManyRequests:     ErrRateLimited,
+		http.StatusInternalServerError: ErrProviderDown,
+		http.StatusServiceUnavailable:  ErrProviderDown,
+	} {
+		n, _ := answerWith(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
+		_, err := n.Tunnels(context.Background(), Credentials{Token: "s3cret"}, Location{}, nil)
+		for _, class := range classes {
+			if errors.Is(err, class) != (class == want) {
+				t.Errorf("HTTP %d: err = %v, want only %v", status, err, want)
+			}
+		}
+		if err != nil && strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("HTTP %d: the error holds the token", status)
+		}
+	}
+}
+
+func TestNordVPNReportsAnUnreachableProvider(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	n := newNordVPN(srv.Client())
+	n.api = srv.URL
+	srv.Close()
+	if err := n.Verify(context.Background(), Credentials{Token: "good"}); !errors.Is(err, ErrProviderDown) {
+		t.Errorf("err = %v, want ErrProviderDown", err)
+	}
+}
+
+func TestNordVPNDoesNotBlameTheCredentialsForARefusedServerList(t *testing.T) {
+	n, _ := answerWith(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/servers/recommendations" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Write([]byte(`{"nordlynx_private_key":"` + testKey + `"}`))
+	})
+	_, err := n.Tunnels(context.Background(), Credentials{Token: "good"}, Location{}, nil)
+	if !errors.Is(err, ErrProviderDown) || errors.Is(err, ErrBadCredentials) {
+		t.Errorf("err = %v, want ErrProviderDown", err)
+	}
+}
+
+func TestNordVPNReportsAnUnreadableAnswerAsAProviderFailure(t *testing.T) {
+	n, _ := answerWith(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("<html>")) })
+	if err := n.Verify(context.Background(), Credentials{Token: "good"}); !errors.Is(err, ErrProviderDown) {
+		t.Errorf("err = %v, want ErrProviderDown", err)
+	}
+}
+
+func TestNordVPNCarriesTheDelayOfARateLimit(t *testing.T) {
+	for header, want := range map[string]time.Duration{
+		"": 0, "120": 2 * time.Minute, "86400": maxRetryAfter,
+	} {
+		n, _ := answerWith(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", header)
+			w.WriteHeader(http.StatusTooManyRequests)
+		})
+		err := n.Verify(context.Background(), Credentials{Token: "good"})
+		if !errors.Is(err, ErrRateLimited) || retryAfter(err) != want {
+			t.Errorf("Retry-After %q: err %v, delay %s, want %s", header, err, retryAfter(err), want)
+		}
+	}
+}
+
+func TestARetryAfterIsReadAsSecondsOrADateAndCapped(t *testing.T) {
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for value, want := range map[string]time.Duration{
+		"90":                  90 * time.Second,
+		" 90 ":                90 * time.Second,
+		"0":                   0,
+		"-5":                  0,
+		"soon":                0,
+		"9223372036854775807": maxRetryAfter,
+		now.Add(time.Minute).Format(http.TimeFormat):    time.Minute,
+		now.Add(-time.Minute).Format(http.TimeFormat):   0,
+		now.Add(48 * time.Hour).Format(http.TimeFormat): maxRetryAfter,
+	} {
+		if got := parseRetryAfter(value, now); got != want {
+			t.Errorf("%q: %s, want %s", value, got, want)
+		}
 	}
 }
 

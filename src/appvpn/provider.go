@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Provider names, as saved in the config and sent by the UI.
@@ -18,6 +21,7 @@ const (
 var (
 	ErrBadCredentials   = errors.New("the provider refused these credentials")
 	ErrProviderDown     = errors.New("cannot reach the provider")
+	ErrRateLimited      = errors.New("the provider asks to slow down")
 	ErrNoServer         = errors.New("no server available there")
 	ErrUnknownProvider  = errors.New("this provider is not supported yet")
 	ErrInvalidWireGuard = errors.New("invalid WireGuard configuration")
@@ -107,6 +111,39 @@ func firstTunnel(list []TunnelConfig, err error) (TunnelConfig, error) {
 		return TunnelConfig{}, err
 	}
 	return list[0], nil
+}
+
+// maxRetryAfter caps the delay a provider may ask for.
+const maxRetryAfter = 15 * time.Minute
+
+// rateLimitError is ErrRateLimited with the delay the provider asked for
+// (0: none).
+type rateLimitError struct{ after time.Duration }
+
+func (e *rateLimitError) Error() string { return ErrRateLimited.Error() }
+func (e *rateLimitError) Unwrap() error { return ErrRateLimited }
+
+// retryAfter is the delay the provider asked for, 0 when it gave none.
+func retryAfter(err error) time.Duration {
+	var e *rateLimitError
+	if errors.As(err, &e) {
+		return e.after
+	}
+	return 0
+}
+
+// parseRetryAfter reads a Retry-After header (seconds or a date), capped at
+// maxRetryAfter. Anything unusable or in the past is 0.
+func parseRetryAfter(value string, now time.Time) time.Duration {
+	if s, err := strconv.Atoi(strings.TrimSpace(value)); err == nil {
+		s = min(max(s, 0), int(maxRetryAfter/time.Second)) // before the product, which could overflow
+		return time.Duration(s) * time.Second
+	}
+	t, err := http.ParseTime(value)
+	if err != nil {
+		return 0
+	}
+	return min(max(t.Sub(now), 0), maxRetryAfter)
 }
 
 func decodeKey(s string) ([]byte, error) {
