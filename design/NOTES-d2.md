@@ -29,19 +29,19 @@ Last nav item, after Apps: `href="#settings"`, `aria-label="Settings"`, `title="
 - Other file errors, same place and style: `COPY.md`, section 4.
 
 **Settings**
-- The API must send only the last 4 characters of the token, never the token. The file name needs a new stored field, and older sign-ins have none.
+- The API must send only the last 4 characters of the token, never the token. A sign-in from before 0.4.0 has no file name.
 - While the kill switch is on, show IPv6 as on and disabled, but keep the saved `blockIPv6` value for when the kill switch goes off.
 - Turning the kill switch on is immediate. Turning it off opens the dialog, and the switch moves only after the confirmation.
 - While the token is being updated, the form replaces the provider line of the Account card. One thing to do at a time.
 - "Save" checks the new token before replacing the old one. If it is refused, the old one stays in use.
 - "Copy diagnostics": `navigator.clipboard` needs HTTPS and is missing when FygoOS is opened over plain HTTP. Fall back to a hidden textarea and `execCommand("copy")`. If that fails too: "Can't copy here. Use Download diagnostics." "Copied" shows for 3 seconds.
-- No list of events in 0.4.0. The texts are in `COPY.md` for later.
+- No list of events in 0.4.0. The texts are in the appendix of `COPY.md` for later.
 - Links open in a new tab (`target="_blank" rel="noopener noreferrer"`).
 
 **Dialogs**
 - Focus starts on Cancel. Tab stays inside. Escape and a click on the dimmed area cancel. Focus returns to the control that opened the dialog.
 - While the action runs, both buttons are disabled. An error stays in the dialog, as a `.notice` above the buttons.
-- Count and list every chosen app, stopped ones too: they will start one day. "1 app", "3 apps". With no chosen app, use the `textnone` texts of `COPY.md`.
+- Count and list every chosen app, stopped ones too: they will start one day. Only "exposes {n} apps now" counts the ones that run. "1 app", "3 apps". With no chosen app, use the `textnone` texts of `COPY.md`.
 - With more than 3 apps, list 3 names then "and 2 more".
 - If the VPN drops while the kill switch dialog is open, switch it to the "VPN is down" text.
 

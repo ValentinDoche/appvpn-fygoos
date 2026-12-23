@@ -53,7 +53,7 @@ Everything comes from the tokens at the top of `base.css`. No colour, radius, ga
 | Surfaces | `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
 
 - Icon strokes follow the size: 12 is 2.6, 16 and 18 are 2, 20 is 1.8, 22 is 2.2, 24 is 1.8, 26 is 2, 32 is 1.6. The warning triangle has one drawing: 12 in a chip, 16 in a field error or a row, 18 in a notice, 20 in a verdict, 22 in the banner.
-- One icon per meaning: lock is "blocked" (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row.
+- One icon per meaning: lock is "blocked", in the leak card too (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row. A verdict about an old test, or no test, has no icon.
 - The edge of a button, input, option or provider card is `--control`. `--line` is only for the edges of cards and the lines between rows, which carry no information.
 - The button of a banner is always the main style, "Reconnect" too. On the red banner it is white.
 - A chosen switch that is disabled keeps an opacity of 0.7, so that "on" is still readable. Off is 0.55.
@@ -89,7 +89,7 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | Sign in | "Connect" | "Sign in", "Use this file" | Says what the button does |
 | Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch, setting row and badge | New in 0.4.0 |
 
-The leak card holds a verdict and 4 rows, or a verdict and a sentence: both do not fit. `leak-blocked` has the sentence and 3 rows, without "Kill switch".
+The leak card holds a verdict and 4 rows, or a verdict and a sentence: both do not fit. `leak-blocked` is the only mix, with the sentence and 3 rows, without "Kill switch".
 
 ### Colours that differ from the canvas
 
