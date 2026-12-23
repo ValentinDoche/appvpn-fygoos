@@ -33,8 +33,11 @@ type (
 
 func (a api) signIn(r *http.Request, body json.RawMessage) error {
 	var req signInRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		return err
+	if json.Unmarshal(body, &req) != nil {
+		return errBadRequest // not the decoder's error: it may quote the body
+	}
+	if len(req.Conf) > maxConf {
+		return errFileTooLarge
 	}
 	return a.m.SignIn(r.Context(), req.Provider, Credentials{Token: req.Token, Conf: req.Conf, ConfName: req.ConfName})
 }
@@ -43,8 +46,8 @@ func (a api) signOut(*http.Request, json.RawMessage) error { return a.m.SignOut(
 
 func (a api) location(_ *http.Request, body json.RawMessage) error {
 	var req locationRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		return err
+	if json.Unmarshal(body, &req) != nil {
+		return errBadRequest // not the decoder's error: it may quote the body
 	}
 	return a.m.SetLocation(Location{Country: req.Country, City: req.City})
 }
@@ -55,16 +58,19 @@ func (a api) reconnect(*http.Request, json.RawMessage) error {
 
 func (a api) app(_ *http.Request, body json.RawMessage) error {
 	var req appRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		return err
+	if json.Unmarshal(body, &req) != nil {
+		return errBadRequest // not the decoder's error: it may quote the body
 	}
 	return a.m.SetApp(req.Name, req.On)
 }
 
 func (a api) options(_ *http.Request, body json.RawMessage) error {
 	var req optionsRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		return err
+	if json.Unmarshal(body, &req) != nil {
+		return errBadRequest // not the decoder's error: it may quote the body
+	}
+	if req.KillSwitch == nil && req.BlockIPv6 == nil {
+		return errBadRequest // an unknown field must not look like a change
 	}
 	return a.m.SetOptions(req.KillSwitch, req.BlockIPv6)
 }

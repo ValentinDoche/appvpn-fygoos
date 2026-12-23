@@ -130,7 +130,7 @@ func parseRetryAfter(value string, now time.Time) time.Duration {
 func decodeKey(s string) ([]byte, error) {
 	k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(s))
 	if err != nil || len(k) != 32 {
-		return nil, ErrInvalidWireGuard
+		return nil, errBadKey
 	}
 	return k, nil
 }

@@ -19,6 +19,7 @@ var (
 	// The change is saved, and the periodic check applies it again.
 	ErrRulesFailed = errors.New("the network rules could not be applied")
 	ErrRulesRemain = errors.New("the network rules could not all be removed")
+	errNotSaved    = errors.New("save settings")
 )
 
 // SignIn checks the credentials, saves them, blocks the apps already selected
@@ -224,6 +225,22 @@ func (m *Manager) Countries(ctx context.Context) ([]Country, error) {
 	return p.Countries(ctx)
 }
 
+// countriesMessage says that the countries could not be loaded.
+func (m *Manager) countriesMessage() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.status.State == StateConnected {
+		return "NordVPN did not answer. Your current connection is not affected."
+	}
+	return "NordVPN did not answer. Check the internet connection of your NAS, then try again."
+}
+
+func (m *Manager) config() Config {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.cfg
+}
+
 // saveLocked saves and uses cfg; with mu held. Without the saved settings,
 // only a sign-in is accepted: anything else would remove the rules in place.
 func (m *Manager) saveLocked(cfg Config) error {
@@ -235,7 +252,7 @@ func (m *Manager) saveLocked(cfg Config) error {
 
 func (m *Manager) storeLocked(cfg Config) error {
 	if err := cfg.save(m.opts.StateDir); err != nil {
-		return fmt.Errorf("save settings: %w", err)
+		return fmt.Errorf("%w: %w", errNotSaved, err)
 	}
 	m.cfg, m.lost = cfg, false
 	return nil

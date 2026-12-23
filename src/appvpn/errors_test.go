@@ -1,0 +1,369 @@
+//go:build linux
+
+package appvpn
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestEachErrorHasItsCodeAndItsSentence(t *testing.T) {
+	limited := func(d time.Duration) error { return fmt.Errorf("NordVPN: %w", &rateLimitError{d}) }
+	for _, c := range []struct {
+		err          error
+		code, action string
+	}{
+		{ErrBadCredentials, "bad_credentials", "NordVPN did not accept this token."},
+		{limited(0), "rate_limited", "NordVPN received too many requests. Try again in a few minutes."},
+		{limited(2*time.Minute + 10*time.Second), "rate_limited", "NordVPN received too many requests. Try again in 2 min 10 s."},
+		{ErrProviderDown, "provider_down", "Can't reach NordVPN."},
+		{fmt.Errorf("endpoint h: %w", errServerNotFound), "provider_down", "Can't find the server of your WireGuard file."},
+		{errNoAccountKey, "", "NordVPN did not send a key for this account."},
+		{fmt.Errorf("%w: %w", ErrTunnelKept, ErrNoServer), "tunnel_kept", "No server is available now. Your current connection is kept."},
+		{fmt.Errorf("%w: %w", ErrTunnelKept, limited(time.Minute)), "tunnel_kept", "NordVPN received too many requests. Your current connection is kept."},
+		{fmt.Errorf("%w: x", ErrRulesFailed), "rules_failed", "Your change is saved. The protection could not be applied"},
+		{ErrRulesRemain, "rules_remain", "You are signed out, but some apps may stay blocked."},
+		{ErrSignInFirst, "config_unreadable", "Your settings could not be read. Sign in again first."},
+		{ErrUnknownApp, "bad_request", "This app is no longer installed."},
+		{ErrDockerApp, "bad_request", "Docker apps can't use the VPN yet."},
+		{ErrBadLocation, "bad_request", "This location does not exist."},
+		{ErrUnknownProvider, "bad_request", "This provider is not supported."},
+		{errBadRequest, "bad_request", "App VPN did not understand this request."},
+		{fmt.Errorf("%w: disk full", errNotSaved), "", "Your change could not be saved."},
+		{errors.New("secret detail"), "", "Something went wrong."},
+		{errFileTooLarge, "file_too_large", "This file is too large"},
+	} {
+		if got := errorCode(c.err); got != c.code {
+			t.Errorf("%v: code %q, want %q", c.err, got, c.code)
+		}
+		if got := actionMessage(c.err, oneApp()); !strings.HasPrefix(got, c.action) {
+			t.Errorf("%v: %q, want %q", c.err, got, c.action)
+		}
+	}
+}
+
+func TestEachFailedConnectionHasItsCodeAndItsSentence(t *testing.T) {
+	file, abroad := oneApp(), oneApp()
+	file.Provider, abroad.Country = ProviderWireGuard, "FR"
+	for _, c := range []struct {
+		err        error
+		cfg        Config
+		code, text string
+	}{
+		{ErrBadCredentials, oneApp(), "bad_credentials", "NordVPN refused your token. Update it to connect again."},
+		{&rateLimitError{time.Minute}, oneApp(), "rate_limited", "NordVPN received too many requests."},
+		{ErrProviderDown, oneApp(), "provider_down", "Can't reach NordVPN."},
+		{ErrNoServer, oneApp(), "no_server", "No server is available now."},
+		{ErrNoServer, abroad, "no_server", "No server is available in this location."},
+		{errNoHandshake, oneApp(), "no_handshake", "The VPN server does not answer. App VPN keeps trying."},
+		{errNoHandshake, file, "no_handshake", "The VPN server does not answer. If it lasts, download a new file"},
+		{fmt.Errorf("endpoint: %w", errEndpointIPv6), file, "invalid_file", "The server of this file uses IPv6"},
+		{errTunnelLost, oneApp(), "", "The VPN connection was lost."},
+		{errors.New("detail"), oneApp(), "", "The VPN could not start."},
+	} {
+		m, _ := fakeManager(t, c.cfg)
+		m.retryLaterLocked(time.Now(), c.err)
+		if st := m.View().Status; st.Code != c.code || !strings.HasPrefix(st.Error, c.text) {
+			t.Errorf("%v: %q %q, want %q %q", c.err, st.Code, st.Error, c.code, c.text)
+		}
+	}
+}
+
+func TestFailedRulesHaveACodeThatDoesNotHideTheOneOfTheConnection(t *testing.T) {
+	m, net := connected(t, oneApp())
+	net.change(func() { net.fail = errors.New("locked") })
+	m.tick(time.Now(), true)
+	if st := m.View().Status; st.State != StateConnected || st.Code != "rules_failed" || st.Error != textRulesFailed {
+		t.Errorf("connected: %+v", st)
+	}
+	m.retryLaterLocked(time.Now(), ErrBadCredentials)
+	if v := m.View(); v.Status.Code != "bad_credentials" || !v.RulesFailed {
+		t.Errorf("refused: %+v", v.Status)
+	}
+	if err := m.SignOut(); !errors.Is(err, ErrRulesRemain) {
+		t.Fatal(err)
+	}
+	if st := m.View().Status; st.Code != "rules_failed" || st.Error != textRulesRemain {
+		t.Errorf("signed out: %+v", st)
+	}
+}
+
+func TestEachUnusableFileSaysWhy(t *testing.T) {
+	const key, peer = "[Interface]\nPrivateKey=" + testKey + "\n", "[Peer]\nPublicKey=" + testPeer + "\n"
+	const address, end = "Address=10.2.0.2/32\n", "Endpoint=1.2.3.4:51820\n"
+	for conf, want := range map[string]*fileError{
+		"":                             errNotWireGuard,
+		"hello = world\n[remote]\na=b": errNotWireGuard,
+		"[Interface]\n" + strings.Repeat("a", 70<<10): errNotWireGuard,
+		"[Interface]\n" + address + peer + end:        errNoPrivateKey,
+		"[Interface]\nPrivateKey=abc\n":               errBadKey,
+		key + peer + end:                              errNoAddress,
+		key + "Address=127.0.0.1/8\n" + peer + end:    errBadAddress,
+		key + address:                                 errNoPeer,
+		key + address + peer:                          errNoEndpoint,
+		key + address + peer + "Endpoint=vpn.example": errBadEndpoint,
+		key + address + peer + "Endpoint=:51820":      errBadEndpoint,
+		key + address + peer + "Endpoint=h:99999":     errBadEndpoint,
+		key + address + peer + "Endpoint=[fd00::1]:1": errEndpointIPv6,
+		key + address + peer + end + peer:             errManyPeers,
+	} {
+		err := wireGuardFile{}.Verify(context.Background(), Credentials{Conf: conf})
+		var got *fileError
+		if !errors.As(err, &got) || got != want || !errors.Is(err, ErrInvalidWireGuard) {
+			t.Errorf("%.60q: %v, want %v", conf, err, want)
+		}
+	}
+	for _, c := range [][2]string{{errNoEndpoint.code, "file_no_endpoint"}, {errManyPeers.code, "file_many_peers"}, {errBadKey.code, "invalid_file"}} {
+		if c[0] != c[1] {
+			t.Errorf("code %s, want %s", c[0], c[1])
+		}
+	}
+}
+
+func TestTheNameOfAFileIsKeptWithoutItsFoldersNorHiddenCharacters(t *testing.T) {
+	long := strings.Repeat("é", 100)
+	for name, want := range map[string]string{
+		"office-fr.conf": "office-fr.conf", `C:\Users\me\fr.conf`: "fr.conf", "/home/me/fr.conf": "fr.conf", "../../": "",
+		"a\x00b\nc\u202e.conf": "abc.conf", "  my file.conf ": "my file.conf", "": "", long: long[:2*maxFileName],
+	} {
+		if got := cleanFileName(name); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestOnlyTheEndOfALongTokenIsShown(t *testing.T) {
+	for token, want := range map[string]string{"": "", strings.Repeat("a", 27) + "wxyz": "", strings.Repeat("a", 28) + "wxyz": "wxyz"} {
+		cfg := oneApp()
+		cfg.Token = token
+		if got := cfg.account().TokenEnd; got != want {
+			t.Errorf("%d characters: %q, want %q", len(token), got, want)
+		}
+	}
+	if defaultConfig().account() != nil {
+		t.Error("an account though signed out")
+	}
+}
+
+func TestWhatIsKnownOfTheLastTunnelGoesWithTheAccount(t *testing.T) {
+	m, net := connected(t, oneApp())
+	if v := m.View(); v.Last == nil || v.Last.Server != "one" || v.Status.Reconnecting {
+		t.Errorf("connected: last %+v, status %+v", v.Last, v.Status)
+	}
+	net.change(func() { net.state.up = false })
+	m.tick(time.Now(), false)
+	if v := m.View(); !v.Status.Reconnecting || v.Last == nil {
+		t.Errorf("repaired: last %+v, status %+v", v.Last, v.Status)
+	}
+	m.lastLeak = &LastLeak{}
+	net.change(func() { net.providerErr = ErrProviderDown })
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "other"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := m.View(); v.Last != nil || v.LastLeak != nil || v.Status.Reconnecting {
+		t.Errorf("another account: last %+v, leak %+v, status %+v", v.Last, v.LastLeak, v.Status)
+	}
+	m.wg.Wait()
+
+	m, _ = connected(t, oneApp())
+	m.lastLeak = &LastLeak{}
+	if err := m.SignOut(); err != nil {
+		t.Fatal(err)
+	}
+	if v := m.View(); v.Last != nil || v.LastLeak != nil {
+		t.Errorf("signed out: last %+v, leak %+v", v.Last, v.LastLeak)
+	}
+}
+
+// post sends a change as our page does and returns the answer's code and body.
+func post(t *testing.T, srv *httptest.Server, path, body string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, srv.URL+testPrefix+"/api/"+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Requested-With", requestedWith)
+	req.Header.Set(adminHeader, "true")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, string(data)
+}
+
+func managerServer(t *testing.T, m *Manager) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(Handler(m, testPrefix, NewAccess(fromFygoOS.UID, []uint32{fygoUID})))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestTheAnswerToARefusedActionHasACodeAndADelay(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.providers[ProviderNordVPN] = refusingProvider{&rateLimitError{90 * time.Second}}
+	m.providers[ProviderWireGuard] = wireGuardFile{}
+	srv := managerServer(t, m)
+	big, err := json.Marshal(map[string]string{"provider": "wireguard", "conf": strings.Repeat("a", maxConf+1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ path, body, want string }{
+		{"signin", `{"provider":"nordvpn","token":"x"}`, `"code":"rate_limited","retryAfter":90}`},
+		{"signin", `{"provider":"wireguard","conf":"x"}`, `"code":"invalid_file"}`},
+		{"signin", string(big), `"code":"file_too_large"}`},
+		{"signin", `{"provider":"wireguard","conf":"` + strings.Repeat("a", maxBody) + `"}`, `"code":"file_too_large"}`},
+		{"options", `{}`, `"code":"bad_request"}`},
+		{"options", `{"killSwitch":null}`, `"code":"bad_request"}`},
+		{"options", `{"killSwitch":"false"}`, `"code":"bad_request"}`},
+		{"apps", `{`, `"code":"bad_request"}`},
+		{"apps", `{"name":"none","on":true}`, `"code":"bad_request"}`},
+	} {
+		code, body := post(t, srv, c.path, c.body)
+		if code != http.StatusBadRequest || !strings.HasSuffix(strings.TrimSpace(body), c.want) || strings.Contains(body, `"error":""`) {
+			t.Errorf("%s %.50s: %d %s, want %s", c.path, c.body, code, body, c.want)
+		}
+	}
+	if !m.config().KillSwitch {
+		t.Fatal("a refused request changed the kill switch")
+	}
+	if code, body := post(t, srv, "options", `{"killSwitch":false}`); code != http.StatusOK || m.config().KillSwitch || !m.config().BlockIPv6 {
+		t.Errorf("explicit false: %d %s", code, body)
+	}
+}
+
+// refusingProvider answers err to everything.
+type refusingProvider struct{ err error }
+
+func (p refusingProvider) Verify(context.Context, Credentials) error { return p.err }
+func (p refusingProvider) Tunnels(context.Context, Credentials, Location, []string) ([]TunnelConfig, error) {
+	return nil, p.err
+}
+func (p refusingProvider) Countries(context.Context) ([]Country, error) { return nil, p.err }
+
+func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	const token, name = canaryOldToken, "canary-name.conf"
+	conf := canaryConfig().Conf
+	secrets := []string{token, token[:40], token[8:], strings.TrimRight(canaryPrivate, "="), strings.TrimRight(canaryShared, "="),
+		strings.TrimRight(canaryKey('k'), "="), "PrivateKey", canaryPrivate[:12], strings.TrimRight(canaryTunnelKey, "="), strings.TrimRight(canaryTunnelShared, "=")}
+	quote := func(s string) string {
+		data, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	for provider, signIn := range map[string]string{
+		ProviderNordVPN:   `{"provider":"nordvpn","token":` + quote(token) + `}`,
+		ProviderWireGuard: `{"provider":"wireguard","conf":` + quote(conf) + `,"confName":"` + name + `"}`,
+	} {
+		cfg := oneApp()
+		cfg.Provider, cfg.Token = "", ""
+		m, net := fakeManager(t, cfg)
+		tc := canaryTunnel()
+		tc.Server = "one"
+		net.change(func() { net.servers = []TunnelConfig{tc} })
+		m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+		srv := managerServer(t, m)
+		check := func(what, body string) {
+			t.Helper()
+			for _, s := range secrets {
+				if strings.Contains(body, s) {
+					t.Errorf("%s, %s: %q in %s", provider, what, s, body)
+				}
+			}
+		}
+		state := func(when string) string {
+			t.Helper()
+			resp := request(t, http.MethodGet, srv.URL+"/api/state", "true")
+			data, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check("state "+when, string(data))
+			return string(data)
+		}
+		act := func(path, body string, want int) {
+			t.Helper()
+			code, answer := post(t, srv, path, body)
+			if code != want {
+				t.Errorf("%s, %s: %d %s", provider, path, code, answer)
+			}
+			check(path, answer)
+			m.wg.Wait()
+			state("after " + path)
+		}
+		act("signin", signIn, http.StatusOK)
+		want := `"account":{"provider":"nordvpn","tokenEnd":"cdef"}`
+		if provider == ProviderWireGuard {
+			want = `"account":{"provider":"wireguard","fileName":"` + name + `"}`
+		}
+		if s := state("signed in"); !strings.Contains(s, want) {
+			t.Errorf("%s: %s, want %s", provider, s, want)
+		}
+		act("location", `{"country":"FR"}`, http.StatusOK)
+		act("reconnect", `{}`, http.StatusOK)
+		act("options", `{"blockIPv6":false}`, http.StatusOK)
+		act("leaktest", `{}`, http.StatusOK)
+		_, report := post(t, srv, "diagnostics", `{}`)
+		check("diagnostics", report)
+		if strings.Contains(report+logged.String(), name) {
+			t.Error("the name of the file is in the diagnostics or in the log")
+		}
+		net.change(func() { net.fail = errors.New("locked") })
+		act("apps", `{"name":"mine","on":false}`, http.StatusBadRequest)
+		net.change(func() { net.fail = nil })
+
+		// Refused: by the provider, for its content, for its shape.
+		m.providers[provider] = refusingProvider{ErrBadCredentials}
+		act("signin", signIn, http.StatusBadRequest)
+		m.providers[ProviderWireGuard] = wireGuardFile{}
+		act("signin", `{"provider":"wireguard","conf":`+quote(conf+"[Peer]\nPublicKey="+canaryKey('k'))+`}`, http.StatusBadRequest)
+		act("signin", `{"provider":"wireguard","conf":`+quote(strings.Replace(conf, canaryHost+":51820", canaryPrivate, 1))+`}`, http.StatusBadRequest)
+		act("signin", `{"provider":"wireguard","conf":[`+quote(conf)+`,`+quote(token)+`]}`, http.StatusBadRequest)
+		m.opts.StateDir += "/missing"
+		act("options", `{"blockIPv6":true}`, http.StatusBadRequest)
+		m.opts.StateDir = strings.TrimSuffix(m.opts.StateDir, "/missing")
+
+		act("signout", `{}`, http.StatusOK)
+		if s := state("signed out"); strings.Contains(s, "account") || m.config().ConfName != "" {
+			t.Errorf("%s: signed out: %s, file name %q", provider, s, m.config().ConfName)
+		}
+	}
+	for _, s := range secrets {
+		if strings.Contains(logged.String(), s) {
+			t.Errorf("%q in the log:\n%s", s, &logged)
+		}
+	}
+}
+
+func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+	for _, c := range []struct{ provider, want string }{{ProviderWireGuard, "fr.conf"}, {ProviderNordVPN, ""}} {
+		if err := m.SignIn(context.Background(), c.provider, Credentials{Token: "t", Conf: "c", ConfName: "fr.conf"}); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if cfg, err := loadConfig(m.opts.StateDir); err != nil || cfg.ConfName != c.want || cfg.Version != 1 {
+			t.Errorf("%s: name %q, version %d, err %v", c.provider, cfg.ConfName, cfg.Version, err)
+		}
+	}
+}

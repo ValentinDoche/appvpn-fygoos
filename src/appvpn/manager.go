@@ -124,7 +124,7 @@ func New(opts Options) (*Manager, error) {
 	m.cfg = cfg
 	if err != nil {
 		m.lost = true
-		m.status.Error = "The saved settings could not be read. Sign in again, then select your apps again."
+		m.status.Error, m.status.Code = textConfigLost, codeConfigUnreadable
 	}
 	return m, err
 }
@@ -277,26 +277,4 @@ func (m *Manager) tunnelDownLocked() {
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
 	m.net.tunnelDown()
-}
-
-// userMessage turns an error into a sentence for the UI.
-func userMessage(err error) string {
-	switch {
-	case errors.Is(err, ErrBadCredentials):
-		return "The provider refused your sign-in. Disconnect and sign in again."
-	case errors.Is(err, ErrProviderDown):
-		return "Cannot reach the provider."
-	case errors.Is(err, ErrRateLimited):
-		return "The provider asks to wait before the next connection."
-	case errors.Is(err, ErrNoServer):
-		return "No server available there. Pick another location."
-	case errors.Is(err, errTunnelLost):
-		return "The tunnel was lost."
-	case errors.Is(err, errNoHandshake):
-		return "The VPN server does not answer."
-	case errors.Is(err, ErrInvalidWireGuard):
-		return "The WireGuard file can't be used. Disconnect and choose another one."
-	default:
-		return "The tunnel could not start."
-	}
 }

@@ -295,7 +295,7 @@ func (m *Manager) attemptFailed(ctx context.Context, gen int, err error) {
 // retryLaterLocked removes the tunnel, shows the error and sets the time of the
 // next attempt; with mu held.
 func (m *Manager) retryLaterLocked(now time.Time, err error) {
-	m.status = Status{State: StateError, Error: userMessage(err), Attempt: m.attempts,
+	m.status = Status{State: StateError, Error: userMessage(err, m.cfg), Code: errorCode(err), Attempt: m.attempts,
 		RetryAt: now.Add(m.backoff.next(err))}
 	m.leak = nil // no verdict without its tunnel
 	if m.tunnel != nil {

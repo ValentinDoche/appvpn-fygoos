@@ -105,6 +105,12 @@ func (m *Manager) View() View {
 	}
 	facts := m.protectionLocked()
 	v.Protection = facts.overall()
+	if v.RulesFailed && v.Status.Code == "" { // else the flag alone says it
+		v.Status.Code = codeRulesFailed
+		if v.Status.Error = textRulesFailed; !v.SignedIn {
+			v.Status.Error = textRulesRemain
+		}
+	}
 	v.Status.Reconnecting = m.status.State == StateConnecting && m.last != nil
 	listed := map[string]bool{}
 	for _, a := range apps {
