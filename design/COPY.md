@@ -138,7 +138,7 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | action.retry | Try again | any failed load | |
 | action.killon | Turn on the kill switch | Overview and Apps banner | M: "Turn on kill switch" |
 | access.denied | Open App VPN from the FygoOS desktop, as an admin. | not-admin: full page, instead of the app | S: "... to sign in.", "... to make changes." |
-| load.failed.title | App VPN is not responding | full page, no state yet (not drawn) | S: the title and the sentence in one |
+| load.failed.title | App VPN is not responding | full page, no state yet (not drawn): the title of the page | S: the title and the sentence in one |
 | load.failed | Check that it is running in the App Center, then try again. | under the title, button "Try again" | New |
 | lost.selection | Your choice of apps was lost. Choose your apps again. Until then, the ones that used the VPN keep the same protection. | choose-again: notice on every page, link "Choose apps" except on Apps | S: "Your app selection was lost. Select your apps again in Apps: until then, the ones that used the VPN stay protected." |
 

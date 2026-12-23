@@ -36,15 +36,16 @@ export function frameHTML(state, ui, id) {
 export function mainHTML(state, ui, id) {
   if (ui.forbidden) return message("lock", "Open App VPN from the FygoOS desktop, as an admin.");
   if (ui.loadFailed) {
-    return message("warning", "App VPN is not responding. Check that it is running in the App Center, then try again.", retryButton);
+    return message("warning", "App VPN is not responding", "Check that it is running in the App Center, then try again.", retryButton);
   }
   if (!state) return loading();
   const alerts = `<div class="alerts" data-region="alerts">${notices(state, ui, id)}</div>`;
   return PAGES[id].render(state, ui).replace("</header>", (end) => end + alerts);
 }
 
-function message(iconName, text, action = "") {
-  return `${brand()}<div class="center"><div class="empty">${icon(iconName, 32)}<b data-live="assertive">${esc(text)}</b>${action}</div></div>`;
+function message(iconName, title, text = "", action = "") {
+  return `${brand()}<div class="center"><div class="empty">${icon(iconName, 32)}<h1 data-live="assertive">${esc(title)}</h1>` +
+    `${text ? `<p data-live="assertive">${esc(text)}</p>` : ""}${action}</div></div>`;
 }
 
 function loading() {

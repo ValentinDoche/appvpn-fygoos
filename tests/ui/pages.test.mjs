@@ -58,13 +58,14 @@ test("before the first state the window shows a skeleton", () => {
 test("a user who is not an admin sees one sentence and nothing to click", () => {
   const ui = newUI({ forbidden: true }), html = frameHTML(null, ui, null) + mainHTML(null, ui, null);
   checkHTML(html, "forbidden");
-  assert.match(html, /Open App VPN from the FygoOS desktop, as an admin\./);
+  assert.match(html, /<h1[^>]*>Open App VPN from the FygoOS desktop, as an admin\.<\/h1>/);
   assert.doesNotMatch(html, /<button|<a /);
 });
 
 test("without any answer the window offers to try again", () => {
   const ui = newUI({ loadFailed: true }), html = mainHTML(null, ui, null);
   checkHTML(html, "load failed");
+  assert.match(html, /<h1[^>]*>App VPN is not responding<\/h1><p[^>]*>Check that it is running in the App Center, then try again\.<\/p>/);
   assert.match(html, /data-action="retry"/);
 });
 
