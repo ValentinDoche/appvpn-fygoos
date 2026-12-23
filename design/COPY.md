@@ -379,7 +379,10 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.kill | Kill switch | all | |
 | set.kill.help | Blocks internet access for the apps that use the VPN when it is down. | all | M: "If the VPN drops, blocks internet access for the apps that use it."; S: "Cuts these apps off the internet if the VPN drops." |
 | set.killoff | The kill switch is off. If the VPN drops, the apps that use it will use your home connection. | kill-switch-off, connected | M: "... your apps will use your home connection." |
-| set.killoffdown | The kill switch is off and the VPN is down. The apps that use it are on your home connection now. | kill-switch-off, not connected | New |
+| set.killoffdown | The kill switch is off and the VPN is down. The apps that use it are on your home connection now. | kill-switch-off, `error`, at least one chosen app runs | New |
+| set.killoffidle | The kill switch is off and the VPN is down. Your chosen apps will use your home connection if they start now. | kill-switch-off, `error`, no chosen app runs | New |
+| set.killoffconnecting | The VPN is connecting and the kill switch is off. The apps that use it may use your home connection. | kill-switch-off, connecting | New |
+| set.killoffnoapp | The kill switch is off. If the VPN drops, the apps you choose later will use your home connection. | kill-switch-off, no chosen app, any VPN state | New |
 | set.ipv6 | Block IPv6 | all | |
 | set.ipv6.on | Always on while the kill switch is on. | kill switch on | S: "Always on with the kill switch." |
 | set.ipv6.off | Stops the apps that use the VPN from using IPv6 outside it. | kill-switch-off | M, S: "Stops these apps from using IPv6 outside the VPN." |

@@ -55,6 +55,8 @@ test("the texts of the page are those of COPY.md", () => {
   const cases = {
     default: setup(), wireguard: setup("wireguard"), exposed: setup("exposed"),
     off: setup("connected", { change: { killSwitch: false } }), noEnd: setup("connected", { change: { account: { provider: "nordvpn" } } }),
+    offConnecting: setup("connecting-exposed"), offNoApp: setup("no-app", { change: { killSwitch: false } }),
+    offIdle: setup("exposed", { change: { apps: readState("exposed").apps.map((a) => ({ ...a, running: false })) } }),
     noName: setup("wireguard", { change: { account: { provider: "wireguard" } } })
   };
   for (const change of [{ editing: true }, { editing: true, saving: true }, { copied: {} }]) {
