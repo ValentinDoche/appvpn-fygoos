@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0-1
+## 0.3.0-2
 
 Reliability version.
 
@@ -23,6 +23,7 @@ Reliability version.
 - The leak test says No leak only for an address of the VPN with IPv6 closed, and never shows an unproven resolver. ([e5d438e](https://github.com/ValentinDoche/appvpn-fygoos/commit/e5d438e))
 - Settings written by a newer version no longer open the rules. ([17dfe6c](https://github.com/ValentinDoche/appvpn-fygoos/commit/17dfe6c))
 - The log files are never changed through a link. ([6448d3a](https://github.com/ValentinDoche/appvpn-fygoos/commit/6448d3a))
+- The apps stay blocked while App VPN is updated: FygoOS runs the uninstall script of the old version, which removed the rules. ([396afe4](https://github.com/ValentinDoche/appvpn-fygoos/commit/396afe4))
 
 ## 0.2.0-1
 
