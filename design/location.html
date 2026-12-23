@@ -101,7 +101,7 @@
     <div class="main">
       <header class="top"><h1>Location</h1><div class="grow"></div><span class="muted">Connected to France, Paris</span></header>
       <div class="content fit">
-        <section class="card empty" role="alert"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><b>Can't load the countries</b><p class="muted">NordVPN did not answer. Your current connection is not affected.</p><button type="button" class="btn primary">Try again</button></section>
+        <section class="card empty" role="alert"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><b>Can't load the countries</b><p class="muted">NordVPN did not send the list. Your current connection is not affected.</p><button type="button" class="btn primary">Try again</button></section>
       </div>
     </div>
   </div>
@@ -202,6 +202,6 @@
     </div>
   </div>
 </main>
-<p class="mocknote">Notes for developers. Both lists are single choices: <code>role="radiogroup"</code> with <code>role="radio"</code> and <code>aria-checked</code>. One Tab stop per list, arrow keys move and select, Space selects. Choosing changes nothing until Connect. Disable Connect when the choice is the current location. With the kill switch off, the line above Connect is "Your apps may use your home connection while the VPN changes location." When the countries can't load and the VPN is not connected, the sentence is "NordVPN did not answer. Check the internet connection of your NAS, then try again." "Replace file" opens the dialog in <code>dialogs.html#state=replace-file</code>. The file name is not known for a sign-in from before 0.4.0. Texts: <code>COPY.md</code>.</p>
+<p class="mocknote">Notes for developers. Both lists are single choices: <code>role="radiogroup"</code> with <code>role="radio"</code> and <code>aria-checked</code>. One Tab stop per list, arrow keys move and select, Space selects. Choosing changes nothing until Connect. Disable Connect when the choice is the current location. With the kill switch off, the line above Connect is "Your apps may use your home connection while the VPN changes location." When the countries can't load and the VPN is not connected, the sentence is "NordVPN did not send the list. Check the internet connection of your NAS, or try again later." "Replace file" opens the dialog in <code>dialogs.html#state=replace-file</code>. The file name is not known for a sign-in from before 0.4.0. Texts: <code>COPY.md</code>.</p>
 </body>
 </html>

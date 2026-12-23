@@ -230,9 +230,9 @@ func (m *Manager) countriesMessage() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.status.State == StateConnected {
-		return "NordVPN did not answer. Your current connection is not affected."
+		return "NordVPN did not send the list. Your current connection is not affected."
 	}
-	return "NordVPN did not answer. Check the internet connection of your NAS, then try again."
+	return "NordVPN did not send the list. Check the internet connection of your NAS, or try again later."
 }
 
 func (m *Manager) config() Config {

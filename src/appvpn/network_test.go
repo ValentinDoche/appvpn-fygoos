@@ -562,7 +562,7 @@ func TestAWorkingTunnelIsKeptWhenNoOtherServerCanBeFound(t *testing.T) {
 		if !errors.Is(err, ErrTunnelKept) || !errors.Is(err, ErrProviderDown) {
 			t.Errorf("%s: err = %v", name, err)
 		}
-		if text := actionMessage(err, oneApp()); text != "Can't reach NordVPN. Your current connection is kept." {
+		if text := actionMessage(err, oneApp()); text != "The request to NordVPN failed. Your current connection is kept." {
 			t.Errorf("%s: message %q", name, text)
 		}
 		m.wg.Wait()
