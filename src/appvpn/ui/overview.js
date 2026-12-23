@@ -9,7 +9,7 @@ export function overviewPage() {
   var leak = state.leak;
   var pf = state.provider === "nordvpn" ? "Not available with NordVPN" : "Not available";
   var right = '<span class="muted">' + providerName() + " · WireGuard</span>" +
-    '<button type="button" class="btn" data-action="signout" style="min-width:128px"' + (state.canEdit ? "" : " disabled") + ">Disconnect</button>";
+    '<button type="button" class="btn" data-action="signout"' + (state.canEdit ? "" : " disabled") + ">Disconnect</button>";
 
   var action = state.provider === "nordvpn" ? '<a class="link" href="#location">Change location</a>'
     : '<button type="button" class="link" data-action="reconnect"' + (state.canEdit ? "" : " disabled") + ">Reconnect</button>";
@@ -27,9 +27,9 @@ export function overviewPage() {
 
   var apps = state.apps.map(function (a) {
     return "<div><b class=\"grow\">" + esc(a.title) + "</b>" + (a.selected
-      ? '<span class="chip ok">' + icon("tick", 12, 2.6) + "Protected</span>"
+      ? '<span class="chip ok">' + icon("tick", 12) + "Protected</span>"
       : a.recovered ? '<span class="chip bad">Select again</span>'
-      : '<span class="chip off">' + icon("dash", 12, 2.6) + (a.docker ? "Docker, not supported" : "Not using VPN") + "</span>") + "</div>";
+      : '<span class="chip">' + icon("dash", 12) + (a.docker ? "Docker, not supported" : "Not using VPN") + "</span>") + "</div>";
   }).join("") || '<p class="muted">No app can use the VPN yet.</p>';
   var appsCard = '<section class="card"><div class="row"><div class="lbl">Apps</div><a class="link" href="#apps">Manage apps</a></div>' +
     '<div class="applist">' + apps + "</div></section>";
@@ -37,14 +37,14 @@ export function overviewPage() {
   var verdict, rows = "";
   var anyApp = state.apps.some(function (a) { return a.selected; });
   if (!leak) {
-    verdict = '<div class="verdict muted">' + shield(22, "currentColor") +
+    verdict = '<div class="verdict muted">' + shield(20) +
       (!anyApp ? "No app uses the VPN" : on ? "Testing…" : "Not tested") + "</div>";
   } else if (leak.error) {
-    verdict = '<div class="verdict muted">' + shield(22, "currentColor") + esc(leak.error) + "</div>";
+    verdict = '<div class="verdict muted">' + shield(20) + esc(leak.error) + "</div>";
   } else {
-    verdict = leak.inconclusive ? '<div class="verdict muted">' + shield(22, "currentColor") + "Not conclusive</div>" +
+    verdict = leak.inconclusive ? '<div class="verdict muted">' + shield(20) + "Not conclusive</div>" +
         (leak.cause ? '<p class="muted small">' + esc(leak.cause) + "</p>" : "")
-      : '<div class="verdict" style="color:var(--' + (leak.noLeak ? "ok" : "bad") + ')">' + shield(22, "currentColor") +
+      : '<div class="verdict ' + (leak.noLeak ? "ok" : "bad") + '">' + shield(20) +
         (leak.noLeak ? "No leak found" : leak.dnsLeak && !leak.homeIP ? "DNS leak found" : "Leak found") + "</div>";
     rows = "<dl><dt>IP</dt><dd class=\"num\">" + esc(leak.ip || "None") + "</dd>" +
       "<dt>DNS</dt><dd class=\"num\">" + esc(leak.dnsLeak ? "Home connection" : leak.resolver || (leak.dns ? "Resolver not identified" : "Blocked")) + "</dd>" +
@@ -71,8 +71,8 @@ export function chart(sp) {
   }
   var down = path(0);
   return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" role="img" aria-label="Speed over the last 10 minutes">' +
-    '<path d="M0 24H320M0 60H320" stroke="var(--line)" vector-effect="non-scaling-stroke"></path>' +
-    '<path d="' + down + "L" + w + " " + h + "L0 " + h + 'Z" fill="var(--accent-soft)"></path>' +
-    '<path d="' + down + '" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"></path>' +
-    '<path d="' + path(1) + '" fill="none" stroke="var(--up)" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>';
+    '<path class="gl" d="M0 24H320M0 60H320"></path>' +
+    '<path class="area" d="' + down + "L" + w + " " + h + "L0 " + h + 'Z"></path>' +
+    '<path class="down" d="' + down + '"></path>' +
+    '<path class="upl" d="' + path(1) + '"></path></svg>';
 }

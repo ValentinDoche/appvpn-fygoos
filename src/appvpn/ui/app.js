@@ -24,10 +24,10 @@ function shell() {
       (n[0] === cur ? ' aria-current="page"' : "") + ">" + icon(n[0], 20) + "</a>";
   }).join("");
   var label = { connected: "Connected", connecting: "Connecting", error: "Not connected", disconnected: "Not connected" }[st.state];
-  var dot = '<span class="dot' + (ok ? "" : " bad") + '" role="img" aria-label="' + label + '" title="' + label +
-    '" style="color:var(--' + (ok ? "ok" : "bad") + ')"><span></span></span>';
+  var dot = '<span class="dot ' + (ok ? "ok" : "bad") + '" role="img" aria-label="' + label + '" title="' + label +
+    '"><span></span></span>';
   var body = cur === "location" ? locationPage() : cur === "apps" ? appsPage() : overviewPage();
-  return '<nav class="side" aria-label="App VPN">' + '<div class="logo">' + shield(26, "var(--accent)") + "</div>" + nav +
+  return '<nav class="side" aria-label="App VPN">' + '<div class="logo">' + shield(26) + "</div>" + nav +
     '<div class="grow"></div>' + dot + '</nav><div class="main">' + alerts() + body + "</div>";
 }
 // ---------- Events ----------

@@ -19,14 +19,17 @@ export function esc(s) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
   });
 }
-export function icon(name, size, extra) {
-  return '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" ' +
-    'stroke="currentColor" stroke-width="' + (extra || 1.8) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+// One stroke width per size.
+const STROKES = { 12: 2.6, 14: 2.2, 16: 2, 18: 2, 20: 1.8, 22: 2.2, 24: 1.8, 26: 2, 32: 1.6 };
+
+export function icon(name, size) {
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-width="' + STROKES[size] + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="' + ICONS[name] + '"></path></svg>';
 }
-export function shield(size, color) {
-  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color +
-    '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+export function shield(size) {
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + STROKES[size] +
+    '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
     ICONS.shield + '"></path><path d="' + ICONS.check + '"></path></svg>';
 }
 export function bytes(n) {
@@ -47,8 +50,8 @@ export function until(iso) {
   return s <= 0 ? "Trying again…" : "Next try in " + (s < 60 ? s + " s" : Math.floor(s / 60) + " min " + s % 60 + " s");
 }
 
-export function notice(text, style) {
-  return '<p class="notice" role="alert"' + (style ? ' style="' + style + '"' : "") + ">" + esc(text) + "</p>";
+export function notice(text) {
+  return '<p class="notice" role="alert">' + esc(text) + "</p>";
 }
 // alerts go on top of every page.
 export function alerts() {
@@ -63,7 +66,7 @@ export function alerts() {
   if (state.signedIn && state.apps.some(function (a) { return a.recovered && !a.selected; })) {
     list.push("Your app selection was lost. Select your apps again in Apps: until then, the ones that used the VPN stay protected.");
   }
-  return list.map(function (text) { return notice(text, "margin:16px 24px 0"); }).join("");
+  return '<div class="alerts">' + list.map(notice).join("") + "</div>";
 }
 
 export function header(title, right) {
