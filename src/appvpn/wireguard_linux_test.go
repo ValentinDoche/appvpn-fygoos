@@ -402,10 +402,11 @@ func TestTheRealKernelAnswersARequest(t *testing.T) {
 }
 
 func TestATruncatedErrorIsNotASuccess(t *testing.T) {
-	t.Skip("TODO: bug, request reads the code past the end of the message (the rest of the buffer, zero: success)")
-	c, _ := fakeKernel(t, answer(familyFound()), answer(nlMessage{typ: syscall.NLMSG_ERROR}))
-	if err := setTestDevice(c, nil); err == nil {
-		t.Error("the device is said to be set")
+	for n := range 4 {
+		c, _ := fakeKernel(t, answer(familyFound()), answer(nlMessage{typ: syscall.NLMSG_ERROR, data: make([]byte, n)}))
+		if err := setTestDevice(c, nil); err == nil {
+			t.Errorf("%d bytes: the device is said to be set", n)
+		}
 	}
 }
 
