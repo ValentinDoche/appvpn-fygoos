@@ -26,6 +26,7 @@ type fakeNetwork struct {
 	state tunnelState
 
 	routed bool // the tables of the apps lead to the tunnel
+	reads  int  // of these routes
 	// Failures on demand of the operations of the same name.
 	repairErr, upErr, routeErr, stateErr, routedErr error
 
@@ -78,6 +79,7 @@ func (f *fakeNetwork) tunnelState() (tunnelState, error) {
 func (f *fakeNetwork) tunnelRouted() (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.reads++
 	return f.routed, f.routedErr
 }
 func (f *fakeNetwork) repairTunnel(TunnelConfig) error {
@@ -597,12 +599,15 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 	for name, c := range map[string]struct {
 		lose        func(*fakeNetwork)
 		state       string
-		afterFailed []string // operations of the next check, when no server was found
+		reads       int      // of the routes, in 20 samples
+		afterFailed []string // operations of the next sample, when no server was found
 	}{
-		"kept":       {func(*fakeNetwork) {}, StateConnected, nil},
-		"unreadable": {func(n *fakeNetwork) { n.stateErr = errors.New("netlink") }, StateConnected, nil},
-		"gone":       {func(n *fakeNetwork) { n.state = tunnelState{} }, StateConnecting, []string{"tunnel down", ""}},
-		"down":       {func(n *fakeNetwork) { n.state.up = false }, StateConnecting, []string{"repair"}},
+		"kept":              {func(*fakeNetwork) {}, StateConnected, 20, nil},
+		"unreadable":        {func(n *fakeNetwork) { n.stateErr = errors.New("netlink") }, StateConnected, 0, nil},
+		"unreadable routes": {func(n *fakeNetwork) { n.routedErr = errors.New("ip failed") }, StateConnected, 20, nil},
+		"gone":              {func(n *fakeNetwork) { n.state = tunnelState{} }, StateConnecting, 0, []string{"tunnel down", ""}},
+		"down":              {func(n *fakeNetwork) { n.state.up = false }, StateConnecting, 0, []string{"repair"}},
+		"routes lost":       {func(n *fakeNetwork) { n.routed = false }, StateConnecting, 1, nil},
 	} {
 		for _, killSwitch := range []bool{true, false} {
 			for _, found := range []bool{true, false} {
@@ -618,7 +623,7 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 						go func() { answer <- m.Reconnect() }()
 						synctest.Wait()
 
-						net.change(func() { c.lose(net) })
+						net.change(func() { c.lose(net); net.reads = 0 })
 						gen, tunnel := m.gen, m.tunnel
 						for range 20 {
 							if m.tick(time.Now(), false) {
@@ -635,12 +640,15 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 							t.Errorf("%s: leak test %+v", when, v.Leak)
 						}
 						expectCalls(t, when, net.take())
+						if net.reads != c.reads {
+							t.Errorf("%s: routes read %d times", when, net.reads)
+						}
 						if m.gen != gen || m.tunnel != tunnel || m.tunnel.lost || m.cancelAttempt == nil {
 							t.Errorf("%s: the attempt or its tunnel changed", when)
 						}
 
 						net.change(func() {
-							net.stateErr = nil
+							net.stateErr, net.routedErr = nil, nil
 							if !found {
 								net.providerErr = ErrProviderDown
 							}
@@ -676,7 +684,12 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 						if i := slices.Index(want, ""); i >= 0 {
 							want[i] = down
 						}
-						expectCalls(t, when+", next check", net.take(), want...)
+						expectCalls(t, when+", next sample", net.take(), want...)
+						if name == "routes lost" {
+							expectState(t, when+", before the repair", m, StateConnecting)
+							m.tick(time.Now(), true)
+							expectCalls(t, when+", 30 s check", net.take(), up, "repair")
+						}
 					})
 				})
 			}

@@ -533,8 +533,14 @@ func TestNetnsTheManagerRepairsAWireGuardTunnel(t *testing.T) {
 }
 
 func TestNetnsATunnelLostDuringAReconnectionIsSeenWithoutTouchingTheNetwork(t *testing.T) {
+	for i, lose := range []string{"ip link del appvpn0", "ip route del default dev appvpn0 table 5180"} {
+		t.Run(lose, func(t *testing.T) { lostDuringAReconnection(t, uint16(51996+i), lose) })
+	}
+}
+
+func lostDuringAReconnection(t *testing.T, port uint16, lose string) {
 	l := newLab(t)
-	tc := l.wireGuardServer(51997)
+	tc := l.wireGuardServer(port)
 	m, net := fakeManager(t, oneApp())
 	m.net = kernel{}
 	net.servers = []TunnelConfig{tc}
@@ -559,17 +565,17 @@ func TestNetnsATunnelLostDuringAReconnectionIsSeenWithoutTouchingTheNetwork(t *t
 	m.tick(time.Now(), false)
 	expectState(t, "slow provider", m, StateConnected)
 
-	l.sh("ip link del appvpn0")
+	l.sh(lose)
 	before := network()
 	for range 20 {
 		m.tick(time.Now(), false)
 	}
-	expectState(t, "tunnel gone", m, StateConnecting)
-	expectProtection(t, "tunnel gone", m, protectionConnecting)
+	expectState(t, "tunnel lost", m, StateConnecting)
+	expectProtection(t, "tunnel lost", m, protectionConnecting)
 	if after := network(); after != before {
 		t.Errorf("the check changed the network:\n%s\nbefore:\n%s", after, before)
 	}
-	l.expect("tunnel gone", appUID, "tcp4", "1.1.1.1:80", "blocked")
+	l.expect("tunnel lost", appUID, "tcp4", "1.1.1.1:80", "blocked")
 	close(release)
 	if err := <-answer; err != nil {
 		t.Error(err)
