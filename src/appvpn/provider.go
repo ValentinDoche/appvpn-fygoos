@@ -47,7 +47,7 @@ type providerInfo struct {
 // registry lists the providers in the order they are shown, the ones that work
 // first (see providerChoices). Never changed.
 var registry = [...]providerInfo{
-	{id: "protonvpn", name: "ProtonVPN", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: "protonvpn", name: "Proton VPN", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: "surfshark", name: "Surfshark", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: "expressvpn", name: "ExpressVPN", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: ProviderNordVPN, name: "NordVPN", sign: signToken, protocols: []string{protocolWireGuard, protocolOpenVPN}},

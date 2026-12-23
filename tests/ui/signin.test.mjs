@@ -22,7 +22,7 @@ const names = (h) => tiles(h).map((tile) => tile.match(/<b>(.*?)<\/b>/)[1]);
 
 test("provider: a logo and a name by tile, and no sentence", () => {
   const h = html({});
-  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|NordVPN\|WireGuard file\|ProtonVPN\|, not available yet\|Soon\|Surfshark\|, not available yet\|Soon\|Private Internet Access\|, not available yet\|Soon\|$/);
+  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|NordVPN\|WireGuard file\|Proton VPN\|, not available yet\|Soon\|Surfshark\|, not available yet\|Soon\|Private Internet Access\|, not available yet\|Soon\|$/);
   assert.match(h, /<h1 id="providers-title">.*<ul class="choices" role="list" aria-labelledby="providers-title">/);
   tiles(h).forEach((tile, i) => assert.ok(tile.includes(mark(providers[i].id, 40) + "<b>"), providers[i].id));
 });
@@ -52,7 +52,7 @@ test("a provider that is soon is no control, even with a form for it", () => {
 
 test("a provider the window has no form for is shown as not available", () => {
   for (const sign of ["key", "login", "constructor", undefined]) {
-    const [tile] = tiles(html({}, [{ id: "protonvpn", name: "ProtonVPN", sign }]));
+    const [tile] = tiles(html({}, [{ id: "protonvpn", name: "Proton VPN", sign }]));
     assert.match(tile, /^<div class="choice soon">.*not available yet/, sign);
   }
 });
