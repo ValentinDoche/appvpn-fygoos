@@ -471,6 +471,37 @@ func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
 	}
 }
 
+func TestTheNameOfTheFileIsCleanedAtSignIn(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+	if err := m.SignIn(context.Background(), ProviderWireGuard, Credentials{Conf: "c", ConfName: "C:\\Users\\me\\fr\u202e.conf"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.View().Account.FileName; got != "fr.conf" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestTheSameFileUnderAnotherNameIsNotAnotherAccount(t *testing.T) {
+	cfg := oneApp()
+	cfg.Provider, cfg.Credentials = ProviderWireGuard, Credentials{Conf: "same", ConfName: "old.conf"}
+	for conf, kept := range map[string]bool{"same": true, "other": false} {
+		m, net := fakeManager(t, cfg)
+		m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+		m.connect()
+		m.wg.Wait()
+		m.lastLeak = &LastLeak{}
+		net.change(func() { net.providerErr = ErrProviderDown }) // so that only a kept tunnel stays
+		if err := m.SignIn(context.Background(), ProviderWireGuard, Credentials{Conf: conf, ConfName: "new.conf"}); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if v := m.View(); (v.LastLeak != nil) != kept || (v.Last != nil) != kept || (v.Status.State == StateConnected) != kept || v.Account.FileName != "new.conf" {
+			t.Errorf("%s: last %+v, leak %+v, status %+v, account %+v", conf, v.Last, v.LastLeak, v.Status, v.Account)
+		}
+	}
+}
+
 func TestTheSentencesNameTheProviderInUse(t *testing.T) {
 	cfg := oneApp()
 	cfg.Provider = "surfshark"
