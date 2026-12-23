@@ -64,6 +64,8 @@ svg { flex-shrink: 0; }
 .main { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
 .top { height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-l); padding: 0 32px; border-bottom: 1px solid var(--line); }
 .top .btn { min-width: 128px; }
+/* The place of a button shown elsewhere now. */
+.top > :empty:not(.grow) { display: none; }
 .content { flex-grow: 1; min-height: 0; overflow: auto; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: var(--g-l); }
 .content > * { flex-shrink: 0; }
 /* Pages that fit the window: their cards shrink and scroll inside. */
@@ -175,6 +177,8 @@ dd svg { vertical-align: -3px; margin-right: var(--g-s); }
 .chart .down { stroke: var(--accent); stroke-width: 2; }
 .chart .upl { stroke: var(--up); stroke-width: 2; stroke-dasharray: 5 4; }
 .applist { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding-right: 12px; margin-right: -12px; scrollbar-width: thin; }
+/* The card would cut an outline outside the list. */
+.applist:focus-visible { outline-offset: -2px; }
 .applist div { flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 34px; border-bottom: 1px solid var(--line); }
 .applist div:last-child { border-bottom: 0; }
 .verdict { display: flex; align-items: center; gap: var(--g-s); font-size: var(--f-l); line-height: 24px; font-weight: 700; }
@@ -252,7 +256,7 @@ th.group { height: 36px; background: var(--bg); font-size: var(--f-s); font-weig
 .drop.over > svg { color: var(--accent-text); }
 .field > .drop.chosen { height: 64px; flex-direction: row; justify-content: flex-start; padding: 0 12px 0 16px; border: 1px solid var(--control); }
 .drop.chosen b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.field > .drop:has([aria-invalid="true"]) { border-color: var(--bad); }
+.field > .drop:not(.over):has([aria-invalid="true"]) { border-color: var(--bad); }
 .field > .drop:has(:disabled) { cursor: default; border-color: var(--line); }
 .drop:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Small busy mark inside a button, with .spin. */

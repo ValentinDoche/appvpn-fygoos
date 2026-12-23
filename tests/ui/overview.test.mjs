@@ -236,6 +236,10 @@ test("WireGuard file", () => {
   assert.match(show("wireguard", { protection: "blocked", status: { state: "error", code: "invalid_file", error: "Bad." } }).banner, /Bad\. Replace file$/);
 });
 
+test("the list of apps can be scrolled with the keyboard", () => {
+  assert.match(show("connected").raw.apps, /<div class="applist" role="group" aria-label="Apps" tabindex="0" data-scroll="apps" data-key="applist">/);
+});
+
 test("long names are cut, with the whole name in a title", () => {
   const file = "a".repeat(59) + ".conf", app = "b".repeat(41);
   assert.ok(show("wireguard", { account: { fileName: file } }).raw.connection.includes(`<p class="place cut" title="${file}">${file}</p>`));

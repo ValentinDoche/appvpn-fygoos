@@ -50,7 +50,7 @@ function chart(samples, label) {
 function appsCard(state, ui) {
   const rows = state.apps.map((a) => `<div><b class="grow">${esc(a.title)}</b>${appChip(a, ui)}</div>`).join("");
   return '<div class="row"><h2 class="lbl">Apps</h2><a class="link" href="#apps" data-key="manage-apps">Manage apps</a></div>' +
-    (rows ? `<div class="applist" data-scroll="apps">${rows}</div>`
+    (rows ? `<div class="applist" role="group" aria-label="Apps" tabindex="0" data-scroll="apps" data-key="applist">${rows}</div>`
       : `<p class="verdict">${NO_APP.title}</p><p class="muted">${NO_APP.text}</p>`);
 }
 
