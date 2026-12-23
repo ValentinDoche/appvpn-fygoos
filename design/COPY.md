@@ -320,8 +320,8 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | loc.connectany | Connect to the recommended server | "Any country" chosen | S: "Connect to the fastest server" |
 | loc.loading | Loading countries… | loading | S: "Loading the countries…" |
 | loc.failed | Can't load the countries | failed | |
-| loc.failed.help | NordVPN did not answer. Your current connection is not affected. | failed, connected | Go: "Cannot load the locations from the provider." |
-| loc.failed.help2 | NordVPN did not answer. Check the internet connection of your NAS, then try again. | failed, not connected | New |
+| loc.failed.help | NordVPN did not send the list. Your current connection is not affected. | failed, connected | Go: "Cannot load the locations from the provider." |
+| loc.failed.help2 | NordVPN did not send the list. Check the internet connection of your NAS, or try again later. | failed, not connected | New |
 | loc.file.server | Server address | wireguard-file | |
 | loc.file.server.value | {address} | wireguard-file | M: "203.0.113.80, port 51820" (the API does not send the port) |
 | loc.file.ip | VPN IP address | wireguard-file | |
@@ -436,7 +436,7 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
 | `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
 | `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |
-| `provider_down` | NordVPN | Can't reach NordVPN. Check the internet connection of your NAS. | "Cannot reach the provider. Check the NAS's internet connection.", "Cannot reach the provider." |
+| `provider_down` | NordVPN | The request to NordVPN failed. Check the internet connection of your NAS. | "Cannot reach the provider. Check the NAS's internet connection.", "Cannot reach the provider." |
 | `provider_down` | the server name of a file is not found, after sign-in | Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file. | same |
 | `provider_down` | list of countries | see 3.6, `loc.failed.help` | "Cannot load the locations from the provider." |
 | `no_server` | place known by the window | No server is available in {place}. Choose another location. | "No server available there. Pick another location." |
@@ -451,7 +451,7 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `config_unreadable` | status | Your settings could not be read. Sign in again, then choose your apps again. | "The saved settings could not be read. ..." |
 | `config_unreadable` | a change before the sign-in | Your settings could not be read. Sign in again first. | "Something went wrong: the saved settings cannot be read: sign in first" |
 | `bad_request` | not a request of this window | App VPN did not understand this request. Reload the window, then try again. | "Bad request.", "Missing X-Requested-With header." |
-| `bad_request` | app not installed | This app is no longer installed. Reload the window. | "This app is not installed." |
+| `bad_request` | app not in the list: removed, not readable, or run by the system | This app can't use the VPN now. Reload the window. | "This app is not installed." |
 | `bad_request` | Docker app | Docker apps can't use the VPN yet. Choose another app. | "Apps that run in Docker cannot use the VPN yet." |
 | `bad_request` | unknown location | This location does not exist. Choose another one. | "Unknown location." |
 | `bad_request` | unknown provider | This provider is not supported. Choose NordVPN or a WireGuard file. | "This provider is not supported yet." |
@@ -469,7 +469,7 @@ No code is sent for these: the window shows the sentence as it comes and does no
 | VPN lost | The VPN connection was lost. App VPN keeps trying. | "The tunnel was lost." |
 | VPN could not start | The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings. | "The tunnel could not start." |
 | No NordVPN key | NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again. | "This WireGuard file can't be used: ..." (wrong, there is no file) |
-| Save failed | Your change could not be saved. Check the free space of your NAS, then try again. | "Something went wrong: save settings: ..." |
+| Save failed | Your change could not be saved. The storage of your NAS may be full. Check it, then try again. | "Something went wrong: save settings: ..." |
 | Not an admin (HTTP 403) | Open App VPN from the FygoOS desktop, as an admin. | |
 | Anything else | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |
 

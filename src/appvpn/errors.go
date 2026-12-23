@@ -90,7 +90,7 @@ func userMessage(err error, cfg Config) string {
 	case errors.Is(err, errServerNotFound):
 		return "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."
 	case errors.Is(err, ErrProviderDown):
-		return "Can't reach NordVPN. Check the internet connection of your NAS."
+		return "The request to NordVPN failed. Check the internet connection of your NAS."
 	case errors.Is(err, ErrNoServer) && cfg.Country == "":
 		return "No server is available now. App VPN keeps trying."
 	case errors.Is(err, ErrNoServer):
@@ -128,7 +128,7 @@ func actionMessage(err error, cfg Config) string {
 	case errors.Is(err, ErrUnknownProvider):
 		return "This provider is not supported. Choose NordVPN or a WireGuard file."
 	case errors.Is(err, ErrUnknownApp):
-		return "This app is no longer installed. Reload the window."
+		return "This app can't use the VPN now. Reload the window."
 	case errors.Is(err, ErrDockerApp):
 		return "Docker apps can't use the VPN yet. Choose another app."
 	case errors.Is(err, ErrBadLocation):
@@ -136,7 +136,7 @@ func actionMessage(err error, cfg Config) string {
 	case errors.Is(err, ErrSignInFirst):
 		return "Your settings could not be read. Sign in again first."
 	case errors.Is(err, errNotSaved):
-		return "Your change could not be saved. Check the free space of your NAS, then try again."
+		return "Your change could not be saved. The storage of your NAS may be full. Check it, then try again."
 	case errors.Is(err, errBadRequest):
 		return textBadRequest
 	}
