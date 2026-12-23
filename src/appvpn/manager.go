@@ -256,6 +256,9 @@ func (m *Manager) applyRulesLocked() error {
 	case err == nil && m.rulesErr != nil:
 		log.Print("network rules: in place after a failure")
 	}
+	if err != nil && m.rulesErr == nil {
+		m.leak = nil // it was about the rules in place then
+	}
 	m.applied, m.rulesErr = err == nil && m.cfg.signedIn(), err
 	return err
 }

@@ -74,8 +74,11 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if signedIn {
 		m.resolveAppsLocked()
 	}
-	if m.rulesErr != nil || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
-		m.applyRulesLocked()
+	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
+		if err := m.applyRulesLocked(); err == nil && failed && signedIn {
+			m.leak = nil // of a test made meanwhile
+			m.retestLocked()
+		}
 	}
 	switch {
 	case !signedIn:

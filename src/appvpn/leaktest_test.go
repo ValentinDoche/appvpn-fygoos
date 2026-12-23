@@ -306,6 +306,47 @@ func TestATestWithTheVPNDownAndTheKillSwitchOnSaysBlocked(t *testing.T) {
 	}
 }
 
+func TestNoPassedTestIsShownWhileTheRulesFail(t *testing.T) {
+	m, net := connected(t, oneApp())
+	pass := func(when string) {
+		t.Helper()
+		m.status.PublicIP = testVPN
+		m.leakTest(context.Background(), goodProbes())
+		if v := m.View(); v.Leak == nil || !v.Leak.NoLeak {
+			t.Fatalf("%s: %+v", when, v.Leak)
+		}
+	}
+	expectNone := func(when string) {
+		t.Helper()
+		expectProtection(t, when, m, protectionUnknown)
+		if v := m.View(); v.Leak != nil {
+			t.Errorf("%s: %+v", when, v.Leak)
+		}
+	}
+	pass("connected")
+	net.change(func() { net.fail = errors.New("locked") })
+	m.tick(time.Now(), true)
+	expectNone("rules failed")
+	m.leakTest(context.Background(), goodProbes())
+	expectNone("a test made meanwhile")
+
+	net.change(func() { net.fail = nil })
+	net.take()
+	m.tick(time.Now(), false)
+	m.wg.Wait()
+	expectCalls(t, "rules back", net.take(), inPlace)
+	expectProtection(t, "rules back", m, protectionProtected)
+	if v := m.View(); v.Leak == nil || !v.Leak.NoLeak {
+		t.Errorf("not tested again: %+v", v.Leak)
+	}
+	kept := m.leak
+	m.tick(time.Now(), true)
+	m.wg.Wait()
+	if m.leak != kept {
+		t.Error("tested again though the rules did not fail")
+	}
+}
+
 func TestLeakTestsRunOneAtATime(t *testing.T) {
 	m := connectedManager(t, oneApp())
 	var mu sync.Mutex
