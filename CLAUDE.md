@@ -47,7 +47,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - Apps: `/var/apps/<app>/var` owner = the app's user; root-owned apps are skipped. Select by appname, resolve to UID every 2 s. The last known UID is saved (`appUids` in `config.json`) and keeps its rules while the app can't be read (update, volume not mounted, uninstalled).
 - **Fail closed**: with the kill switch on and apps selected, a stop (`cmd/main stop`, SIGTERM, update, server error) applies the rules from the saved UIDs, then removes the tunnel: the apps are blocked. `appvpn -down` does the same after a crash or a kill. `Start` replaces the rules, never cleans first. Everything is removed only by sign-out, uninstall and `appvpn -cleanup` (or a stop with the kill switch off). `uninstall_callback` also cleans in shell, in case the binary is gone: keep its chain prefix and tables in step with `firewall.go` and `routing.go`.
 - **Upgrade**: FygoOS also runs the uninstall scripts of the old package, with `TRIM_APP_STATUS=UPGRADE` in every script (empty in a normal `cmd/main status`). Order measured on 1.2.1202: old `main stop`, new `upgrade_init`, old `uninstall_init`, old `uninstall_callback`, new `install_init` (no `bin` yet), new `install_callback`, new `upgrade_callback`, then about 5 s later new `main start`. So `uninstall_callback` does nothing during an upgrade, and `install_callback` runs `appvpn -down` to block the apps again after an older version's script removed the rules. With the kill switch off, signed out or no app selected, `-down` removes the rules, as a stop does; with unreadable settings it leaves them as they are.
-- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. A `version` above `configVersion` (a newer package was installed before) counts as unreadable, and its backup, maybe older, is neither read nor restored: raise `configVersion` when the shape changes. If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in. The UIDs found in the rules (`lookup 5180`) are then saved as `recoveredUids` and keep their rules until their app is turned on or off, or a sign-out.
+- `config.json` (`version`, migrated in `migrate`) is synced to disk, with an identical `config.json.bak`, read when the first is damaged. A `version` above `configVersion` (a newer package was installed before) counts as unreadable, and its backup, maybe older, is neither read nor restored: raise `configVersion` only when an older version would misread the file (a new optional field, such as `confName`, does not need it). If neither can be read, App VPN shows the sign-in and leaves the rules in place until the user signs in. The UIDs found in the rules (`lookup 5180`) are then saved as `recoveredUids` and keep their rules until their app is turned on or off, or a sign-out.
 
 ## Providers
 
@@ -58,10 +58,21 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 - Reconnect and a change of location keep the working tunnel, still `connected`, until the provider gave candidates. If it gives none, the action answers `ErrTunnelKept` and the tunnel stays. A sign-in with other credentials, a sign-out or a lost tunnel keep nothing.
 - UI lists ProtonVPN, Surfshark, ExpressVPN, PIA, IPVanish, CyberGhost, OpenVPN file as "Coming soon".
 
+## API
+
+`GET /api/state` answers `View` (`view.go`), and so does every POST that works. `testdata/states/*.json` has one sample per state of the window: a test decodes and writes each again, so change them with `View`.
+
+- `protection` (overall and per app) is decided in `protection.go` only, never in the window. `unknown` when the rules failed or the settings can't be read; `exposed` once a leak test proved a leak, until a test passes or the tunnel is replaced, even while connected; otherwise `protected` (connected), `connecting` or `blocked` (kill switch on), `exposed` (off). `none`: no app chosen. Recovered apps count. An app also has `off`, `stopped`, `unsupported` (Docker).
+- `leak` is cleared with its tunnel and `blocked` (the app could not get out) is not `noLeak`. `lastLeak` keeps the last verdict, without address. `leakRunning` covers the automatic tests.
+- `last` is where the last tunnel led to: never put it in `status.server` (Reconnect marks that one as failed, and the diagnostics show it). Without the server for a WireGuard file. `last` and `lastLeak` are cleared at sign-out and with new credentials.
+- `account`: last 4 characters of a token of 32 or more, or the file's name (`confName`, cleaned, 64 characters; never in the log nor the diagnostics). Never the token nor the file. Omitted when signed out.
+- Errors: `{error, code, retryAfter}`, codes and sentences in `errors.go` and `provider_wireguard.go` (`fileError`); `status.code` has the same codes. The sentences are those of `design/COPY.md`. The text of a Go error goes to the log only. No code: nothing special to do in the window.
+- `POST /api/options` wants `killSwitch` or `blockIPv6` as an explicit boolean; the one left out does not change.
+
 ## Log and diagnostics
 
 - `cmd/main` appends to `server.log`. `logfile.go` copies it to `.1` at 1 MB, then truncates it: 3 files, 0600. Never rename it: the shell's `>>` descriptor would follow the renamed file. The server is root: these files are never opened through a link (`openLog`).
-- `POST /api/diagnostics` (`diagnostics.go`): an allow-listed struct, then the whole text is scrubbed. Never add `Config`, `View` or netlink data to it. A new log message that names a server needs its pattern in `serverPatterns`.
+- `POST /api/diagnostics` (`diagnostics.go`): an allow-listed struct (age of the last handshake included), then the whole text is scrubbed. Never add `Config`, `View` or netlink data to it. A new log message that names a server needs its pattern in `serverPatterns`.
 
 ## Known limits
 
