@@ -182,25 +182,25 @@ dd svg { vertical-align: -3px; margin-right: var(--g-s); }
 .search { display: flex; align-items: center; gap: var(--g-s); height: 40px; padding: 0 12px; border: 1px solid var(--control); border-radius: var(--r-s); background: var(--bg); color: var(--muted); }
 .search:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
 .search input { flex-grow: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); }
-/* Single choice: role="radiogroup" on .list, role="radio" + aria-checked on each .item (countries) or .option (cities).
+/* Single choice: role="radiogroup" on .list, a <label> around a radio input .sr for each .item (countries) or .option (cities).
    The chosen country has a tick (16), the other rows keep its place. */
 .cols > .card > .list { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; }
-.item { flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 42px; padding: 0 12px; border: 0; border-radius: var(--r-s); text-align: left; background: transparent; }
+.item { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 42px; padding: 0 12px; border: 0; border-radius: var(--r-s); text-align: left; background: transparent; }
 .item .code { width: 28px; flex-shrink: 0; display: flex; font-size: var(--f-xs); font-weight: 700; color: var(--muted); }
 .item:hover { background: var(--chip); }
-.item[aria-checked="true"] { background: var(--sel); font-weight: 600; }
-.item[aria-checked="true"] > svg { color: var(--accent-text); }
-.item[aria-checked="false"]::after { content: ""; width: 16px; flex-shrink: 0; }
+.item:has(:checked) { background: var(--sel); font-weight: 600; }
+.item:has(:checked) > svg { color: var(--accent-text); }
+label.item:not(:has(:checked))::after { content: ""; width: 16px; flex-shrink: 0; }
 .item .small { font-weight: 400; }
 .cols > .card > .options { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--g-s); scrollbar-width: thin; }
-.option { flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 52px; padding: 0 16px; border: 1px solid var(--control); border-radius: var(--r-m); text-align: left; background: var(--card); }
+.option { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-m); height: 52px; padding: 0 16px; border: 1px solid var(--control); border-radius: var(--r-m); text-align: left; background: var(--card); }
 .option b { flex-grow: 1; }
-button.option:hover { border-color: var(--muted); }
-.option[aria-checked="true"], button.option[aria-checked="true"]:hover { border: 2px solid var(--accent); padding: 0 15px; }
-.item:focus-visible, .option:focus-visible { outline-offset: -2px; }
-.item:disabled, .option:disabled { cursor: default; }
+label.option:hover { border-color: var(--muted); }
+.option:has(:checked), label.option:has(:checked):hover { border: 2px solid var(--accent); padding: 0 15px; }
+label.item, label.option { cursor: pointer; }
+.item:has(:focus-visible), .option:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--control); flex-shrink: 0; }
-.option[aria-checked="true"] .radio { border: 5px solid var(--accent); }
+.option:has(:checked) .radio { border: 5px solid var(--accent); }
 .filecard { padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
 .filecard .head { display: flex; align-items: center; gap: var(--g-m); }
 .filecard .head b { display: block; font-size: var(--f-l); overflow-wrap: anywhere; }
@@ -214,6 +214,9 @@ thead th { height: 38px; position: sticky; top: 0; z-index: 1; background: var(-
 tbody:last-child tr:last-child th, tbody:last-child tr:last-child td { border-bottom: 0; }
 .c-app { width: 38%; } .c-status { width: 26%; } .c-ip { width: 22%; } .c-use { width: 14%; }
 th.r, td.r { text-align: right; }
+/* Help of a chip, while the switch of its row has the keyboard focus. */
+.tip { display: none; }
+tr:has(:focus-visible) + .tip { display: table-row; }
 th.group { height: 36px; background: var(--bg); font-size: var(--f-s); font-weight: 600; color: var(--muted); }
 
 /* Sign in */
