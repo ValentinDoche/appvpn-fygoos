@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -246,6 +248,50 @@ func TestEveryResponseHasTheSecurityHeaders(t *testing.T) {
 		}
 		if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("Referrer-Policy") != "no-referrer" {
 			t.Errorf("%s: headers %v", path, resp.Header)
+		}
+	}
+}
+
+// A missing or refused module leaves the window empty, with nothing in the log.
+func TestEveryScriptOfThePageIsServedAsJavaScript(t *testing.T) {
+	srv, _ := testServer(t, fromFygoOS)
+	get := func(name string) (body, kind string) {
+		t.Helper()
+		resp := request(t, http.MethodGet, srv.URL+testPrefix+"/"+name)
+		data, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: code %d, err %v", name, resp.StatusCode, err)
+		}
+		return string(data), resp.Header.Get("Content-Type")
+	}
+	page, _ := get("")
+	entry := regexp.MustCompile(`<script type="module" src="([^"]+)"></script>`).FindStringSubmatch(page)
+	if entry == nil {
+		t.Fatalf("no module in the page:\n%s", page)
+	}
+	imports := regexp.MustCompile(`(?m)^import\b[^"]*"([^"]+)";$`)
+	found := []string{entry[1]}
+	for i := 0; i < len(found); i++ {
+		code, kind := get(found[i])
+		if !strings.HasPrefix(kind, "text/javascript") {
+			t.Errorf("%s: type %q", found[i], kind)
+		}
+		for _, m := range imports.FindAllStringSubmatch(code, -1) {
+			name := path.Clean(m[1])
+			if !strings.HasPrefix(m[1], "./") {
+				t.Errorf("%s imports %q: only our own files", found[i], m[1])
+			} else if !slices.Contains(found, name) {
+				found = append(found, name)
+			}
+		}
+	}
+	files, err := uiFiles.ReadDir("ui")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f.Name(), ".js") && !slices.Contains(found, f.Name()) {
+			t.Errorf("%s is never imported", f.Name())
 		}
 	}
 }
