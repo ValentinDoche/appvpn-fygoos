@@ -123,7 +123,8 @@ func actionMessage(err error, cfg Config) string {
 		return textRateLimited + " Try again in " + duration(retryAfter(err)) + "."
 	case errors.Is(err, ErrRateLimited):
 		return textRateLimited + " Try again later."
-	case errors.As(err, &file), errors.Is(err, errNoAccountKey), errors.Is(err, ErrProviderDown):
+	case errors.As(err, &file), errors.Is(err, errNoAccountKey), errors.Is(err, ErrProviderDown),
+		errors.Is(err, ErrNoServer):
 		return userMessage(err, cfg)
 	case errors.Is(err, ErrUnknownProvider):
 		return "This provider is not supported. Choose NordVPN or a WireGuard file."

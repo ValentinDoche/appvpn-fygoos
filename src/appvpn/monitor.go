@@ -96,23 +96,31 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 }
 
 // watchKeptTunnelLocked stops saying connected when the tunnel kept during an
-// attempt is gone or down; with mu held. It only reads: the tunnel is in the
-// hands of the attempt, and the check that follows it does the rest.
+// attempt is gone, down or without its routes; with mu held. It only reads: the
+// tunnel is in the hands of the attempt, and the check that follows it does the
+// rest.
 func (m *Manager) watchKeptTunnelLocked() {
 	if m.status.State != StateConnected {
 		return
 	}
-	if st, err := m.net.tunnelState(); err != nil || st.exists && st.up {
+	if st, err := m.net.tunnelState(); err != nil || st.exists && st.up && !m.routesLost() {
 		return
 	}
-	log.Printf("tunnel: %s went down during a reconnection", tunnelIf)
+	log.Printf("tunnel: %s or its routes were lost during a reconnection", tunnelIf)
 	m.status.State = StateConnecting
 	m.leak = nil // no verdict without its tunnel
 }
 
+// routesLost reads the routes: false when they cannot be read.
+func (m *Manager) routesLost() bool {
+	routed, err := m.net.tunnelRouted()
+	return err == nil && !routed
+}
+
 // checkTunnelLocked verifies the tunnel in place and repairs it if needed; with
 // mu held. The state is connected only while the server answers. An error: the
-// tunnel must be replaced. The routes are read only when routes is true.
+// tunnel must be replaced. The routes are repaired only when routes is
+// true.
 func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 	t := m.tunnel
 	st, err := m.net.tunnelState()
@@ -143,7 +151,9 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 		log.Printf("tunnel: %s again and again: reconnecting", broken)
 		return errTunnelLost
 	case t.repaired.IsZero():
-		if m.status.State != StateConnected {
+		// Routes lost during an attempt are put back at the next check of them:
+		// not connected until then.
+		if m.status.State != StateConnected && (routes || !m.routesLost()) {
 			m.status.State = StateConnected
 			m.leak = nil // of a test made meanwhile
 			log.Printf("tunnel: %s answers again", t.Server)
