@@ -12,7 +12,7 @@ on:
       app:
         description: Repo the writer works on
         type: choice
-        options: [App VPN, Cleanuparr, Gateway, OpenSpeedTest, Prowlarr, qBittorrent, qui, Radarr, Seerr, Sonarr, Speedtest, Releases]
+        options: [App VPN, CI, Cleanuparr, Gateway, OpenSpeedTest, Prowlarr, qBittorrent, qui, Radarr, Seerr, Sonarr, Speedtest, Releases]
         required: true
       agent:
         description: Who writes (Lead is the conversation itself)
