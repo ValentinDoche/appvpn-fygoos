@@ -107,7 +107,7 @@ jobs:
   # Install, upgrade and open it on a real FygoOS, in a throwaway VM.
   test-fygoos:
     needs: test
-    uses: ValentinDoche/openspeedtest-fygoos/.github/workflows/fygoos-test.yml@428ae514f72a8d10416ce4153b459caae1c96b02 # main, 2026-12-22
+    uses: ValentinDoche/ci-fygoos/.github/workflows/fygoos-test.yml@d91c8a0674a25df4daa9d42d2a52786f6cef63c2 # main, 2026-12-23
 
   release:
     needs: [test, test-arm64, test-fygoos]
@@ -176,8 +176,8 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: ValentinDoche/openspeedtest-fygoos
-          ref: 428ae514f72a8d10416ce4153b459caae1c96b02 # main, 2026-12-22, same as test-fygoos
+          repository: ValentinDoche/ci-fygoos
+          ref: d91c8a0674a25df4daa9d42d2a52786f6cef63c2 # main, 2026-12-23, same as test-fygoos
           path: .fygoos
           persist-credentials: false
 
