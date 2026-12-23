@@ -60,7 +60,7 @@ func TestSettingsFromANewerVersionLeaveTheRulesInPlace(t *testing.T) {
 	dir := t.TempDir()
 	newer := `{"version":2,"accounts":[{"provider":"nordvpn"}]}`
 	writeState(t, dir, configFile, newer)
-	writeState(t, dir, configBackup, newer)
+	writeState(t, dir, configBackup, `{"version":1,"provider":""}`) // older, signed out
 	m, err := New(Options{StateDir: dir, AppsDir: t.TempDir(), AppName: "appvpn"})
 	if !errors.Is(err, ErrConfigUnreadable) {
 		t.Fatalf("err = %v, want ErrConfigUnreadable", err)

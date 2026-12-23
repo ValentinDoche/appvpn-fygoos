@@ -173,12 +173,18 @@ func TestAppsStayBlockedAfterAStopOnlyWithTheKillSwitch(t *testing.T) {
 func TestSettingsFromANewerVersionAreNotReadAsOurs(t *testing.T) {
 	dir := t.TempDir()
 	newer := `{"version":2,"accounts":[{"provider":"nordvpn"}]}`
-	writeState(t, dir, configFile, newer)
-	writeState(t, dir, configBackup, newer)
-	if _, err := loadConfig(dir); !errors.Is(err, ErrConfigUnreadable) || !errors.Is(err, errNewerConfig) {
-		t.Errorf("err = %v, want ErrConfigUnreadable", err)
-	}
-	if data, err := os.ReadFile(filepath.Join(dir, configFile)); err != nil || string(data) != newer {
-		t.Errorf("the newer file was changed: %s, %v", data, err)
+	for name, backup := range map[string]string{
+		"the same backup": newer, "an older backup, signed out": `{"version":1,"provider":""}`, "a damaged backup": "{",
+	} {
+		writeState(t, dir, configFile, newer)
+		writeState(t, dir, configBackup, backup)
+		if _, err := loadConfig(dir); !errors.Is(err, ErrConfigUnreadable) || !errors.Is(err, errNewerConfig) {
+			t.Errorf("%s: err = %v, want ErrConfigUnreadable", name, err)
+		}
+		for file, want := range map[string]string{configFile: newer, configBackup: backup} {
+			if data, err := os.ReadFile(filepath.Join(dir, file)); err != nil || string(data) != want {
+				t.Errorf("%s: %s was changed: %s, %v", name, file, data, err)
+			}
+		}
 	}
 }

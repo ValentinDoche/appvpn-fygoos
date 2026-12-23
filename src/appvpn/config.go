@@ -113,6 +113,10 @@ func loadConfig(dir string) (Config, error) {
 	if err == nil {
 		return c, nil
 	}
+	if errors.Is(err, errNewerConfig) {
+		// Its backup may be older, and say signed out: neither used nor restored.
+		return defaultConfig(), fmt.Errorf("%w: %w", ErrConfigUnreadable, err)
+	}
 	backup, berr := readConfig(filepath.Join(dir, configBackup))
 	switch {
 	case berr == nil:
