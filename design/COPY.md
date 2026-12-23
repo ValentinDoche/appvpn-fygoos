@@ -150,10 +150,13 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | signin.step2 | Step 2 of 2: sign in | nord-* | |
 | signin.step2file | Step 2 of 2: file | wg-* | M: "Step 2 of 2: sign in" (nobody signs in to a file) |
 | signin.title | Choose your VPN provider | provider | |
-| signin.nord | NordVPN | card, form title | |
-| signin.nord.help | Sign in with an access token from your Nord Account. | card | S: tile without help |
-| signin.wg | WireGuard file | card, form title | |
-| signin.wg.help | Works with any provider that gives you a WireGuard .conf file. | card | S: "A .conf file from any provider." |
+| signin.nord | NordVPN | tile, form title | |
+| signin.wg | WireGuard file | tile, form title | |
+| signin.proton | ProtonVPN | "Soon" tile | |
+| signin.surfshark | Surfshark | "Soon" tile | |
+| signin.pia | Private Internet Access | "Soon" tile. In full, never "PIA" nor cut: it wraps between words, on two lines, three if the font is wide | |
+| signin.soon | Soon | "Soon" tile, under the name. Hidden from screen readers, which get `signin.soon.sr` | S: "Coming soon" |
+| signin.soon.sr | {name}, not available yet | "Soon" tile, for screen readers: "ProtonVPN, not available yet" | New |
 | signin.back | Back to providers | back button, for screen readers | |
 | token.label | Access token | nord-* | |
 | token.help | Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token. | nord-*, Settings | S: the same path without "Where to find it:" |
@@ -173,7 +176,9 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | file.several | You dropped several files. Drop only one. | several files dropped at once: nothing is read, a file already chosen is removed | New |
 | file.invalid | see 4, WireGuard file | wg-invalid | |
 
-Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a placeholder, the state `provider-view-only`.
+A tile has a logo and a name, and nothing else, except "Soon" on a provider that can't be used yet. Order: the ones that work, then the "Soon" ones. ExpressVPN, IPVanish, CyberGhost and OpenVPN are not shown.
+
+Removed: `signin.nord.help` ("Sign in with an access token from your Nord Account.") and `signin.wg.help` ("Works with any provider that gives you a WireGuard .conf file."), the sentences under the names of the tiles, "Paste your access token" as a placeholder, the state `provider-view-only`.
 
 ### 3.3 Overview: header and banner
 
