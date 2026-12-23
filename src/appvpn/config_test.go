@@ -169,3 +169,16 @@ func TestAppsStayBlockedAfterAStopOnlyWithTheKillSwitch(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsFromANewerVersionAreNotReadAsOurs(t *testing.T) {
+	dir := t.TempDir()
+	newer := `{"version":2,"accounts":[{"provider":"nordvpn"}]}`
+	writeState(t, dir, configFile, newer)
+	writeState(t, dir, configBackup, newer)
+	if _, err := loadConfig(dir); !errors.Is(err, ErrConfigUnreadable) || !errors.Is(err, errNewerConfig) {
+		t.Errorf("err = %v, want ErrConfigUnreadable", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, configFile)); err != nil || string(data) != newer {
+		t.Errorf("the newer file was changed: %s, %v", data, err)
+	}
+}
