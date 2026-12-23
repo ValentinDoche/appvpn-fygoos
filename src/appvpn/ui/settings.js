@@ -1,12 +1,14 @@
 // Settings: the account, the options, the diagnostics and the version. The
-// texts are those of design/COPY.md, 3.8 and 3.9.
-import { changeError, count, esc, fieldError, header, icon, isFile, notice } from "./parts.js";
+// texts are those of design/COPY.md, 3.8.
+import { changeError, esc, fieldError, header, icon, isFile, notice } from "./parts.js";
+import { killSwitchOffDialog, replaceFile, signOutDialog } from "./dialog.js";
 
 const REPOSITORY = "https://github.com/ValentinDoche/appvpn-fygoos";
-const MAX_FILE = 32768; // as in the server
 const COPIED_FOR = 3000;
 const NOT_DOWNLOADED = "The diagnostics could not be downloaded. Try again.";
 
+// refused: NordVPN does not take the saved token any more.
+const refused = (state) => state.status.code === "bad_credentials" && !isFile(state);
 const connected = (state) => state.status.state === "connected";
 
 // ---------- Cards ----------
@@ -22,13 +24,12 @@ function accountCard(state, ui) {
   const [mono, name, saved, change] = isFile(state)
     ? ["WG", "WireGuard file", fileName || "File saved",
       '<label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file" data-key="replace-file"' +
-      `${ui.settings.fileError ? ' aria-describedby="file-error"' : ""}${off}>Replace file</label>`]
+      `${off}>Replace file</label>`]
     : ["N", "NordVPN", tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
       `<button type="button" class="btn" data-action="update-token" data-key="update-token"${off}>Update token</button>`];
   return card("account", "Account", `<div class="line"><span class="mono" aria-hidden="true">${mono}</span>` +
     `<div class="grow who"><b>${name}</b><span class="muted small">${esc(saved)}</span></div>${change}` +
-    `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off}>Sign out</button></div>` +
-    fieldError("file-error", ui.settings.fileError));
+    `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off}>Sign out</button></div>`);
 }
 
 // What is typed stays in the field: it is never in ui, nor in this HTML.
@@ -77,60 +78,7 @@ function aboutCard(state) {
     '</div><p class="muted small">Not affiliated with any VPN provider.</p>', " about");
 }
 
-// ---------- Dialogs ----------
-
-// The apps that lose the protection: those chosen, stopped ones too since they
-// will start one day, and those to choose again. Docker apps never had it.
-const covered = (state) => state.apps.filter((a) => (a.selected || a.recovered) && !a.docker);
-
-function names(apps) {
-  const more = apps.length - 3;
-  return "<b>" + apps.slice(0, 3).map((a) => esc(a.title)).join(", ") + (more > 0 ? ` and ${more} more` : "") + "</b>";
-}
-
-function signOutDialog(state) {
-  if (!state?.signedIn) return null;
-  const n = covered(state).length, apps = count(n, "app") + " will use your home connection.";
-  const [title, text] = isFile(state)
-    ? ["Remove your WireGuard file?", n ? "You are signed out, the file is deleted from the NAS and " + apps : "You are signed out and the file is deleted from the NAS."]
-    : ["Sign out of NordVPN?", n ? "Your token is deleted from the NAS and " + apps : "Your token is deleted from the NAS."];
-  return { title, body: `<p>${text}</p>`, ok: "Sign out", danger: true };
-}
-
-function killSwitchDialog(state) {
-  if (!state?.signedIn || !state.killSwitch) return null;
-  const apps = covered(state), now = apps.filter((a) => a.running).length;
-  const dialog = (body, ok = "Turn off") => ({ title: "Turn off the kill switch?", body, ok, danger: true });
-  if (!apps.length) return dialog("<p>If the VPN drops, the apps you choose later will use your home connection.</p>");
-  if (connected(state)) return dialog(`<p>If the VPN drops, these apps will use your home connection:</p><p>${names(apps)}</p>`);
-  return dialog(now
-    ? notice(`The VPN is down. Turning off the kill switch exposes ${count(now, "app")} now.`) + `<p>${names(apps)} will use your home connection until the VPN is back.</p>`
-    : notice("The VPN is down, but none of your chosen apps is running.", { tone: "warn" }) +
-      `<p>${names(apps)} will use your home connection if ${apps.length === 1 ? "it starts" : "they start"} before the VPN is back.</p>`, "Turn off now");
-}
-
-function replaceDialog(state, old, name) {
-  if (!state?.signedIn || !isFile(state)) return null;
-  return {
-    title: old ? `Replace ${old}?` : "Replace your WireGuard file?",
-    body: `<p>The VPN reconnects with <b>${esc(name)}</b> and the old file is deleted from the NAS. Your choice of apps stays the same.</p>` +
-      `<p>${state.killSwitch ? "Your apps have no internet access until the VPN is connected." : "Your apps may use your home connection until the VPN is connected."}</p>`,
-    ok: "Replace file"
-  };
-}
-
 // ---------- Actions ----------
-
-// post is what a dialog runs. With these two codes the change is done: the
-// dialog closes, and the notice under the header says what is left.
-async function post(ctx, path, body) {
-  try {
-    await ctx.send(path, body);
-  } catch (e) {
-    if (e.status) await ctx.refresh();
-    if (e.code !== "rules_failed" && e.code !== "rules_remain") throw e;
-  }
-}
 
 const control = (key) => document.querySelector(`[data-key="${key}"]`);
 
@@ -151,7 +99,8 @@ async function saveToken(form, ctx) {
       if (field) field.value = "";
       mine.editing = false;
     } catch (e) {
-      mine.tokenError = e.message + (e.code === "bad_credentials" ? " Your current token is still in use." : "");
+      const kept = e.code === "bad_credentials" && ctx.state && !refused(ctx.state);
+      mine.tokenError = e.message + (kept ? " Your current token is still in use." : "");
       ctx.refresh(); // without an answer, it may be saved all the same
     }
     mine.saving = false;
@@ -160,28 +109,6 @@ async function saveToken(form, ctx) {
   }
   ctx.render();
   focusBack(mine.editing ? "new-token" : "update-token", ["save-token"]);
-}
-
-async function replaceFile(input, ctx) {
-  const mine = ctx.ui.settings, file = input.files[0];
-  if (!file) return;
-  let conf = "";
-  mine.fileError = "";
-  if (file.size > MAX_FILE) {
-    mine.fileError = "This file is too large for a WireGuard file. Choose another one.";
-  } else {
-    try {
-      conf = await file.text();
-    } catch {
-      mine.fileError = "This file could not be read. Choose it again.";
-    }
-  }
-  input.value = ""; // the same file can be chosen again
-  ctx.render();
-  if (mine.fileError || mine !== ctx.ui.settings) return;
-  const old = ctx.state?.account?.fileName;
-  await ctx.confirm((state) => replaceDialog(state, old, file.name),
-    () => post(ctx, "signin", { provider: "wireguard", conf, confName: file.name }));
 }
 
 // diagnostics resolves to the report, or to nothing and shows why.
@@ -244,10 +171,12 @@ async function toClipboard(text) {
 
 export const settings = {
   title: "Settings",
-  init: () => ({ editing: false, saving: false, tokenError: "", fileError: "", diagError: "", copied: null }),
+  init: () => ({ editing: false, saving: false, tokenError: "", diagError: "", copied: null }),
   enter(ctx) {
     ctx.ui.settings = settings.init(); // a new object: what still runs belongs to the old one
+    ctx.ui.settings.editing = refused(ctx.state); // the banner sends here to update it
     ctx.render();
+    if (ctx.ui.settings.editing) focusBack("new-token");
   },
   render(state, ui) {
     // The notice under the header says it already.
@@ -269,9 +198,9 @@ export const settings = {
         ctx.render();
         control("update-token").focus();
       },
-      signout(el, ctx) { ctx.confirm(signOutDialog, () => post(ctx, "signout", {})); },
+      signout(el, ctx) { ctx.confirm(signOutDialog, () => ctx.send("signout")); },
       killSwitch(el, ctx) {
-        if (ctx.state.killSwitch) ctx.confirm(killSwitchDialog, () => post(ctx, "options", { killSwitch: false }));
+        if (ctx.state.killSwitch) ctx.confirm(killSwitchOffDialog, () => ctx.send("options", { killSwitch: false }));
         else ctx.change("options", { killSwitch: true });
       },
       blockIPv6(el, ctx) { ctx.change("options", { blockIPv6: !ctx.state.blockIPv6 }); },
@@ -285,7 +214,13 @@ export const settings = {
         ctx.render();
       }
     },
-    change: { "replace-file"(el, ctx) { replaceFile(el, ctx); } },
+    change: {
+      "replace-file"(el, ctx) {
+        const file = el.files[0];
+        el.value = ""; // the same file can be chosen again
+        if (file) replaceFile(ctx, file);
+      }
+    },
     submit: { "save-token"(el, ctx) { saveToken(el, ctx); } }
   }
 };

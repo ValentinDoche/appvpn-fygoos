@@ -1,4 +1,4 @@
-// The Settings page: its states, its dialogs, and what it sends.
+// The Settings page: its states, and what it sends. Its dialogs: dialog.test.mjs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -39,7 +39,7 @@ function setup(name = "connected", { fail, change = {} } = {}) {
   ctx.field = (key) => document.querySelector(`[data-key="${key}"]`);
   ctx.click = (action) => settings.on.click[action]({}, ctx);
   ctx.save = (value) => { ctx.field("new-token").value = value; settings.on.submit["save-token"]({ querySelector: () => ctx.field("new-token") }, ctx); return settled(); };
-  ctx.pick = (file) => { settings.on.change["replace-file"]({ files: file ? [file] : [], value: "x" }, ctx); return settled(); };
+  ctx.pick = (file) => { const input = { files: file ? [file] : [], value: "x" }; settings.on.change["replace-file"](input, ctx); return input; };
   ctx.dialogText = () => { const d = ctx.dialog.content(ctx.state, ui); return d && [d.title, plain(d.body), d.ok]; };
   return ctx;
 }
@@ -48,7 +48,7 @@ function setClipboard(clipboard) {
   Object.defineProperty(globalThis, "navigator", { value: { clipboard }, configurable: true });
 }
 
-const file = (change = {}) => ({ name: "office-nl.conf", size: CONF.length, text: async () => CONF, ...change });
+const file = () => ({ name: "office-nl.conf", size: CONF.length, text: async () => CONF });
 
 test("the texts of the page are those of COPY.md", () => {
   const known = (text) => COPY.includes(`| ${text} |`) || COPY.includes(` ${text} `);
@@ -101,52 +101,6 @@ test("the options are sent as explicit values, and only the changed one", async 
   assert.deepEqual(off.calls, [], "nothing before the confirmation");
   await off.dialog.run();
   assert.deepEqual(off.calls, [["options", { killSwitch: false }]]);
-});
-
-test("the kill switch dialog lists the chosen apps and follows the VPN", () => {
-  const app = (title, change) => ({ name: title, title, running: true, selected: true, ...change });
-  const ctx = setup("connected", { change: { apps: [app("A"), app("B", { running: false }), app("C", { selected: false, recovered: true }), app("Z", { selected: false })] } });
-  ctx.click("killSwitch");
-  const title = "Turn off the kill switch?";
-  assert.deepEqual(ctx.dialogText(), [title, "If the VPN drops, these apps will use your home connection:A, B, C", "Turn off"]);
-  ctx.state.apps.push(app("D"), app("E"));
-  assert.match(ctx.dialogText()[1], /:A, B, C and 2 more$/);
-  ctx.state.status.state = "error";
-  assert.deepEqual(ctx.dialogText(), [title, "The VPN is down. Turning off the kill switch exposes 4 apps now.A, B, C and 2 more will use your home connection until the VPN is back.", "Turn off now"]);
-  ctx.state.apps = [app("A")];
-  assert.match(ctx.dialogText()[1], /exposes 1 app now\./);
-  ctx.state.apps = [app("A", { running: false })];
-  assert.deepEqual(ctx.dialogText(), [title, "The VPN is down, but none of your chosen apps is running.A will use your home connection if it starts before the VPN is back.", "Turn off now"]);
-  ctx.state.apps.push(app("B", { running: false }));
-  assert.match(ctx.dialogText()[1], /A, B will use your home connection if they start before/);
-  ctx.state.apps = [app("<b>x", { docker: true })];
-  assert.deepEqual(ctx.dialogText(), [title, "If the VPN drops, the apps you choose later will use your home connection.", "Turn off"]);
-  ctx.state.killSwitch = false;
-  assert.equal(ctx.dialogText(), null, "already off: nothing to confirm");
-});
-
-test("the sign-out dialog counts the apps that lose the protection", async () => {
-  const out = (name, change) => { const ctx = setup(name, { change }); ctx.click("signout"); return ctx; };
-  const n = readState("recovered").apps.filter((a) => a.selected || a.recovered).length;
-  assert.deepEqual(out("recovered").dialogText(), ["Sign out of NordVPN?", `Your token is deleted from the NAS and ${n} apps will use your home connection.`, "Sign out"]);
-  assert.equal(out("no-app").dialogText()[1], "Your token is deleted from the NAS.");
-  assert.deepEqual(out("wireguard").dialogText(), ["Remove your WireGuard file?", "You are signed out, the file is deleted from the NAS and 3 apps will use your home connection.", "Sign out"]);
-  assert.equal(out("wireguard", { apps: [] }).dialogText()[1], "You are signed out and the file is deleted from the NAS.");
-  const ctx = out("connected");
-  await ctx.dialog.run();
-  assert.deepEqual(ctx.calls, [["signout", {}]]);
-});
-
-test("a dialog closes when the change is done but the rules are not", async () => {
-  for (const code of ["rules_remain", "rules_failed"]) {
-    const ctx = setup("connected", { fail: failure("Later.", code, 500) });
-    ctx.click("signout");
-    await ctx.dialog.run();
-    assert.deepEqual(ctx.calls.at(-1), ["refresh"], "the notice under the header needs the new state");
-  }
-  const ctx = setup("connected", { fail: failure("Your change could not be saved.", "") });
-  ctx.click("signout");
-  await assert.rejects(ctx.dialog.run(), /could not be saved/);
 });
 
 test("signed out with rules left, the window says so", () => {
@@ -211,34 +165,37 @@ test("leaving the page during the check forgets the form", async () => {
   assert.doesNotMatch(ctx.html, /still in use/);
 });
 
-test("a new file is sent only once confirmed, and never shown", async () => {
+test("sign out and a new file wait for the confirmation", async () => {
+  const out = setup();
+  out.click("signout");
+  assert.deepEqual(out.calls, []);
+  assert.equal(out.dialogText()[0], "Sign out of NordVPN?");
+  await out.dialog.run();
+  assert.deepEqual(out.calls, [["signout", undefined]]);
+
   const ctx = setup("wireguard");
-  await ctx.pick(file());
+  ctx.pick(null);
+  assert.equal(ctx.dialog, null);
+  const input = ctx.pick(file());
+  assert.equal(input.value, "", "the same file can be chosen again");
   assert.deepEqual(ctx.calls, []);
-  assert.deepEqual(ctx.dialogText(), ["Replace office-fr.conf?",
-    "The VPN reconnects with office-nl.conf and the old file is deleted from the NAS. Your choice of apps stays the same." +
-    "Your apps have no internet access until the VPN is connected.", "Replace file"]);
-  ctx.state.killSwitch = false;
-  assert.match(ctx.dialogText()[1], /Your apps may use your home connection until the VPN is connected\./);
+  assert.equal(ctx.dialogText()[0], "Replace office-fr.conf?");
   await ctx.dialog.run();
   assert.deepEqual(ctx.calls, [["signin", { provider: "wireguard", conf: CONF, confName: "office-nl.conf" }]]);
-  assert.doesNotMatch(ctx.html + JSON.stringify(ctx.ui) + ctx.dialogText(), /not-a-real-key/);
-
-  const unnamed = setup("wireguard", { change: { account: { provider: "wireguard" } } });
-  await unnamed.pick(file({ name: "<img>.conf" }));
-  assert.equal(unnamed.dialogText()[0], "Replace your WireGuard file?");
-  assert.doesNotMatch(unnamed.dialog.content(unnamed.state).body, /<img>/);
+  assert.doesNotMatch(ctx.html + JSON.stringify(ctx.ui), /not-a-real-key/);
 });
 
-test("a file that can't be used is refused in the card, without a dialog", async () => {
-  const ctx = setup("wireguard");
-  await ctx.pick(file({ size: 32769 }));
-  assert.match(ctx.html, /This file is too large for a WireGuard file\. Choose another one\./);
-  await ctx.pick(file({ text: async () => { throw new Error("gone"); } }));
-  assert.match(ctx.html, /This file could not be read\. Choose it again\./);
-  assert.equal(ctx.dialog, null);
-  await ctx.pick(null);
-  assert.equal(ctx.dialog, null);
+test("a refused token opens the form at once, and is not said to be in use", async () => {
+  const ctx = setup("bad-token", { fail: failure("NordVPN did not accept this token.", "bad_credentials") });
+  settings.enter(ctx);
+  assert.match(ctx.html, /New access token/);
+  assert.ok(ctx.field("new-token").focused);
+  await ctx.save(TOKEN);
+  assert.match(ctx.html, /did not accept this token/);
+  assert.doesNotMatch(ctx.html, /still in use/);
+  const fine = setup();
+  settings.enter(fine);
+  assert.match(fine.html, /Token ending in/);
 });
 
 test("the diagnostics are copied, with or without the clipboard of the browser", async (t) => {
