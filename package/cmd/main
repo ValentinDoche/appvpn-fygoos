@@ -1,5 +1,6 @@
 #!/bin/bash
 . "$(dirname "$0")/common"
+umask 077 # the log and the PID file are for root only
 
 start() {
   server_pid >/dev/null && return 0

@@ -74,6 +74,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	go appvpn.KeepLog(ctx, *state)
 	m.Start(ctx)
 	err = gateway.Serve(ctx, appvpn.Handler(m, *prefix, access), *socket, *settings)
 	m.Stop()

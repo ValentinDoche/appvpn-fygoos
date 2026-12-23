@@ -38,6 +38,7 @@ check "no CRLF in cmd/*" 0 "$(grep -l $'\r' "$W"/pkg/cmd/* | wc -l)"
 check "cmd/main is executable" yes "$([ -x "$W/pkg/cmd/main" ] && echo yes || echo no)"
 check "no install or settings form" 0 "$(ls "$W/pkg/wizard/install" "$W/pkg/wizard/config" 2>/dev/null | wc -l)"
 
+touch "$W/var/server.log" && chmod 700 "$W/var/server.log" # as left by 0.2.0
 check install_callback 0 "$(cmd install_callback)"
 r="$(cmd main start)"; check start 0 "$r"; [ "$r" = 0 ] || dump
 check status 0 "$(cmd main status)"
@@ -58,6 +59,7 @@ check "change without the admin header refused" 403 "$(sock "${CHANGE[@]}" "http
 check "change with two admin headers refused" 403 "$(sock "${CHANGE[@]}" "${ADMIN[@]}" -H 'X-Trim-Isadmin: false' "http://x$PREFIX/api/options")"
 check "change without X-Requested-With refused" 403 "$(sock -X POST "${ADMIN[@]}" -d '{}' "http://x$PREFIX/api/options")"
 check "change from the window accepted" 200 "$(sock "${CHANGE[@]}" "${ADMIN[@]}" "http://x$PREFIX/api/options")"
+check "log readable by owner only" 600 "$(stat -c %a "$W/var/server.log" 2>/dev/null)"
 check "config readable by owner only" 600 "$(stat -c %a "$W/var/config.json" 2>/dev/null)"
 check "desktop entry is a window" 1 "$(grep -c '"type": "iframe"' "$W/app/ui/config")"
 check "desktop entry for admins" 1 "$(grep -c '"allUsers": false' "$W/app/ui/config")"
