@@ -72,10 +72,11 @@ func TestParseWireGuardRejectsIncompleteFiles(t *testing.T) {
 
 func TestWireGuardTunnelUsesTheEndpointIP(t *testing.T) {
 	w := wireGuardFile{resolver: net.DefaultResolver}
-	tc, err := w.Tunnel(context.Background(), Credentials{Conf: sampleConf}, Location{}, "")
+	list, err := w.Tunnels(context.Background(), Credentials{Conf: sampleConf}, Location{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	tc := list[0]
 	if tc.Endpoint.String() != "203.0.113.7:51820" || tc.Server != "203.0.113.7" {
 		t.Errorf("endpoint %s, server %s", tc.Endpoint, tc.Server)
 	}

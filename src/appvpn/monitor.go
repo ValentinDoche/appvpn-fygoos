@@ -46,7 +46,8 @@ func (s *speedMeter) add(now time.Time) {
 // monitor samples the speed and looks up the users of the selected apps (one
 // may have been reinstalled with a new user), the interface and the handshake.
 // Every 30 s it puts back the rules and the routes to the tunnel (another program
-// may have removed them), and reconnects a silent or failed tunnel.
+// may have removed them). It reconnects a silent tunnel, and a failed one once
+// its delay is over.
 func (m *Manager) monitor(ctx context.Context) {
 	ticker := time.NewTicker(sampleEvery)
 	defer ticker.Stop()
@@ -82,7 +83,7 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	case m.tunnel != nil:
 		return !m.checkTunnelLocked(now, check)
 	}
-	return check && now.After(m.retryAt)
+	return !now.Before(m.status.RetryAt)
 }
 
 // checkTunnelLocked verifies the tunnel in place and repairs it if needed; with
@@ -128,7 +129,7 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) bool {
 	default:
 		log.Printf("tunnel: no answer from %s after the repair: reconnecting", t.Server)
 	}
-	m.avoid = t.Server
+	m.serverFailedLocked(t.Server)
 	return false
 }
 

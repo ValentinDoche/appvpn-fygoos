@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/netip"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -28,6 +30,8 @@ type fakeNetwork struct {
 
 	servers []TunnelConfig  // the provider's answer, best first
 	silent  map[string]bool // servers that never answer the handshake
+
+	providerErr error
 }
 
 func (f *fakeNetwork) record(format string, args ...any) error {
@@ -103,9 +107,15 @@ type fakeProvider struct{ net *fakeNetwork }
 
 func (fakeProvider) Verify(context.Context, Credentials) error    { return nil }
 func (fakeProvider) Countries(context.Context) ([]Country, error) { return nil, nil }
-func (p fakeProvider) Tunnel(context.Context, Credentials, Location, string) (TunnelConfig, error) {
+func (p fakeProvider) Tunnels(_ context.Context, _ Credentials, _ Location, failed []string) ([]TunnelConfig, error) {
 	p.net.record("ask provider")
-	return p.net.servers[0], nil
+	p.net.mu.Lock()
+	defer p.net.mu.Unlock()
+	if p.net.providerErr != nil {
+		return nil, p.net.providerErr
+	}
+	list := orderCandidates(p.net.servers, failed)
+	return list[:min(len(list), maxCandidates)], nil
 }
 
 const (
@@ -590,4 +600,164 @@ func TestAChangeOfLocationReplacesTheAttemptThatWaits(t *testing.T) {
 			t.Errorf("status = %+v", st)
 		}
 	})
+}
+
+// servers are the tunnels started, in order.
+func servers(calls []string) string {
+	var names []string
+	for _, c := range calls {
+		if name, ok := strings.CutPrefix(c, "tunnel up "); ok {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, " ")
+}
+
+// silentManager has servers that never answer.
+func silentManager(t *testing.T, names ...string) (*Manager, *fakeNetwork) {
+	t.Helper()
+	m, net := fakeManager(t, oneApp())
+	net.servers, net.silent = nil, map[string]bool{}
+	for _, name := range names {
+		net.servers = append(net.servers, TunnelConfig{Server: name, DNS: netip.MustParseAddr("10.2.0.1")})
+		net.silent[name] = true
+	}
+	return m, net
+}
+
+// round is one attempt, until its result.
+func round(m *Manager) {
+	m.connect()
+	m.wg.Wait()
+}
+
+func TestASilentServerIsReplacedByTheNextOneWithoutTouchingTheRules(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := silentManager(t, "one", "two", "three")
+		net.silent["three"] = false
+		start := time.Now()
+		round(m)
+		expectCalls(t, "connect", net.take(), blocked, "ask provider",
+			"tunnel up one", "tunnel up two", "tunnel up three", "route", inPlace)
+		if d := time.Since(start); d != 2*handshakeWait {
+			t.Errorf("connected after %s", d)
+		}
+		if st := m.View(true).Status; st.State != StateConnected || st.Server != "three" || st.Attempt != 0 {
+			t.Errorf("status = %+v", st)
+		}
+	})
+}
+
+func TestTheStateShowsTheServerAndTheAttempt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, _ := silentManager(t, "one", "two")
+		m.connect()
+		time.Sleep(handshakeWait + time.Second)
+		if st := m.View(true).Status; st.State != StateConnecting || st.Server != "two" || st.Attempt != 2 {
+			t.Errorf("status = %+v", st)
+		}
+	})
+}
+
+func TestTheOnlyServerOfACityIsTriedAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := silentManager(t, "one")
+		round(m)
+		round(m)
+		net.silent["one"] = false
+		round(m)
+		if got := servers(net.take()); got != "one one one" {
+			t.Errorf("servers = %s", got)
+		}
+		expectState(t, "it answers at last", m, StateConnected)
+	})
+}
+
+func TestEveryServerGetsItsTurnWhenAllAreSilent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := silentManager(t, "a", "b", "c", "d", "e")
+		for _, want := range []string{"a b c", "d e a", "a b c", "d e a"} {
+			round(m)
+			if got := servers(net.take()); got != want {
+				t.Errorf("servers = %s, want %s", got, want)
+			}
+		}
+	})
+}
+
+func TestReconnectingAsksForAnotherServerFirst(t *testing.T) {
+	m, net := connected(t, oneApp())
+	net.servers = append(net.servers, TunnelConfig{Server: "two"})
+	m.Reconnect()
+	m.wg.Wait()
+	if got := servers(net.take()); got != "two" {
+		t.Errorf("servers = %s", got)
+	}
+}
+
+func TestRetriesSlowDownAndStartAgainAfterASuccess(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := fakeManager(t, oneApp())
+		net.providerErr = ErrProviderDown
+		for i, want := range []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 5 * time.Minute} {
+			round(m)
+			st := m.View(true).Status
+			if d := time.Until(st.RetryAt); st.State != StateError || d != want || st.Attempt != i+1 {
+				t.Errorf("failure %d: %+v, next in %s, want %s", i+1, st, d, want)
+			}
+			if m.tick(st.RetryAt.Add(-time.Second), true) {
+				t.Error("retries too early")
+			}
+			if !m.tick(st.RetryAt, false) {
+				t.Error("no retry at the first sample after the delay")
+			}
+		}
+		net.providerErr = nil
+		round(m)
+		if st := m.View(true).Status; st.State != StateConnected || !st.RetryAt.IsZero() {
+			t.Errorf("status = %+v", st)
+		}
+		net.providerErr = ErrProviderDown
+		round(m)
+		if d := time.Until(m.View(true).Status.RetryAt); d != 30*time.Second {
+			t.Errorf("after a success, next in %s", d)
+		}
+	})
+}
+
+func TestTheRulesAreNeverRemovedWhileServersFail(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, net := silentManager(t, "one", "two", "three", "four")
+		m.connect()
+		m.wg.Go(func() { m.monitor(m.ctx) })
+		time.Sleep(30 * time.Minute)
+		m.cancel()
+		m.wg.Wait()
+		calls := net.take()
+		if n := len(strings.Fields(servers(calls))); n < 12 {
+			t.Errorf("only %d servers tried", n)
+		}
+		for _, c := range calls {
+			if c != blocked && c != inPlace && c != "ask provider" && c != "tunnel down" && !strings.HasPrefix(c, "tunnel up ") {
+				t.Errorf("unexpected: %s", c)
+			}
+		}
+	})
+}
+
+func TestTheSameConnectionErrorIsLoggedOnce(t *testing.T) {
+	var out strings.Builder
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	synctest.Test(t, func(t *testing.T) {
+		m, net := silentManager(t, "one", "two", "three", "four")
+		round(m)
+		round(m)
+		net.providerErr = ErrProviderDown
+		round(m)
+		round(m)
+	})
+	if n := strings.Count(out.String(), "connect: "); n != 2 {
+		t.Errorf("%d lines, want one per error:\n%s", n, &out)
+	}
 }

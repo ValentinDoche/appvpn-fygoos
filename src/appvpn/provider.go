@@ -66,25 +66,12 @@ type City struct {
 type Provider interface {
 	// Verify checks the credentials, without connecting.
 	Verify(ctx context.Context, c Credentials) error
-	// Tunnel is the first of Tunnels, with avoid as the only failed server.
-	Tunnel(ctx context.Context, c Credentials, loc Location, avoid string) (TunnelConfig, error)
-	// Countries lists the locations; nil when the provider has no choice.
-	Countries(ctx context.Context) ([]Country, error)
-}
-
-// candidateProvider is a Provider that gives several servers to try in one
-// request.
-type candidateProvider interface {
-	Provider
 	// Tunnels returns the servers to try at loc, best first: at least one, at
 	// most maxCandidates. The servers named in failed come last, never left out.
 	Tunnels(ctx context.Context, c Credentials, loc Location, failed []string) ([]TunnelConfig, error)
+	// Countries lists the locations; nil when the provider has no choice.
+	Countries(ctx context.Context) ([]Country, error)
 }
-
-var (
-	_ candidateProvider = (*nordVPN)(nil)
-	_ candidateProvider = wireGuardFile{}
-)
 
 // maxCandidates is how many servers one connection attempt may try.
 const maxCandidates = 3
@@ -103,14 +90,6 @@ func orderCandidates(servers []TunnelConfig, failed []string) []TunnelConfig {
 		}
 	}
 	return append(res, last...)
-}
-
-// firstTunnel is the first candidate of an answer of Tunnels.
-func firstTunnel(list []TunnelConfig, err error) (TunnelConfig, error) {
-	if err != nil {
-		return TunnelConfig{}, err
-	}
-	return list[0], nil
 }
 
 // maxRetryAfter caps the delay a provider may ask for.

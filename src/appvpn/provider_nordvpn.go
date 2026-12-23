@@ -271,7 +271,3 @@ func (n *nordVPN) Tunnels(ctx context.Context, c Credentials, loc Location, fail
 	list = orderCandidates(list, failed)
 	return list[:min(len(list), maxCandidates)], nil
 }
-
-func (n *nordVPN) Tunnel(ctx context.Context, c Credentials, loc Location, avoid string) (TunnelConfig, error) {
-	return firstTunnel(n.Tunnels(ctx, c, loc, []string{avoid}))
-}

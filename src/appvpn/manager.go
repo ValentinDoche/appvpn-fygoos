@@ -37,6 +37,7 @@ type Options struct {
 type Status struct {
 	State     string    `json:"state"`
 	Error     string    `json:"error,omitempty"`
+	RetryAt   time.Time `json:"retryAt,omitzero"`  // next connection, in StateError
 	Attempt   int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
 	Server    string    `json:"server,omitempty"`  // while connecting: the one tried now
 	Country   string    `json:"country,omitempty"`
@@ -76,9 +77,10 @@ type Manager struct {
 	// cancelAttempt ends the attempt that is running, nil when there is none.
 	// Until then the tunnel is in its hands.
 	cancelAttempt context.CancelFunc
-	attempts      int    // since the last success
-	avoid         string // server that just failed
-	retryAt       time.Time
+	attempts      int      // since the last success
+	failed        []string // servers that failed since the last success: tried last
+	backoff       backoff
+	connectErr    string // last connection error logged
 }
 
 // New loads the saved config. When it cannot be read (ErrConfigUnreadable)
@@ -264,14 +266,16 @@ func userMessage(err error) string {
 	case errors.Is(err, ErrBadCredentials):
 		return "The provider refused your sign-in. Disconnect and sign in again."
 	case errors.Is(err, ErrProviderDown):
-		return "Cannot reach the provider. Retrying in a minute."
+		return "Cannot reach the provider."
+	case errors.Is(err, ErrRateLimited):
+		return "The provider asks to wait before the next connection."
 	case errors.Is(err, ErrNoServer):
 		return "No server available there. Pick another location."
 	case errors.Is(err, errNoHandshake):
-		return "The VPN server does not answer. Retrying in a minute."
+		return "The VPN server does not answer."
 	case errors.Is(err, ErrInvalidWireGuard):
 		return "The WireGuard file can't be used. Disconnect and choose another one."
 	default:
-		return "The tunnel could not start. Retrying in a minute."
+		return "The tunnel could not start."
 	}
 }

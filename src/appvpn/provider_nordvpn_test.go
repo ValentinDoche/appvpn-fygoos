@@ -65,10 +65,11 @@ func fakeNord(t *testing.T) *nordVPN {
 }
 
 func TestNordVPNTakesTheFirstOnlineRecommendationInTheCity(t *testing.T) {
-	tc, err := fakeNord(t).Tunnel(context.Background(), Credentials{Token: "good"}, Location{Country: "fr", City: "paris"}, "")
+	list, err := fakeNord(t).Tunnels(context.Background(), Credentials{Token: "good"}, Location{Country: "fr", City: "paris"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	tc := list[0]
 	if tc.Server != "fr1.example" || tc.Endpoint.String() != "198.51.100.1:51820" {
 		t.Errorf("server %s %s, want fr1 (fr3 is offline)", tc.Server, tc.Endpoint)
 	}
@@ -78,12 +79,12 @@ func TestNordVPNTakesTheFirstOnlineRecommendationInTheCity(t *testing.T) {
 }
 
 func TestNordVPNAvoidsTheServerThatJustFailed(t *testing.T) {
-	tc, err := fakeNord(t).Tunnel(context.Background(), Credentials{Token: "good"}, Location{Country: "FR"}, "fr1.example")
+	list, err := fakeNord(t).Tunnels(context.Background(), Credentials{Token: "good"}, Location{Country: "FR"}, []string{"fr1.example"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tc.Server != "fr2.example" {
-		t.Errorf("server %s, want fr2", tc.Server)
+	if list[0].Server != "fr2.example" {
+		t.Errorf("server %s, want fr2", list[0].Server)
 	}
 }
 
@@ -121,10 +122,6 @@ func TestNordVPNGivesTheOnlyServerOfACityAgainAfterItFailed(t *testing.T) {
 	list, err := n.Tunnels(context.Background(), Credentials{Token: "good"}, paris, []string{"fr1.example"})
 	if err != nil || !slices.Equal(serverNames(list), []string{"fr1.example"}) {
 		t.Errorf("candidates %v, err %v, want fr1 again", serverNames(list), err)
-	}
-	tc, err := n.Tunnel(context.Background(), Credentials{Token: "good"}, paris, "fr1.example")
-	if err != nil || tc.Server != "fr1.example" {
-		t.Errorf("Tunnel: server %q, err %v, want fr1 again", tc.Server, err)
 	}
 }
 
@@ -287,14 +284,14 @@ func TestNordVPNReportsARefusedToken(t *testing.T) {
 }
 
 func TestNordVPNReportsAnUnknownCity(t *testing.T) {
-	_, err := fakeNord(t).Tunnel(context.Background(), Credentials{Token: "good"}, Location{Country: "FR", City: "Lyon"}, "")
+	_, err := fakeNord(t).Tunnels(context.Background(), Credentials{Token: "good"}, Location{Country: "FR", City: "Lyon"}, nil)
 	if !errors.Is(err, ErrNoServer) {
 		t.Errorf("err = %v, want ErrNoServer", err)
 	}
 }
 
 func TestNordVPNReportsAnUnknownCountry(t *testing.T) {
-	_, err := fakeNord(t).Tunnel(context.Background(), Credentials{Token: "good"}, Location{Country: "ZZ"}, "")
+	_, err := fakeNord(t).Tunnels(context.Background(), Credentials{Token: "good"}, Location{Country: "ZZ"}, nil)
 	if !errors.Is(err, ErrNoServer) {
 		t.Errorf("err = %v, want ErrNoServer", err)
 	}

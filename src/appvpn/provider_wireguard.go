@@ -60,10 +60,6 @@ func (w wireGuardFile) Tunnels(ctx context.Context, c Credentials, _ Location, _
 	return []TunnelConfig{tc}, nil
 }
 
-func (w wireGuardFile) Tunnel(ctx context.Context, c Credentials, loc Location, _ string) (TunnelConfig, error) {
-	return firstTunnel(w.Tunnels(ctx, c, loc, nil))
-}
-
 // parseWireGuard reads [Interface] PrivateKey, Address, DNS, MTU and [Peer]
 // PublicKey, PresharedKey, Endpoint. App VPN does the routing itself, so
 // AllowedIPs and the prefix length of Address are ignored: "/24" would send

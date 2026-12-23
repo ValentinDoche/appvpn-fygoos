@@ -52,6 +52,8 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 		m.mu.Unlock()
 		return err
 	}
+	m.startOverLocked()
+	m.failed = nil
 	m.resolveAppsLocked()
 	m.applyRulesLocked() // a failure is shown by the state, and retried
 	m.mu.Unlock()
@@ -72,7 +74,8 @@ func (m *Manager) SignOut() error {
 		return err
 	}
 	m.endAttemptLocked()
-	m.attempts = 0
+	m.startOverLocked()
+	m.failed = nil
 	m.status, m.leak = Status{State: StateDisconnected}, nil
 	err := m.applyRulesLocked()
 	m.tunnelDownLocked()
@@ -92,6 +95,9 @@ func (m *Manager) SetLocation(loc Location) error {
 	cfg := m.cfg
 	cfg.Country, cfg.City = loc.Country, loc.City
 	err := m.saveLocked(cfg)
+	if err == nil {
+		m.startOverLocked()
+	}
 	m.mu.Unlock()
 	if err != nil {
 		return err
@@ -103,7 +109,8 @@ func (m *Manager) SetLocation(loc Location) error {
 // Reconnect restarts the tunnel on a new server.
 func (m *Manager) Reconnect() {
 	m.mu.Lock()
-	m.avoid = m.status.Server
+	m.startOverLocked()
+	m.serverFailedLocked(m.status.Server)
 	m.mu.Unlock()
 	m.connect()
 }

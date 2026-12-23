@@ -35,28 +35,35 @@ func TestMain(m *testing.M) {
 	case "ask":
 		fmt.Print(ask(os.Args[1], os.Args[2]))
 	case "flood":
-		// Send for the given time; count the answers.
+		// Send for the given time; count the answers from home.
 		d, _ := time.ParseDuration(os.Args[2])
 		conn, err := net.ListenPacket("udp4", ":0")
 		if err != nil {
 			panic(err)
 		}
+		counted := make(chan int)
+		go func() {
+			answers := 0
+			for buf := make([]byte, 16); ; {
+				n, _, err := conn.ReadFrom(buf)
+				var ne net.Error
+				if errors.As(err, &ne) && ne.Timeout() {
+					counted <- answers
+					return
+				}
+				if err == nil && string(buf[:n]) == "home" {
+					answers++
+				}
+			}
+		}()
 		dst, _ := net.ResolveUDPAddr("udp4", os.Args[1])
 		sent := 0
 		for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(200 * time.Microsecond) {
 			conn.WriteTo([]byte("x"), dst)
 			sent++
 		}
-		answers := 0
 		conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-		for buf := make([]byte, 16); ; answers++ {
-			if _, _, err := conn.ReadFrom(buf); err != nil {
-				var ne net.Error
-				if errors.As(err, &ne) && ne.Timeout() {
-					break
-				}
-			}
-		}
+		answers := <-counted
 		fmt.Print(sent > 100, answers)
 	default:
 		os.Exit(m.Run())
@@ -141,6 +148,14 @@ func helper(mode string, prefix []string, uid int, args ...string) *exec.Cmd {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL,
 		Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(uid)}}
 	return cmd
+}
+
+// flood sends packets as uid in the background; its result is "true 0" when
+// enough were sent and the home network answered none.
+func flood(uid int, addr, duration string) chan string {
+	cmd, done := helper("flood", nil, uid, addr, duration), make(chan string, 1)
+	go func() { out, _ := cmd.Output(); done <- string(out) }()
+	return done
 }
 
 type lab struct {
@@ -311,12 +326,7 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	// unreachable routes are removed to test the firewall alone.
 	removeBarrier(appsTable)
 	removeBarrier(dnsTable)
-	flood := func(uid int) chan string {
-		cmd, done := helper("flood", nil, uid, "1.1.1.1:80", "8s"), make(chan string, 1)
-		go func() { out, _ := cmd.Output(); done <- string(out) }()
-		return done
-	}
-	app, other := flood(appUID), flood(otherUID)
+	app, other := flood(appUID, "1.1.1.1:80", "8s"), flood(otherUID, "1.1.1.1:80", "8s")
 	applied := 0
 	for out := ""; out == ""; {
 		select {
@@ -520,4 +530,64 @@ func TestNetnsTheManagerRepairsAWireGuardTunnel(t *testing.T) {
 	}
 	m.Stop()
 	l.expect("stopped", appUID, "tcp4", "1.1.1.1:80", "blocked")
+}
+
+func TestNetnsNoPacketLeavesByTheHomeConnectionWhateverHappensToTheTunnel(t *testing.T) {
+	l := newLab(t)
+	good := l.wireGuardServer(51998)
+	silent := good
+	silent.Server, silent.Endpoint = "silent", netip.MustParseAddrPort("127.0.0.1:9")
+	m, net := fakeManager(t, oneApp())
+	m.net = kernel{}
+	net.servers = []TunnelConfig{silent}
+	connecting := func(when string) {
+		t.Helper()
+		time.Sleep(300 * time.Millisecond)
+		m.tick(time.Now(), true)
+		expectState(t, when, m, StateConnecting)
+	}
+	answer := func(tc TunnelConfig) { net.change(func() { net.servers = []TunnelConfig{tc} }) }
+
+	m.mu.Lock()
+	err := m.applyRulesLocked()
+	m.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	web, dns := flood(appUID, "1.1.1.1:80", "12s"), flood(appUID, "192.168.1.1:53", "12s")
+	other := flood(otherUID, "1.1.1.1:80", "12s")
+	m.connect()
+	connecting("silent server")
+	l.sh("ip link set appvpn0 down; ip link set appvpn0 up")
+	connecting("interface down and up during the wait")
+	m.Reconnect()
+	connecting("reconnection during the wait")
+	answer(good)
+	if err := m.SetLocation(Location{Country: "CH"}); err != nil {
+		t.Fatal(err)
+	}
+	m.wg.Wait()
+	expectState(t, "good server", m, StateConnected)
+	l.expect("good server", appUID, "tcp4", "1.1.1.1:80", "tunnel")
+	l.sh("ip link set appvpn0 down")
+	m.tick(time.Now(), true) // repaired
+	time.Sleep(200 * time.Millisecond)
+	m.tick(time.Now(), true)
+	expectState(t, "repaired", m, StateConnected)
+	l.sh("ip link del appvpn0")
+	if !m.tick(time.Now(), false) {
+		t.Error("the lost interface is not replaced")
+	}
+	answer(silent)
+	m.connect()
+	connecting("silent server after a good one")
+	m.Stop()
+	for name, c := range map[string]chan string{"web": web, "DNS": dns} {
+		if out := <-c; out != "true 0" {
+			t.Errorf("%s: enough packets sent, answers from home: %s", name, out)
+		}
+	}
+	if out := <-other; !strings.HasPrefix(out, "true ") || out == "true 0" {
+		t.Errorf("an app without the VPN gets no answer either: %s", out)
+	}
 }
