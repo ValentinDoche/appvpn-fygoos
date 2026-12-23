@@ -183,3 +183,17 @@ test("a change answered with something else is an error", async () => {
   assert.equal(await change, false);
   assert.equal(store.ui.error, "App VPN is not responding. Try again.");
 });
+
+test("a state older than 10 s is not trusted, even when no read failed yet", async (t) => {
+  const { store, requests, seen, answer, pass } = drawn(t);
+  store.start();
+  await answer(200, state({ n: 1 }));
+  for (let s = 0; s < 9.5; s += 0.5) await pass(500); // the second read hangs
+  assert.deepEqual([seen.stale, requests.length], [false, 2]);
+  await pass(500);
+  assert.equal(seen.stale, true);
+  for (let s = 0; s < 4; s += 0.5) await pass(500); // a failed read does not make it trusted again
+  assert.deepEqual([seen.stale, requests.length], [true, 3]);
+  await answer(200, state({ n: 2 }));
+  assert.deepEqual(seen, { n: 2, stale: false, loadFailed: false });
+});

@@ -5,6 +5,7 @@ const EVERY = 2000; // between two reads of the state
 const READ_TIMEOUT = 8000;
 const CHANGE_TIMEOUT = 90000; // a leak test takes up to 40 s, a reconnection may ask the provider for a minute
 const STALE_AFTER = 3; // reads failed in a row
+const MAX_AGE = 10000; // of the state, however few reads failed: each may wait for its timeout
 
 // createStore returns the store. changed draws the window: it is called after
 // each change of state or ui, and may throw.
@@ -88,6 +89,12 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
     store.state = state;
   }
 
+  function checkAge() {
+    if (!store.state || ui.stale || Date.now() - ui.updatedAt < MAX_AGE) return;
+    ui.stale = true;
+    show();
+  }
+
   // refresh reads the state now, instead of the read in progress if any.
   async function refresh() {
     clearTimeout(timer);
@@ -165,6 +172,7 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
 
   function start() {
     started = true;
+    setInterval(checkAge, 500);
     return refresh();
   }
 
