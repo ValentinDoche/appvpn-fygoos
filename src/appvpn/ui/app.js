@@ -7,26 +7,28 @@ import { patch, settle, speak, tick } from "./render.js";
 import { followTheme } from "./theme.js";
 
 const app = document.getElementById("app");
-const store = createStore({ fetch: (...args) => fetch(...args), changed: render });
-const dialog = createDialog(document.getElementById("dialog"), store, render);
+const store = createStore({ fetch: (...args) => fetch(...args), changed: draw });
+const dialog = createDialog(document.getElementById("dialog"), store, store.show);
 let page = null; // shown now
 
 const ctx = {
   get state() { return store.state; },
   ui: store.ui,
   request: store.request, refresh: store.refresh, send: store.send, change: store.change,
-  render, confirm: dialog.confirm,
+  render: store.show, confirm: dialog.confirm,
   go(id) { location.hash = id; }
 };
 for (const id of Object.keys(PAGES)) store.ui[id] = PAGES[id].init();
 
-function render() {
+// draw makes all the HTML first: when that fails, the window is not half new.
+function draw() {
   const id = pageID(store.state, location.hash), opens = id !== page;
-  page = id;
   if (opens) store.ui.error = store.ui.errorCode = "";
-  patch(app, frameHTML(store.state, store.ui, id));
+  const frame = frameHTML(store.state, store.ui, id), html = mainHTML(store.state, store.ui, id);
+  page = id;
+  patch(app, frame);
   const main = document.getElementById("main");
-  patch(main, mainHTML(store.state, store.ui, id));
+  patch(main, html);
   speak(app);
   if (dialog.isOpen()) {
     tick(app);
@@ -49,9 +51,9 @@ for (const type of ["click", "input", "change", "submit", "keydown", "dragover",
 }
 // A file dropped beside the drop zone must not open in the window.
 for (const type of ["dragover", "drop"]) window.addEventListener(type, (event) => event.preventDefault());
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", store.show);
 setInterval(() => tick(app), 1000);
 
 followTheme();
-render();
+store.show();
 store.start();

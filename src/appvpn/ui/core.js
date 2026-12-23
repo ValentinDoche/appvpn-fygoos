@@ -6,8 +6,8 @@ const READ_TIMEOUT = 8000;
 const CHANGE_TIMEOUT = 90000; // a leak test takes up to 40 s, a reconnection may ask the provider for a minute
 const STALE_AFTER = 3; // reads failed in a row
 
-// createStore returns the store. changed is called after each change of state
-// or ui.
+// createStore returns the store. changed draws the window: it is called after
+// each change of state or ui, and may throw.
 export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
   const ui = {
     stale: false,      // App VPN does not answer: nothing in state can be trusted
@@ -19,8 +19,9 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
     error: "",         // of the last change, and its code
     errorCode: ""
   };
-  const store = { state: null, ui, request, refresh, send, change, start };
+  const store = { state: null, ui, request, refresh, send, change, show, start };
   let failures = 0;
+  let shown = { state: null, updatedAt: 0 }; // the last state that could be drawn
   let reading = null;        // the read in progress: one at a time
   let epoch = 0;             // changes when a POST starts or ends: a read from before says nothing
   let sent = 0, applied = 0; // POSTs, and the last one whose answer is shown
@@ -53,7 +54,33 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
     return Object.assign(new Error(text || "App VPN is not responding. Try again."), { status, code, retryAfter });
   }
 
+  // show draws the window. When a state can't be drawn, the last good one stays,
+  // as not trusted any more: never a green that nothing confirms.
+  function show() {
+    try {
+      changed();
+      shown = { state: store.state, updatedAt: ui.updatedAt };
+    } catch (e) {
+      console.error(e);
+      store.state = shown.state;
+      Object.assign(ui, { stale: true, updatedAt: shown.updatedAt, loadFailed: !shown.state });
+      try {
+        changed();
+      } catch {
+        store.state = null; // the screen that says to try again
+        ui.loadFailed = true;
+        changed();
+      }
+    }
+  }
+
+  // isState: any other answer, such as the one of a proxy, is not from App VPN.
+  function isState(answer) {
+    return !!answer && typeof answer.status === "object" && !!answer.status && Array.isArray(answer.apps);
+  }
+
   function accept(state) {
+    if (!isState(state)) throw failure();
     if (store.state && store.state.rulesFailed && !state.rulesFailed) ui.error = ui.errorCode = ""; // it was about these rules
     if (ui.errorCode === "tunnel_kept" && state.status?.state !== "connected") ui.error = ui.errorCode = ""; // no longer kept
     failures = 0;
@@ -74,26 +101,30 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
     }
     if (mine !== reading) return; // a newer read replaced this one
     reading = null;
-    if (from === epoch) {
-      if (state) {
-        accept(state);
-      } else if (error.status === 403) {
-        store.state = null;
-        ui.forbidden = true;
-      } else {
-        failures++;
-        ui.stale = failures >= STALE_AFTER;
-        ui.loadFailed = !store.state;
+    try {
+      if (from === epoch) {
+        if (isState(state)) {
+          accept(state);
+        } else if (error?.status === 403) {
+          store.state = null;
+          ui.forbidden = true;
+        } else {
+          failures++;
+          ui.stale ||= failures >= STALE_AFTER;
+          ui.loadFailed = !store.state;
+        }
+        show();
       }
-      changed();
+    } finally {
+      clearTimeout(timer);
+      if (started && !reading) timer = setTimeout(refresh, EVERY);
     }
-    if (started) timer = setTimeout(refresh, EVERY);
   }
 
   function setRunning() {
     ui.busy = running.some((p) => p !== "leaktest");
     ui.testing = running.includes("leaktest");
-    changed();
+    show();
   }
 
   // send POSTs a change and shows the state it answers. It rejects as request.
@@ -105,8 +136,8 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
     try {
       const state = await request(path, body);
       if (mine > applied) {
-        applied = mine;
         accept(state);
+        applied = mine;
       } else {
         setTimeout(refresh); // the answer to a later change is shown already
       }
@@ -126,7 +157,7 @@ export function createStore({ fetch, changed, readTimeout = READ_TIMEOUT }) {
     } catch (e) {
       ui.error = e.message;
       ui.errorCode = e.code;
-      changed();
+      show();
       refresh(); // the change may be saved all the same
       return false;
     }
