@@ -40,8 +40,8 @@ func (m *Manager) connect() {
 }
 
 // connectLocked is connect with mu held. A working tunnel stays, and stays
-// connected, until the provider gave other servers. The channel then tells
-// whether it did (ErrTunnelKept if not); nil when there is no such tunnel.
+// connected, until the provider gave other servers. The channel then tells why
+// it did not, if so: see keepTunnel. It is nil when there is no such tunnel.
 func (m *Manager) connectLocked() <-chan error {
 	if !m.cfg.signedIn() {
 		return nil
@@ -68,11 +68,13 @@ func (m *Manager) connectLocked() <-chan error {
 		defer cancel()
 		list, err := m.askProvider(ctx, cfg, failed)
 		if asked != nil {
-			if err != nil && m.keepTunnel(ctx, gen, err) {
-				asked <- fmt.Errorf("%w: %w", ErrTunnelKept, err)
-				close(asked)
-				m.checkConnection(gen) // the ones that were running are dropped
-				return
+			if err != nil {
+				if answer := m.keepTunnel(ctx, gen, err); answer != nil {
+					asked <- answer
+					close(asked)
+					m.checkConnection(gen) // the ones that were running are dropped
+					return
+				}
 			}
 			close(asked)
 		}
@@ -103,16 +105,22 @@ func (m *Manager) keepsTunnelLocked() bool {
 }
 
 // keepTunnel ends an attempt that found no server and leaves the tunnel in
-// place. False: the attempt was ended.
-func (m *Manager) keepTunnel(ctx context.Context, gen int, err error) bool {
+// place. It returns the answer: err, with ErrTunnelKept unless the tunnel was
+// lost meanwhile (the monitor then replaces it). Nil: the attempt was ended.
+func (m *Manager) keepTunnel(ctx context.Context, gen int, err error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.currentLocked(ctx, gen) {
-		return false
+		return nil
+	}
+	m.cancelAttempt, m.attempts = nil, 0
+	m.watchKeptTunnelLocked()
+	if m.status.State != StateConnected {
+		log.Printf("connect: %v", err)
+		return err
 	}
 	log.Printf("connect: %v: the current connection is kept", err)
-	m.cancelAttempt, m.attempts = nil, 0
-	return true
+	return fmt.Errorf("%w: %w", ErrTunnelKept, err)
 }
 
 // endAttemptLocked cancels the attempt that is running, if any: it changes
@@ -207,7 +215,7 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 		m.attempts++
 	}
 	m.status = Status{State: StateConnecting, Attempt: m.attempts, Server: tc.Server, Country: tc.Country, City: tc.City}
-	m.leak = nil
+	m.leak, m.leaking = nil, false
 	old := m.tunnel
 	m.tunnel = &liveTunnel{TunnelConfig: tc}
 	if old != nil && old.routed && !m.cfg.KillSwitch {
@@ -264,8 +272,13 @@ func (m *Manager) route(ctx context.Context, handshake time.Time, gen int) error
 	m.applyRulesLocked()
 	m.status = Status{State: StateConnected, Server: t.Server, Country: t.Country, City: t.City,
 		DNS: t.DNS.String(), Since: now, Handshake: handshake}
+	m.leak = nil                                    // of a test made while connecting
 	m.cancelAttempt = nil                           // done
 	m.attempts, m.connectErr, m.failed = 0, "", nil // the backoff: once it has lasted
+	m.last = &LastTunnel{Server: t.Server, Country: t.Country, City: t.City}
+	if m.cfg.Provider == ProviderWireGuard {
+		m.last.Server = ""
+	}
 	m.speed.reset(now)
 	log.Printf("connected to %s (%s)", t.Server, t.Endpoint)
 	return nil
@@ -290,8 +303,12 @@ func (m *Manager) attemptFailed(ctx context.Context, gen int, err error) {
 // retryLaterLocked removes the tunnel, shows the error and sets the time of the
 // next attempt; with mu held.
 func (m *Manager) retryLaterLocked(now time.Time, err error) {
-	m.status = Status{State: StateError, Error: userMessage(err), Attempt: m.attempts,
+	m.status = Status{State: StateError, Error: userMessage(err, m.cfg), Code: errorCode(err), Attempt: m.attempts,
 		RetryAt: now.Add(m.backoff.next(err))}
+	m.leak = nil // no verdict without its tunnel
+	if m.tunnel != nil {
+		m.leaking = false // it was about this one
+	}
 	m.tunnelDownLocked()
 	m.applyRulesLocked()
 }
@@ -303,6 +320,7 @@ func (m *Manager) tunnelLostLocked(now time.Time, err error) bool {
 	if now.Sub(m.tunnel.since) >= stableAfter {
 		m.backoff.reset()
 		m.tunnel.lost = true
+		m.leak = nil
 		return true
 	}
 	m.retryLaterLocked(now, err)

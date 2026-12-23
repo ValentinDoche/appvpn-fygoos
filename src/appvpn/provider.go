@@ -31,6 +31,8 @@ var (
 type Credentials struct {
 	Token string
 	Conf  string
+	// ConfName is the name of the file, only to show it.
+	ConfName string
 }
 
 // Location is the chosen country (code) and city; empty means any.
@@ -128,7 +130,7 @@ func parseRetryAfter(value string, now time.Time) time.Duration {
 func decodeKey(s string) ([]byte, error) {
 	k, err := base64.StdEncoding.DecodeString(strings.TrimSpace(s))
 	if err != nil || len(k) != 32 {
-		return nil, ErrInvalidWireGuard
+		return nil, errBadKey
 	}
 	return k, nil
 }

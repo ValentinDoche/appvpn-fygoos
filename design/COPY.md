@@ -76,7 +76,7 @@ The server decides the status (`protection` in `GET /api/state`). It gives the d
 | --- | --- | --- | --- | --- |
 | `protected` | Protected | shield in the banner, tick in chips | green | Protected |
 | `blocked` | Apps blocked | lock | amber | Blocked |
-| `connecting` | Apps blocked | spinner in the banner, lock in chips | amber | Blocked |
+| `connecting` | Apps blocked | spinner in the banner, lock in chips. With the kill switch off the word is `exposed`: triangle, no spinner | amber | Blocked |
 | `exposed` | Apps exposed | warning triangle | solid red banner, soft red chip | Exposed |
 | `none` | No app uses the VPN | list | neutral | Not using VPN |
 | `unknown` | Status unknown | question mark | neutral | Unknown |
@@ -89,6 +89,7 @@ What the server applies:
 - A leak found gives "Apps exposed", and "Exposed" on every chosen app that runs, even while connected. It lasts until a test passes or the VPN connects again.
 - Open IPv6 with both options off (kill switch and Block IPv6) is not a leak: the test is inconclusive and the status stays "Protected".
 - Rules that failed give "Status unknown", and "Unknown" on every chosen app that runs.
+- Apps are chosen, but the rules cover none of them (not found, or now run by Docker): "Status unknown" too, with `banner.unknown`.
 
 ### App chips
 
@@ -115,7 +116,7 @@ Icons alone never carry the meaning: the word is always there.
 | IPv6 is not blocked | warning triangle | amber | sentence and button |
 | Test not conclusive | question mark | neutral | sentence |
 | No leak at the last test, Leak at the last test, Last test not conclusive | none | neutral | sentence |
-| Not tested yet, No app to test, The test could not run | none | neutral | sentence |
+| Not tested yet, Last result no longer applies, No app to test, The test could not run | none | neutral | sentence |
 | Testing… | spinner | neutral | sentence |
 
 The rule: the card shows 4 rows or a sentence, never both, because it can't hold both. A verdict that the rows explain shows the rows. A verdict that needs a reason or an action shows the sentence. "Blocked" is the only mix: its sentence already tells what the kill switch does, so that row is dropped.
@@ -137,7 +138,7 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | action.retry | Try again | any failed load | |
 | action.killon | Turn on the kill switch | Overview and Apps banner | M: "Turn on kill switch" |
 | access.denied | Open App VPN from the FygoOS desktop, as an admin. | not-admin: full page, instead of the app | S: "... to sign in.", "... to make changes." |
-| load.failed.title | App VPN is not responding | full page, no state yet (not drawn) | S: the title and the sentence in one |
+| load.failed.title | App VPN is not responding | full page, no state yet (not drawn): the title of the page | S: the title and the sentence in one |
 | load.failed | Check that it is running in the App Center, then try again. | under the title, button "Try again" | New |
 | lost.selection | Your choice of apps was lost. Choose your apps again. Until then, the ones that used the VPN keep the same protection. | choose-again: notice on every page, link "Choose apps" except on Apps | S: "Your app selection was lost. Select your apps again in Apps: until then, the ones that used the VPN stay protected." |
 
@@ -169,6 +170,7 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | file.help | Your VPN provider gives you this file. It stays on your NAS. | wg-* | |
 | file.submit | Use this file | wg-* | S: "Connect" |
 | file.empty | Choose a WireGuard file. | wg-error-empty | |
+| file.several | You dropped several files. Drop only one. | several files dropped at once: nothing is read, a file already chosen is removed | New |
 | file.invalid | see 4, WireGuard file | wg-invalid | |
 
 Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a placeholder, the state `provider-view-only`.
@@ -183,6 +185,8 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | banner.ok | **Protected** {n} apps use the VPN in {place}. | connected, leak-* | |
 | banner.okfile | **Protected** {n} apps use the VPN. | connected, WireGuard file | New |
 | banner.okidle | **Protected** None of your chosen apps is running. | connected, no chosen app running | New |
+| banner.idleblocked | Your chosen apps will have no internet access if they start now. | blocked or connecting, no chosen app running: replaces "{n} apps have no internet access ...", after the same first sentence ("The VPN is down.", "Connecting to {place}.") | New |
+| banner.idleexposed | Your chosen apps will use your home connection if they start now. | exposed without a leak, no chosen app running: replaces "{n} apps use ..." and "{n} apps may use ...", after the same first sentence | New |
 | banner.connecting | **Apps blocked** Connecting to {place}. {n} apps have no internet access until the VPN is connected. | connecting | M: "Connecting to France, Paris… 2 apps are blocked until the VPN is ready." |
 | banner.connectingany | **Apps blocked** Connecting. {n} apps have no internet access until the VPN is connected. | connecting, place unknown | New |
 | banner.connectingfile | **Apps blocked** Connecting with your WireGuard file. {n} apps have no internet access until the VPN is connected. | connecting, WireGuard file | New |
@@ -196,10 +200,12 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | banner.none | **No app uses the VPN** Choose the apps that should use it. | no-app | M: "No app uses the VPN yet", "The VPN is connected. Choose the apps that should use it." |
 | banner.stale | **Status unknown** App VPN is not responding. The information below is from {duration} ago. | not-responding | M: "The status below may be out of date. Last update 2 min ago." |
 | banner.rules | **Status unknown** see 4, `rules_failed` | rules-failed | S: "The protection rules could not be applied. Apps may not be protected. App VPN keeps trying." |
+| banner.unknown | **Status unknown** App VPN can't protect your chosen apps now. Check that they are still installed. | `unknown` without `rulesFailed`, button "Choose apps" on Overview, no button on Apps | New |
 | banner.leakip | **Apps exposed** The leak test found that {app} shows your home IP address. | leak found | New |
 | banner.leakdns | **Apps exposed** The leak test found that the DNS requests of {app} use your home connection. | leak-found | New |
 | banner.leakipv6 | **Apps exposed** The leak test found that {app} can use IPv6 outside the VPN. | leak found although IPv6 is blocked | M: "Leak found", "qBittorrent can reach the internet over IPv6, outside the VPN." |
 | banner.leakany | **Apps exposed** The last leak test found a leak. Run the test again. | `exposed` and connected, without `leak` | New |
+| banner.leakdown | **Apps exposed** The last leak test found a leak. You can test again when the VPN is back. | `exposed`, VPN not connected, kill switch on, without `leak`: "Run again" is disabled | New |
 | banner.loading | **Loading** | loading | M: "Checking the VPN…" |
 | banner.retry | Next try in {duration}. | after the sentence, when `retryAt` is known | S: "Next try in 30 s" |
 | banner.retrynow | Trying again… | when the time is reached | |
@@ -263,6 +269,8 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | leak.oldbad | Leak at the last test | same, `leak` | New |
 | leak.oldunsure | Last test not conclusive | same, `inconclusive` | New |
 | leak.old.help | The VPN was connected then. You can test again when it is back. | with the 3 titles above and `leak.tested` ("Tested with {app}, {duration} ago"), button disabled | M: "... Test again once it is back." beside an active "Run again" |
+| leak.dropped | Last result no longer applies | rules-failed, connected, tested before, no leak shown | New |
+| leak.dropped.help | App VPN will test again when the protection is back. | with the title above | New |
 | leak.ok | No leak found | leak-passed | |
 | leak.blocked | Blocked | leak-blocked | M: "No internet, nothing leaks", then "No leak found" |
 | leak.blocked.help | {app} has no internet access while the VPN is down. | leak-blocked | New |
@@ -320,8 +328,8 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | loc.connectany | Connect to the recommended server | "Any country" chosen | S: "Connect to the fastest server" |
 | loc.loading | Loading countries… | loading | S: "Loading the countries…" |
 | loc.failed | Can't load the countries | failed | |
-| loc.failed.help | NordVPN did not answer. Your current connection is not affected. | failed, connected | Go: "Cannot load the locations from the provider." |
-| loc.failed.help2 | NordVPN did not answer. Check the internet connection of your NAS, then try again. | failed, not connected | New |
+| loc.failed.help | NordVPN did not send the list. Your current connection is not affected. | failed, connected | Go: "Cannot load the locations from the provider." |
+| loc.failed.help2 | NordVPN did not send the list. Check the internet connection of your NAS, or try again later. | failed, not connected | New |
 | loc.file.server | Server address | wireguard-file | |
 | loc.file.server.value | {address} | wireguard-file | M: "203.0.113.80, port 51820" (the API does not send the port) |
 | loc.file.ip | VPN IP address | wireguard-file | |
@@ -337,10 +345,10 @@ Removed: the 7 "Coming soon" providers of S, "Paste your access token" as a plac
 | apps.ip.vpn | {ip} | Protected | |
 | apps.ip.home | Home connection | Exposed | M: "198.51.100.7 (home)" |
 | apps.switch | {app} uses the VPN | switch, for screen readers | |
-| apps.banner.* | the banner of Overview, same words | down-blocked, down-exposed | M: "VPN is down. 2 apps are blocked until it is back.", "Not protected. 2 apps are using your home connection." |
+| apps.banner.* | the banner of Overview, same words, `banner.idleblocked` and `banner.idleexposed` included | down-blocked, down-exposed | M: "VPN is down. 2 apps are blocked until it is back.", "Not protected. 2 apps are using your home connection." |
 | apps.docker | Docker apps | with-docker | |
 | apps.docker.chip | Docker app, not supported yet | with-docker | S: "Docker, not supported" |
-| apps.again.help | This app is still protected, but your choice was lost. Turn its switch on or off. | choose-again | S: "Still protected, but your selection was lost." |
+| apps.again.help | Your choice for this app was lost. Turn its switch on to use the VPN. To stop using it, turn the switch on, then off. | choose-again. Its switch is off, so it can only be turned on. A "Remove" button is not needed in 0.4.0 | S: "Still protected, but your selection was lost." |
 | apps.missing.help | App VPN can't find this app now. Its protection stays in place. Turn its switch off if you uninstalled it. | choose-again, app not found | New |
 | apps.system | {n} apps with full access to the NAS can't use the VPN. | with-docker | M: "3 apps run as root and can't use the VPN." |
 | apps.empty | No app can use the VPN yet | empty | M: "No compatible app installed" |
@@ -373,7 +381,10 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.kill | Kill switch | all | |
 | set.kill.help | Blocks internet access for the apps that use the VPN when it is down. | all | M: "If the VPN drops, blocks internet access for the apps that use it."; S: "Cuts these apps off the internet if the VPN drops." |
 | set.killoff | The kill switch is off. If the VPN drops, the apps that use it will use your home connection. | kill-switch-off, connected | M: "... your apps will use your home connection." |
-| set.killoffdown | The kill switch is off and the VPN is down. The apps that use it are on your home connection now. | kill-switch-off, not connected | New |
+| set.killoffdown | The kill switch is off and the VPN is down. The apps that use it are on your home connection now. | kill-switch-off, `error`, at least one chosen app runs | New |
+| set.killoffidle | The kill switch is off and the VPN is down. Your chosen apps will use your home connection if they start now. | kill-switch-off, `error`, no chosen app runs | New |
+| set.killoffconnecting | The VPN is connecting and the kill switch is off. The apps that use it may use your home connection. | kill-switch-off, connecting | New |
+| set.killoffnoapp | The kill switch is off. If the VPN drops, the apps you choose later will use your home connection. | kill-switch-off, no chosen app, any VPN state | New |
 | set.ipv6 | Block IPv6 | all | |
 | set.ipv6.on | Always on while the kill switch is on. | kill switch on | S: "Always on with the kill switch." |
 | set.ipv6.off | Stops the apps that use the VPN from using IPv6 outside it. | kill-switch-off | M, S: "Stops these apps from using IPv6 outside the VPN." |
@@ -406,8 +417,9 @@ Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the
 | dlg.outfile.textnone | You are signed out and the file is deleted from the NAS. | no chosen app | New |
 | dlg.out.ok | Sign out | both | |
 | dlg.kill.title | Turn off the kill switch? | kill-switch-off* | |
-| dlg.kill.text | If the VPN drops, these apps will use your home connection: | kill-switch-off | |
-| dlg.kill.list | {app}, {app}, {app} and {n} more | kill-switch-off* | |
+| dlg.kill.text | If the VPN drops, these apps will use your home connection: | kill-switch-off, 2 apps or more | |
+| dlg.kill.textone | If the VPN drops, {app} will use your home connection. | kill-switch-off, 1 app: no list under it | New |
+| dlg.kill.list | {app}, {app}, {app} and {n} more | kill-switch-off*, 2 apps or more | |
 | dlg.kill.textnone | If the VPN drops, the apps you choose later will use your home connection. | no chosen app | New |
 | dlg.kill.ok | Turn off | kill-switch-off | |
 | dlg.killdown.notice | The VPN is down. Turning off the kill switch exposes {n} apps now. For one: "... exposes 1 app now." | kill-switch-off-while-down, at least one of these apps runs | M: "The VPN is down. Turning this off exposes 2 apps now." |
@@ -436,7 +448,7 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
 | `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
 | `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |
-| `provider_down` | NordVPN | Can't reach NordVPN. Check the internet connection of your NAS. | "Cannot reach the provider. Check the NAS's internet connection.", "Cannot reach the provider." |
+| `provider_down` | NordVPN | The request to NordVPN failed. Check the internet connection of your NAS. | "Cannot reach the provider. Check the NAS's internet connection.", "Cannot reach the provider." |
 | `provider_down` | the server name of a file is not found, after sign-in | Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file. | same |
 | `provider_down` | list of countries | see 3.6, `loc.failed.help` | "Cannot load the locations from the provider." |
 | `no_server` | place known by the window | No server is available in {place}. Choose another location. | "No server available there. Pick another location." |
@@ -451,7 +463,7 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `config_unreadable` | status | Your settings could not be read. Sign in again, then choose your apps again. | "The saved settings could not be read. ..." |
 | `config_unreadable` | a change before the sign-in | Your settings could not be read. Sign in again first. | "Something went wrong: the saved settings cannot be read: sign in first" |
 | `bad_request` | not a request of this window | App VPN did not understand this request. Reload the window, then try again. | "Bad request.", "Missing X-Requested-With header." |
-| `bad_request` | app not installed | This app is no longer installed. Reload the window. | "This app is not installed." |
+| `bad_request` | app not in the list: removed, not readable, or run by the system | This app can't use the VPN now. Reload the window. | "This app is not installed." |
 | `bad_request` | Docker app | Docker apps can't use the VPN yet. Choose another app. | "Apps that run in Docker cannot use the VPN yet." |
 | `bad_request` | unknown location | This location does not exist. Choose another one. | "Unknown location." |
 | `bad_request` | unknown provider | This provider is not supported. Choose NordVPN or a WireGuard file. | "This provider is not supported yet." |
@@ -469,7 +481,7 @@ No code is sent for these: the window shows the sentence as it comes and does no
 | VPN lost | The VPN connection was lost. App VPN keeps trying. | "The tunnel was lost." |
 | VPN could not start | The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings. | "The tunnel could not start." |
 | No NordVPN key | NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again. | "This WireGuard file can't be used: ..." (wrong, there is no file) |
-| Save failed | Your change could not be saved. Check the free space of your NAS, then try again. | "Something went wrong: save settings: ..." |
+| Save failed | Your change could not be saved. The storage of your NAS may be full. Check it, then try again. | "Something went wrong: save settings: ..." |
 | Not an admin (HTTP 403) | Open App VPN from the FygoOS desktop, as an admin. | |
 | Anything else | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |
 
@@ -507,7 +519,9 @@ A file saved by an older version can still fail after the sign-in: the banner sh
 | "for a few seconds" | Never. One attempt tries up to 3 servers, 15 s each, then waits 30 s or more. With the kill switch off, the apps use the home connection meanwhile |
 | "Nothing leaks" | Never. "No leak found" needs `leak.noLeak` |
 | Blocked, on the leak card | `leak.blocked`. It is not a pass: there was no VPN to test |
-| No leak at the last test, Leak at the last test, Last test not conclusive | `leak` is empty, the VPN is not connected, and `lastLeak.verdict` says so. With the verdict `blocked`, write "Not tested yet" |
+| No leak at the last test, Leak at the last test, Last test not conclusive | `leak` is empty, the VPN is not connected, and `lastLeak.verdict` says so. `lastLeak` is only about tests made while connected; without it, write "Not tested yet" |
+| You can test when the VPN is connected | Not connected. With the kill switch off the server asks nothing then: the apps use the home connection on purpose, which is not a leak |
+| Last result no longer applies | `rulesFailed`, connected, and `lastLeak` is known or `leak.noLeak`. The server tests again by itself once the rules are in place |
 | IP address leak found | `homeIP` |
 | DNS leak found | `dnsLeak` |
 | IPv6 leak found | `ipv6` true and `ipv6Blocked` true |

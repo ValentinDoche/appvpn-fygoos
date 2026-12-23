@@ -13,8 +13,10 @@ import (
 )
 
 const (
-	configFile    = "config.json"
-	configBackup  = "config.json.bak" // same content, read when configFile is damaged
+	configFile   = "config.json"
+	configBackup = "config.json.bak" // same content, read when configFile is damaged
+	// configVersion is raised only when an older App VPN would misread the file:
+	// it then refuses it. A new optional field does not need it.
 	configVersion = 1
 )
 
@@ -34,9 +36,10 @@ type Config struct {
 	Provider string   `json:"provider"` // "" when signed out
 	Token    string   `json:"token,omitempty"`
 	Conf     string   `json:"conf,omitempty"`
-	Country  string   `json:"country"` // code, "" = recommended
-	City     string   `json:"city"`    // "" = fastest
-	Apps     []string `json:"apps"`    // appnames
+	ConfName string   `json:"confName,omitempty"` // of the WireGuard file, only to show it
+	Country  string   `json:"country"`            // code, "" = recommended
+	City     string   `json:"city"`               // "" = fastest
+	Apps     []string `json:"apps"`               // appnames
 	// AppUIDs is the last known UID of each selected app: it stays blocked
 	// while the app cannot be read. Never changed in place (copies share it).
 	AppUIDs map[string]int `json:"appUids,omitempty"`

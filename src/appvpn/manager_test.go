@@ -51,7 +51,7 @@ func TestAnUpdatedAppKeepsItsUIDAndStaysInTheList(t *testing.T) {
 	if len(list) != 1 || list[0].UID != os.Getuid() || !list[0].Missing || len(m.missing) != 1 {
 		t.Errorf("selected %+v, missing %v", list, m.missing)
 	}
-	if v := m.View(true); len(v.Apps) != 1 || !v.Apps[0].Selected || !v.Apps[0].Missing {
+	if v := m.View(); len(v.Apps) != 1 || !v.Apps[0].Selected || !v.Apps[0].Missing {
 		t.Errorf("view apps = %+v", v.Apps)
 	}
 }

@@ -26,6 +26,7 @@ type fakeNetwork struct {
 	state tunnelState
 
 	routed bool // the tables of the apps lead to the tunnel
+	reads  int  // of these routes
 	// Failures on demand of the operations of the same name.
 	repairErr, upErr, routeErr, stateErr, routedErr error
 
@@ -78,6 +79,7 @@ func (f *fakeNetwork) tunnelState() (tunnelState, error) {
 func (f *fakeNetwork) tunnelRouted() (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.reads++
 	return f.routed, f.routedErr
 }
 func (f *fakeNetwork) repairTunnel(TunnelConfig) error {
@@ -242,14 +244,14 @@ func TestAFailedApplyIsReportedAndRetriedAtTheNextSample(t *testing.T) {
 	m.mu.Lock()
 	m.applyRulesLocked()
 	m.mu.Unlock()
-	if !m.View(true).RulesFailed {
+	if !m.View().RulesFailed {
 		t.Error("the state hides the failure")
 	}
 	net.take()
 	net.fail = nil
 	m.tick(time.Now(), false)
 	expectCalls(t, "next sample", net.take(), blocked)
-	if m.View(true).RulesFailed {
+	if m.View().RulesFailed {
 		t.Error("still failed after a successful apply")
 	}
 	m.tick(time.Now(), false)
@@ -279,7 +281,7 @@ func TestRulesLeftBySigningOutAreRemovedLater(t *testing.T) {
 	if err := m.SignOut(); !errors.Is(err, ErrRulesRemain) {
 		t.Errorf("err = %v, want ErrRulesRemain", err)
 	}
-	if m.View(true).SignedIn {
+	if m.View().SignedIn {
 		t.Error("still signed in")
 	}
 	net.take()
@@ -379,7 +381,7 @@ func connected(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
 
 func expectState(t *testing.T, when string, m *Manager, want string) {
 	t.Helper()
-	if got := m.View(true).Status; got.State != want {
+	if got := m.View().Status; got.State != want {
 		t.Errorf("%s: status = %+v, want %s", when, got, want)
 	}
 }
@@ -479,7 +481,7 @@ func TestATunnelThatKeepsFailingAsksTheProviderAFewTimesOnly(t *testing.T) {
 							breakIt(net)
 						}
 					})
-					sawError = sawError || m.View(true).Status.State == StateError
+					sawError = sawError || m.View().Status.State == StateError
 				}
 				rounds := 0
 				for _, c := range net.take() {
@@ -545,7 +547,7 @@ func TestATunnelThatCannotBeSetUpIsRemovedAndRetriedLater(t *testing.T) {
 		c.fail(net)
 		round(m)
 		expectCalls(t, c.name, net.take(), c.want...)
-		if st := m.View(true).Status; st.State != StateError || st.RetryAt.IsZero() {
+		if st := m.View().Status; st.State != StateError || st.RetryAt.IsZero() {
 			t.Errorf("%s: status = %+v", c.name, st)
 		}
 	}
@@ -562,19 +564,149 @@ func TestAWorkingTunnelIsKeptWhenNoOtherServerCanBeFound(t *testing.T) {
 		if !errors.Is(err, ErrTunnelKept) || !errors.Is(err, ErrProviderDown) {
 			t.Errorf("%s: err = %v", name, err)
 		}
-		if text := actionMessage(err); text != "Cannot reach the provider. The current connection is kept." {
+		if text := actionMessage(err, oneApp()); text != "The request to NordVPN failed. Your current connection is kept." {
 			t.Errorf("%s: message %q", name, text)
 		}
 		m.wg.Wait()
 		expectCalls(t, name, net.take(), "ask provider")
 		expectState(t, name, m, StateConnected)
-		if st := m.View(true).Status; st.Server != "one" || st.PublicIP == "" || m.leak == nil {
+		if st := m.View().Status; st.Server != "one" || st.PublicIP == "" || m.leak == nil {
 			t.Errorf("%s: status = %+v, leak test %v", name, st, m.leak)
 		}
 		net.change(func() { net.state.up = false })
 		m.tick(time.Now(), false)
 		expectCalls(t, name+", then a repair", net.take(), "repair")
 	}
+}
+
+// slowProvider answers once released, as an API that takes its time.
+type slowProvider struct {
+	fakeProvider
+	release chan struct{}
+}
+
+func (p slowProvider) Tunnels(ctx context.Context, c Credentials, l Location, failed []string) ([]TunnelConfig, error) {
+	select {
+	case <-p.release:
+		return p.fakeProvider.Tunnels(ctx, c, l, failed)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
+	const home, routed = "apply [21001] kill switch false tunnel false", "apply [21001] kill switch false tunnel true"
+	for name, c := range map[string]struct {
+		lose        func(*fakeNetwork)
+		state       string
+		reads       int      // of the routes, in 20 samples
+		afterFailed []string // operations of the next sample, when no server was found
+	}{
+		"kept":              {func(*fakeNetwork) {}, StateConnected, 20, nil},
+		"unreadable":        {func(n *fakeNetwork) { n.stateErr = errors.New("netlink") }, StateConnected, 0, nil},
+		"unreadable routes": {func(n *fakeNetwork) { n.routedErr = errors.New("ip failed") }, StateConnected, 20, nil},
+		"gone":              {func(n *fakeNetwork) { n.state = tunnelState{} }, StateConnecting, 0, []string{"tunnel down", ""}},
+		"down":              {func(n *fakeNetwork) { n.state.up = false }, StateConnecting, 0, []string{"repair"}},
+		"routes lost":       {func(n *fakeNetwork) { n.routed = false }, StateConnecting, 1, nil},
+	} {
+		for _, killSwitch := range []bool{true, false} {
+			for _, found := range []bool{true, false} {
+				when := fmt.Sprintf("%s, kill switch %v, server found %v", name, killSwitch, found)
+				t.Run(when, func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) {
+						cfg := oneApp()
+						cfg.KillSwitch = killSwitch
+						m, net := connected(t, cfg)
+						release := make(chan struct{})
+						m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+						answer := make(chan error, 1)
+						go func() { answer <- m.Reconnect() }()
+						synctest.Wait()
+
+						net.change(func() { c.lose(net); net.reads = 0 })
+						gen, tunnel := m.gen, m.tunnel
+						for range 20 {
+							if m.tick(time.Now(), false) {
+								t.Errorf("%s: another reconnection", when)
+							}
+						}
+						expectState(t, when, m, c.state)
+						protection := map[bool]string{true: protectionConnecting, false: protectionExposed}[killSwitch]
+						if c.state == StateConnected {
+							protection = protectionProtected
+						}
+						expectProtection(t, when, m, protection)
+						if v := m.View(); (v.Leak == nil) != (c.state == StateConnecting) {
+							t.Errorf("%s: leak test %+v", when, v.Leak)
+						}
+						expectCalls(t, when, net.take())
+						if net.reads != c.reads {
+							t.Errorf("%s: routes read %d times", when, net.reads)
+						}
+						if m.gen != gen || m.tunnel != tunnel || m.tunnel.lost || m.cancelAttempt == nil {
+							t.Errorf("%s: the attempt or its tunnel changed", when)
+						}
+
+						net.change(func() {
+							net.stateErr, net.routedErr = nil, nil
+							if !found {
+								net.providerErr = ErrProviderDown
+							}
+						})
+						close(release)
+						err, text := <-answer, ""
+						if !found {
+							text = "The request to NordVPN failed. Check the internet connection of your NAS."
+							if c.state == StateConnected {
+								text = "The request to NordVPN failed. Your current connection is kept."
+							}
+						}
+						if (err == nil) != found || err != nil && actionMessage(err, cfg) != text {
+							t.Errorf("%s: err = %v, want %q", when, err, text)
+						}
+						m.wg.Wait()
+						down, up := blocked, inPlace
+						if !killSwitch {
+							down, up = home, routed
+						}
+						if found {
+							want := []string{"ask provider", "tunnel up one", "route", up}
+							if !killSwitch { // their own resolver meanwhile
+								want = slices.Insert(want, 1, home)
+							}
+							expectCalls(t, when, net.take(), want...)
+							expectState(t, when+", new tunnel", m, StateConnected)
+							return
+						}
+						expectCalls(t, when, net.take(), "ask provider")
+						m.tick(time.Now(), false)
+						want := slices.Clone(c.afterFailed)
+						if i := slices.Index(want, ""); i >= 0 {
+							want[i] = down
+						}
+						expectCalls(t, when+", next sample", net.take(), want...)
+						if name == "routes lost" {
+							expectState(t, when+", before the repair", m, StateConnecting)
+							m.tick(time.Now(), true)
+							expectCalls(t, when+", 30 s check", net.take(), up, "repair")
+						}
+					})
+				})
+			}
+		}
+	}
+}
+
+func TestATunnelLostJustBeforeTheAnswerIsNotSaidKept(t *testing.T) {
+	m, net := connected(t, oneApp())
+	net.change(func() { net.state, net.providerErr = tunnelState{}, ErrNoServer })
+	err := m.SetLocation(Location{Country: "CH"}) // no check of the monitor meanwhile
+	if err == nil || errors.Is(err, ErrTunnelKept) || errorCode(err) != "no_server" {
+		t.Errorf("err = %v", err)
+	}
+	expectState(t, "tunnel gone", m, StateConnecting)
+	m.wg.Wait()
+	expectCalls(t, "tunnel gone", net.take(), "ask provider")
 }
 
 func TestATunnelOfAnotherAccountOrThatIsLostIsNotKept(t *testing.T) {
@@ -616,7 +748,7 @@ func TestAChangeByTheUserStartsTheDelaysAgainEvenDuringAnAttempt(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 			}
 			m.wg.Wait()
-			if st := m.View(true).Status; st.Attempt != 1 || time.Until(st.RetryAt) != 30*time.Second {
+			if st := m.View().Status; st.Attempt != 1 || time.Until(st.RetryAt) != 30*time.Second {
 				t.Errorf("%s: status = %+v, next in %s", name, st, time.Until(st.RetryAt))
 			}
 		})
@@ -683,7 +815,7 @@ func TestTheStateIsConnectedAndTheTunnelRoutedOnlyAfterAHandshake(t *testing.T) 
 		time.Sleep(10 * time.Second)
 		synctest.Wait()
 		expectState(t, "no handshake", m, StateConnecting)
-		if st := m.View(true).Status; st.Server != "one" || st.Attempt != 1 {
+		if st := m.View().Status; st.Server != "one" || st.Attempt != 1 {
 			t.Errorf("status = %+v", st)
 		}
 		expectCalls(t, "no handshake", net.take())
@@ -693,7 +825,7 @@ func TestTheStateIsConnectedAndTheTunnelRoutedOnlyAfterAHandshake(t *testing.T) 
 		m.wg.Wait()
 		expectCalls(t, "handshake", net.take(), "route", inPlace)
 		expectState(t, "handshake", m, StateConnected)
-		if st := m.View(true).Status; st.Attempt != 0 || st.PublicIP == "" {
+		if st := m.View().Status; st.Attempt != 0 || st.PublicIP == "" {
 			t.Errorf("status = %+v", st)
 		}
 	})
@@ -775,7 +907,7 @@ func TestAChangeOfLocationReplacesTheAttemptThatWaits(t *testing.T) {
 		if len(calls) != 4 || calls[1] != "tunnel up two" || calls[2] != "route" {
 			t.Errorf("calls = %q", calls)
 		}
-		if st := m.View(true).Status; st.State != StateConnected || st.Server != "two" {
+		if st := m.View().Status; st.State != StateConnected || st.Server != "two" {
 			t.Errorf("status = %+v", st)
 		}
 	})
@@ -821,7 +953,7 @@ func TestASilentServerIsReplacedByTheNextOneWithoutTouchingTheRules(t *testing.T
 		if d := time.Since(start); d != 2*handshakeWait {
 			t.Errorf("connected after %s", d)
 		}
-		if st := m.View(true).Status; st.State != StateConnected || st.Server != "three" || st.Attempt != 0 {
+		if st := m.View().Status; st.State != StateConnected || st.Server != "three" || st.Attempt != 0 {
 			t.Errorf("status = %+v", st)
 		}
 	})
@@ -832,7 +964,7 @@ func TestTheStateShowsTheServerAndTheAttempt(t *testing.T) {
 		m, _ := silentManager(t, "one", "two")
 		m.connect()
 		time.Sleep(handshakeWait + time.Second)
-		if st := m.View(true).Status; st.State != StateConnecting || st.Server != "two" || st.Attempt != 2 {
+		if st := m.View().Status; st.State != StateConnecting || st.Server != "two" || st.Attempt != 2 {
 			t.Errorf("status = %+v", st)
 		}
 	})
@@ -880,7 +1012,7 @@ func TestRetriesSlowDownAndStartAgainAfterASuccess(t *testing.T) {
 		net.providerErr = ErrProviderDown
 		for i, want := range []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 5 * time.Minute} {
 			round(m)
-			st := m.View(true).Status
+			st := m.View().Status
 			if d := time.Until(st.RetryAt); st.State != StateError || d != want || st.Attempt != i+1 {
 				t.Errorf("failure %d: %+v, next in %s, want %s", i+1, st, d, want)
 			}
@@ -893,14 +1025,14 @@ func TestRetriesSlowDownAndStartAgainAfterASuccess(t *testing.T) {
 		}
 		net.providerErr = nil
 		round(m)
-		if st := m.View(true).Status; st.State != StateConnected || !st.RetryAt.IsZero() {
+		if st := m.View().Status; st.State != StateConnected || !st.RetryAt.IsZero() {
 			t.Errorf("status = %+v", st)
 		}
 		net.change(func() { net.state = tunnelState{} })
 		if m.tick(time.Now().Add(time.Minute), false) {
 			t.Error("a tunnel that did not last is replaced at once")
 		}
-		if d := time.Until(m.View(true).Status.RetryAt); d != time.Minute+5*time.Minute {
+		if d := time.Until(m.View().Status.RetryAt); d != time.Minute+5*time.Minute {
 			t.Errorf("after a short success, next in %s", d)
 		}
 		round(m)
@@ -910,7 +1042,7 @@ func TestRetriesSlowDownAndStartAgainAfterASuccess(t *testing.T) {
 			t.Error("a tunnel that lasted is not replaced at once")
 		}
 		round(m)
-		if d := time.Until(m.View(true).Status.RetryAt); d != 30*time.Second {
+		if d := time.Until(m.View().Status.RetryAt); d != 30*time.Second {
 			t.Errorf("after a lasting success, next in %s", d)
 		}
 	})

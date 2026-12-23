@@ -1,5 +1,5 @@
 appname=appvpn
-version=0.3.0-2
+version=0.4.0-1
 display_name=App VPN
 desc=<p>Send the internet traffic of the apps you choose, such as qBittorrent or Prowlarr, through a VPN. The rest of the NAS keeps its normal connection.</p><p><br><a href="https://github.com/ValentinDoche/appvpn-fygoos">Package repository</a></p>
 source=thirdparty
@@ -12,4 +12,4 @@ desktop_uidir=ui
 desktop_applaunchname=appvpn.main
 checkport=false
 ctl_stop=true
-changelog=Features: Connected only once the VPN answers, other servers tried, DNS resolver checked by the leak test, diagnostics download. Fixes: lost tunnels are repaired, the apps stay blocked during an update of App VPN.
+changelog=Features: new window from the mockups, Settings page, status in one word with an icon, confirm dialogs, reworked contrast. Fixes: never Protected when App VPN stops answering or the tunnel is lost.

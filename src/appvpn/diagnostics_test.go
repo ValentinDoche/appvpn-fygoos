@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Canaries: planted in the settings, the state, the commands and the log.
@@ -158,6 +159,20 @@ func TestOnlyTheServersOfNordVPNAreShown(t *testing.T) {
 	}
 	if got := scrubbed(defaultConfig(), canaryHomeIP, canaryHomeIP, nord+" "+canaryHomeIP); strings.Contains(got, canaryHomeIP) {
 		t.Errorf("the home address is shown when it is also the DNS: %s", got)
+	}
+}
+
+func TestTheDiagnosticsShowTheAgeOfTheLastHandshake(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	for want, at := range map[string]time.Time{
+		"Last handshake: 1m35s ago\n": now.Add(-95 * time.Second),
+		"Last handshake: 0s ago\n":    now.Add(time.Hour), // the clock was changed
+		"Last handshake: (none)\n":    {},
+	} {
+		text := diagnostics{Handshake: ago(at, now)}.text(newScrubber(defaultConfig(), TunnelConfig{}, "", "", nil))
+		if !strings.Contains(text, want) {
+			t.Errorf("%q missing in:\n%s", want, text)
+		}
 	}
 }
 

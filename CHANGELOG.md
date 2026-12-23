@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.4.0-1
+
+Interface version: the window is redone from the mockups of `design/`.
+
+### Features
+
+- New window: a status banner on every page, a Settings page, two sign-in choices (NordVPN, WireGuard file), light and dark. ([8dfa2b2](https://github.com/ValentinDoche/appvpn-fygoos/commit/8dfa2b2))
+- One word says what the chosen apps can do: Protected, Apps blocked, Apps exposed or Status unknown, with an icon, for the whole and for each app. ([21bd695](https://github.com/ValentinDoche/appvpn-fygoos/commit/21bd695))
+- Settings: update the token, replace the WireGuard file, sign out, kill switch, IPv6, diagnostics and version. ([f58a51b](https://github.com/ValentinDoche/appvpn-fygoos/commit/f58a51b))
+- Turning the kill switch off, signing out and replacing a file ask first, and say how many apps lose their protection. ([32852bf](https://github.com/ValentinDoche/appvpn-fygoos/commit/32852bf))
+- Location: Any country, the current place, a search with its result count, and a card for a WireGuard file. ([dfc90ca](https://github.com/ValentinDoche/appvpn-fygoos/commit/dfc90ca))
+- Every error says what happened and what to do; a WireGuard file says why it can't be used. ([e911f83](https://github.com/ValentinDoche/appvpn-fygoos/commit/e911f83))
+- Contrast of texts, buttons and edges reworked, AA in both themes. ([c8f023b](https://github.com/ValentinDoche/appvpn-fygoos/commit/c8f023b))
+- The diagnostics give the age of the last handshake. ([97ad728](https://github.com/ValentinDoche/appvpn-fygoos/commit/97ad728))
+
+### Fixes
+
+- The window stops showing Protected when App VPN no longer answers, sends something else than a state, or after 10 s without an answer. ([5caaedb](https://github.com/ValentinDoche/appvpn-fygoos/commit/5caaedb))
+- A tunnel or routes lost while a reconnection waits for the provider are told within 2 s, instead of Protected for up to 90 s. ([f1694c4](https://github.com/ValentinDoche/appvpn-fygoos/commit/f1694c4))
+- A leak test keeps no verdict once its tunnel is gone or the rules failed, and a blocked app is no longer a pass. ([a6d8767](https://github.com/ValentinDoche/appvpn-fygoos/commit/a6d8767))
+- Only the leak tests made while connected are remembered. ([bf7d2b4](https://github.com/ValentinDoche/appvpn-fygoos/commit/bf7d2b4))
+- A list of countries that failed to load is asked again only on click. ([dfc90ca](https://github.com/ValentinDoche/appvpn-fygoos/commit/dfc90ca))
+- A typed token never goes through the HTML of the page and is erased on Back, Cancel and success. ([b461f05](https://github.com/ValentinDoche/appvpn-fygoos/commit/b461f05))
+- Keyboard: the focus and the scroll position survive the refresh, dialogs give the focus back. ([8dfa2b2](https://github.com/ValentinDoche/appvpn-fygoos/commit/8dfa2b2))
+
+### Core
+
+- The window is made of ES modules, with tests of every state of the mockups. ([916612f](https://github.com/ValentinDoche/appvpn-fygoos/commit/916612f)) ([c91203d](https://github.com/ValentinDoche/appvpn-fygoos/commit/c91203d))
+- Every text of the window is in `design/COPY.md`; a test checks the sentences of the server against it. ([abadf6e](https://github.com/ValentinDoche/appvpn-fygoos/commit/abadf6e))
+
 ## 0.3.0-2
 
 Reliability version.

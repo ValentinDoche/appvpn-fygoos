@@ -74,11 +74,17 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if signedIn {
 		m.resolveAppsLocked()
 	}
-	if m.rulesErr != nil || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
-		m.applyRulesLocked()
+	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
+		if err := m.applyRulesLocked(); err == nil && failed && signedIn {
+			m.leak = nil // of a test made meanwhile
+			m.retestLocked()
+		}
 	}
 	switch {
-	case !signedIn || m.cancelAttempt != nil:
+	case !signedIn:
+		return false
+	case m.cancelAttempt != nil:
+		m.watchKeptTunnelLocked()
 		return false
 	case m.tunnel != nil:
 		if err := m.checkTunnelLocked(now, check); err != nil {
@@ -89,9 +95,32 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	return !now.Before(m.status.RetryAt)
 }
 
+// watchKeptTunnelLocked stops saying connected when the tunnel kept during an
+// attempt is gone, down or without its routes; with mu held. It only reads: the
+// tunnel is in the hands of the attempt, and the check that follows it does the
+// rest.
+func (m *Manager) watchKeptTunnelLocked() {
+	if m.status.State != StateConnected {
+		return
+	}
+	if st, err := m.net.tunnelState(); err != nil || st.exists && st.up && !m.routesLost() {
+		return
+	}
+	log.Printf("tunnel: %s or its routes were lost during a reconnection", tunnelIf)
+	m.status.State = StateConnecting
+	m.leak = nil // no verdict without its tunnel
+}
+
+// routesLost reads the routes: false when they cannot be read.
+func (m *Manager) routesLost() bool {
+	routed, err := m.net.tunnelRouted()
+	return err == nil && !routed
+}
+
 // checkTunnelLocked verifies the tunnel in place and repairs it if needed; with
 // mu held. The state is connected only while the server answers. An error: the
-// tunnel must be replaced. The routes are read only when routes is true.
+// tunnel must be replaced. The routes are repaired only when routes is
+// true.
 func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 	t := m.tunnel
 	st, err := m.net.tunnelState()
@@ -122,8 +151,11 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 		log.Printf("tunnel: %s again and again: reconnecting", broken)
 		return errTunnelLost
 	case t.repaired.IsZero():
-		if m.status.State != StateConnected {
+		// Routes lost during an attempt are put back at the next check of them:
+		// not connected until then.
+		if m.status.State != StateConnected && (routes || !m.routesLost()) {
 			m.status.State = StateConnected
+			m.leak = nil // of a test made meanwhile
 			log.Printf("tunnel: %s answers again", t.Server)
 			m.retestLocked() // the result of a test cut by the repair was dropped
 		}
@@ -148,6 +180,7 @@ func (m *Manager) repairLocked(now time.Time, reason string) error {
 	err := m.net.repairTunnel(t.TunnelConfig)
 	m.netMu.Unlock()
 	m.status.State = StateConnecting
+	m.leak = nil
 	if err != nil {
 		log.Printf("tunnel: %s, the repair failed: %v: reconnecting", reason, err)
 		return errTunnelLost

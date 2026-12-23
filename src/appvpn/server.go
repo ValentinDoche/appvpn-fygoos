@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -79,7 +80,7 @@ func uiHandler(files http.Handler) http.Handler {
 func authorized(access *Access, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := access.authorize(r); err != nil {
-			writeError(w, http.StatusForbidden, err.Error())
+			writeError(w, http.StatusForbidden, err, err.Error())
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -96,12 +97,8 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	json.NewEncoder(w).Encode(v) //nolint:errcheck // the client may be gone
 }
 
-func writeError(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, map[string]string{"error": msg})
-}
-
 func (a api) state(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, a.m.View(true))
+	writeJSON(w, http.StatusOK, a.m.View())
 }
 
 func (a api) countries(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +106,7 @@ func (a api) countries(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	list, err := a.m.Countries(ctx)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "Cannot load the locations from the provider.")
+		writeError(w, http.StatusBadGateway, err, a.m.countriesMessage())
 		return
 	}
 	if list == nil {
@@ -129,48 +126,33 @@ func (a api) diagnostics(w http.ResponseWriter, _ *http.Request) {
 	io.WriteString(w, text) //nolint:errcheck // the client may be gone
 }
 
+// refuse answers the error of an action. One that has no sentence of its own is
+// logged: the window does not show it.
+func (a api) refuse(w http.ResponseWriter, err error) {
+	text := actionMessage(err, a.m.config())
+	if text == textUnexplained || errors.Is(err, errNotSaved) {
+		log.Printf("action: %v", err)
+	}
+	writeError(w, http.StatusBadRequest, err, text)
+}
+
 // change wraps the POST actions: JSON body, answer with the new state.
 func (a api) change(action func(*http.Request, json.RawMessage) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body json.RawMessage
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&body); err != nil {
-			writeError(w, http.StatusBadRequest, "Bad request.")
+		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&body)
+		if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
+			a.refuse(w, errFileTooLarge) // nothing else is that long
+			return
+		}
+		if err != nil {
+			a.refuse(w, errBadRequest)
 			return
 		}
 		if err := action(r, body); err != nil {
-			writeError(w, http.StatusBadRequest, actionMessage(err))
+			a.refuse(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, a.m.View(true))
-	}
-}
-
-// actionMessage turns an error from a user action into a sentence.
-func actionMessage(err error) string {
-	switch {
-	case errors.Is(err, ErrTunnelKept):
-		return userMessage(err) + " The current connection is kept."
-	case errors.Is(err, ErrBadCredentials):
-		return "The provider refused these credentials."
-	case errors.Is(err, ErrRateLimited):
-		return "The provider asks to wait. Try again in a few minutes."
-	case errors.Is(err, ErrProviderDown):
-		return "Cannot reach the provider. Check the NAS's internet connection."
-	case errors.Is(err, ErrInvalidWireGuard):
-		return "This WireGuard file can't be used: " + err.Error() + "."
-	case errors.Is(err, ErrUnknownProvider):
-		return "This provider is not supported yet."
-	case errors.Is(err, ErrUnknownApp):
-		return "This app is not installed."
-	case errors.Is(err, ErrDockerApp):
-		return "Apps that run in Docker cannot use the VPN yet."
-	case errors.Is(err, ErrRulesFailed):
-		return "The change is saved, but the protection rules could not be applied. App VPN keeps trying."
-	case errors.Is(err, ErrRulesRemain):
-		return "Signed out, but some protection rules could not be removed: apps may stay blocked. App VPN keeps trying."
-	case errors.Is(err, ErrBadLocation):
-		return "Unknown location."
-	default:
-		return "Something went wrong: " + err.Error()
+		writeJSON(w, http.StatusOK, a.m.View())
 	}
 }

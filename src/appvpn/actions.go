@@ -19,6 +19,7 @@ var (
 	// The change is saved, and the periodic check applies it again.
 	ErrRulesFailed = errors.New("the network rules could not be applied")
 	ErrRulesRemain = errors.New("the network rules could not all be removed")
+	errNotSaved    = errors.New("save settings")
 )
 
 // SignIn checks the credentials, saves them, blocks the apps already selected
@@ -44,7 +45,10 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 		log.Printf("settings lost: users %v keep their rules until their apps are selected again", uids)
 		cfg.RecoveredUIDs = uids
 	}
-	cfg.Provider, cfg.Token, cfg.Conf = provider, c.Token, c.Conf
+	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName = provider, c.Token, c.Conf, ""
+	if provider == ProviderWireGuard {
+		cfg.ConfName = cleanFileName(c.ConfName)
+	}
 	if provider != ProviderNordVPN {
 		cfg.Country, cfg.City = "", ""
 	}
@@ -55,6 +59,9 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	if m.tunnel != nil && other {
 		m.tunnel.lost = true // it belongs to the old account
+	}
+	if other {
+		m.last, m.lastLeak = nil, nil
 	}
 	m.startOverLocked()
 	m.failed = nil
@@ -72,7 +79,7 @@ func (m *Manager) SignOut() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cfg := m.cfg
-	cfg.Provider, cfg.Token, cfg.Conf, cfg.RecoveredUIDs = "", "", "", nil
+	cfg.Provider, cfg.Token, cfg.Conf, cfg.ConfName, cfg.RecoveredUIDs = "", "", "", "", nil
 	// Even without the saved settings: this removes the rules, whatever they are.
 	if err := m.storeLocked(cfg); err != nil {
 		return err
@@ -81,6 +88,7 @@ func (m *Manager) SignOut() error {
 	m.startOverLocked()
 	m.failed = nil
 	m.status, m.leak = Status{State: StateDisconnected}, nil
+	m.last, m.lastLeak, m.leaking = nil, nil, false
 	err := m.applyRulesLocked()
 	m.tunnelDownLocked()
 	if err != nil {
@@ -217,6 +225,22 @@ func (m *Manager) Countries(ctx context.Context) ([]Country, error) {
 	return p.Countries(ctx)
 }
 
+// countriesMessage says that the countries could not be loaded.
+func (m *Manager) countriesMessage() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.status.State == StateConnected {
+		return "NordVPN did not send the list. Your current connection is not affected."
+	}
+	return "NordVPN did not send the list. Check the internet connection of your NAS, or try again later."
+}
+
+func (m *Manager) config() Config {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.cfg
+}
+
 // saveLocked saves and uses cfg; with mu held. Without the saved settings,
 // only a sign-in is accepted: anything else would remove the rules in place.
 func (m *Manager) saveLocked(cfg Config) error {
@@ -228,7 +252,7 @@ func (m *Manager) saveLocked(cfg Config) error {
 
 func (m *Manager) storeLocked(cfg Config) error {
 	if err := cfg.save(m.opts.StateDir); err != nil {
-		return fmt.Errorf("save settings: %w", err)
+		return fmt.Errorf("%w: %w", errNotSaved, err)
 	}
 	m.cfg, m.lost = cfg, false
 	return nil
