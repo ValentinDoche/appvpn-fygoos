@@ -43,6 +43,7 @@ func TestTheProtectionIsNeverSaidWithoutBeingCertain(t *testing.T) {
 		{"rules failed and a leak", with(func(f *protectionFacts) { f.rules, f.leaking = false, true }), "unknown", "unknown"},
 		{"no app", with(func(f *protectionFacts) { f.apps, f.users = 0, 0 }), "none", ""},
 		{"no app, rules failed", with(func(f *protectionFacts) { f.apps, f.users, f.rules = 0, 0, false }), "unknown", ""},
+		{"signed out, rules not removed", with(func(f *protectionFacts) { f.state, f.apps, f.signedOut, f.rules = StateDisconnected, 0, true, false }), "unknown", "unknown"},
 		{"apps without a known user", with(func(f *protectionFacts) { f.users = 0 }), "unknown", ""},
 	} {
 		if got := c.facts.overall(); got != c.overall {
@@ -68,6 +69,27 @@ func TestTheProtectionIsNeverSaidWithoutBeingCertain(t *testing.T) {
 			if got[0] != got[1] {
 				t.Errorf("%s, %s app: %s, want %s", c.name, kind, got[0], got[1])
 			}
+		}
+	}
+}
+
+func TestSignedOutNoAppIsSaidBlocked(t *testing.T) {
+	f := protectionFacts{state: StateDisconnected, killSwitch: true, rules: true, signedOut: true}
+	if got := f.overall(); got != protectionNone {
+		t.Errorf("overall: %s", got)
+	}
+	for kind, c := range map[string]struct {
+		app  AppView
+		want string
+	}{
+		"running":   {AppView{App: App{UID: 21001, Running: true}, Selected: true}, protectionOff},
+		"stopped":   {AppView{App: App{UID: 21001}, Selected: true}, protectionOff},
+		"missing":   {AppView{App: App{Missing: true}, Selected: true}, protectionOff},
+		"recovered": {AppView{App: App{UID: 21001, Running: true}, Recovered: true}, protectionOff},
+		"Docker":    {AppView{App: App{UID: 21001, Docker: true}, Selected: true}, protectionUnsupported},
+	} {
+		if got := f.app(c.app); got != c.want {
+			t.Errorf("%s: %s, want %s", kind, got, c.want)
 		}
 	}
 }
@@ -100,6 +122,9 @@ func TestTheProtectionFollowsTheRulesAndTheSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectProtection(t, "signed out", m, protectionNone)
+	if a := m.View().Apps; len(a) != 1 || !a[0].Selected || a[0].Protection != protectionOff {
+		t.Errorf("signed out: apps %+v", a)
+	}
 
 	dir := t.TempDir()
 	writeState(t, dir, configFile, "{")

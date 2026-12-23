@@ -22,6 +22,7 @@ type protectionFacts struct {
 	state      string // of the VPN: StateConnected...
 	killSwitch bool
 	rules      bool // the rules of the current settings are in place
+	signedOut  bool // no rule is needed
 	leaking    bool // a leak test proved a leak, and none passed since
 	apps       int  // chosen, or recovered from the rules
 	users      int  // of these apps, that the rules cover
@@ -61,7 +62,7 @@ func (f protectionFacts) app(a AppView) string {
 	switch {
 	case a.Docker:
 		return protectionUnsupported
-	case !a.Selected && !a.Recovered:
+	case !a.Selected && !a.Recovered, f.signedOut && f.rules:
 		return protectionOff
 	case a.Selected && !a.Missing && !a.Running:
 		return protectionStopped
@@ -77,7 +78,7 @@ func (m *Manager) protectionLocked() protectionFacts {
 	if m.cfg.signedIn() {
 		f.rules, f.apps = m.applied && m.rulesErr == nil, len(m.cfg.Apps)+len(m.cfg.RecoveredUIDs)
 	} else {
-		f.rules = !m.lost && m.rulesErr == nil // signed out: none is needed
+		f.signedOut, f.rules = true, !m.lost && m.rulesErr == nil
 	}
 	return f
 }
