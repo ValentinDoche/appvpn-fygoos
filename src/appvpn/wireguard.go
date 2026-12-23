@@ -208,6 +208,11 @@ func wgSet(ifname string, priv, peerPub, psk []byte, ep netip.AddrPort, fwmark u
 		return err
 	}
 	defer c.close()
+	return c.setDevice(ifname, priv, peerPub, psk, ep, fwmark)
+}
+
+// setDevice is wgSet on an open socket.
+func (c *nlConn) setDevice(ifname string, priv, peerPub, psk []byte, ep netip.AddrPort, fwmark uint32) error {
 	fam, err := c.wgFamily()
 	if err != nil {
 		return err
@@ -255,6 +260,11 @@ func wgStatus(ifname string) ([]peerStatus, error) {
 		return nil, err
 	}
 	defer c.close()
+	return c.peers(ifname)
+}
+
+// peers is wgStatus on an open socket.
+func (c *nlConn) peers(ifname string) ([]peerStatus, error) {
 	fam, err := c.wgFamily()
 	if err != nil {
 		return nil, err
