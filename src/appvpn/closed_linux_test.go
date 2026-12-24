@@ -177,6 +177,25 @@ func TestNetnsTheGuardOfTheTunnelsAddressGoesWithTheTunnel(t *testing.T) {
 	}
 }
 
+func TestNetnsTheGuardStaysWhenTheTunnelsAddressCannotBeRead(t *testing.T) {
+	l, guard := guardedLab(t)
+	fr := firewallRules{uids: []int{appUID, otherUID}, killSwitch: true, blockIPv6: true}
+	unreadable := errors.New("unreadable")
+	if err := applyRulesFor(fr, netip.Addr{}, unreadable); !errors.Is(err, unreadable) {
+		t.Errorf("err = %v, want the failed read", err)
+	}
+	if got := l.guard(); got != guard {
+		t.Errorf("guard:\n%s\nwant:\n%s", got, guard)
+	}
+	l.expect("the other rules are applied", otherUID, "tcp4", "1.1.1.1:80", "blocked")
+	if err := applyRulesFor(fr, netip.Addr{}, nil); err != nil {
+		t.Error(err)
+	}
+	if got := l.guard(); got != "" {
+		t.Errorf("no address any more, but guarded:\n%s", got)
+	}
+}
+
 func TestNetnsTheIPv6BlockHoldsByTheRoutingAloneAndReplacesTheOneOfAnOlderVersion(t *testing.T) {
 	l := newLab(t)
 	apply := func(prefixes ...string) string {

@@ -63,6 +63,7 @@ type firewallRules struct {
 
 	// Set by applyRules and applyFirewall.
 	source        netip.Addr // the tunnel's address; invalid: none to guard
+	keepSource    bool       // the address could not be read: leave its guard
 	tunnel        string     // tunnel interface
 	encryptedMark string     // mark of the tunnel's own packets
 	prefixes6     []string   // the home network's global IPv6 prefixes

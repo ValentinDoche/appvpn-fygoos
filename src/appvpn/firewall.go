@@ -17,8 +17,15 @@ import (
 // applyRules sets the firewall, then the routing. The firewall first: it
 // blocks what the routing does not send to the tunnel.
 func applyRules(fr firewallRules) error {
-	var err, err6 error
-	fr.source, err = tunnelSource()
+	source, err := tunnelSource()
+	return applyRulesFor(fr, source, err)
+}
+
+// applyRulesFor is applyRules once the tunnel's address was read. On a failure
+// (err), what guards it stays as it is: the tunnel may be up.
+func applyRulesFor(fr firewallRules, source netip.Addr, err error) error {
+	fr.source, fr.keepSource = source, err != nil
+	var err6 error
 	if !hasIPv6() {
 		return errors.Join(err, applyFirewall(fr), applyRouting(fr))
 	}
@@ -43,7 +50,11 @@ func removeRules() error {
 func applyFirewall(fr firewallRules) error {
 	fr.tunnel, fr.encryptedMark = tunnelIf, encryptedMarkStr
 	var b batch
-	if err := loadRules(chainsOf("iptables"), fr); err != nil {
+	chains4 := chainsOf("iptables")
+	if fr.keepSource {
+		chains4 = slices.DeleteFunc(chains4, func(c firewallChain) bool { return c == sourceChain })
+	}
+	if err := loadRules(chains4, fr); err != nil {
 		b.add(err)
 	} else {
 		b.add(allowLoopbackDNS())

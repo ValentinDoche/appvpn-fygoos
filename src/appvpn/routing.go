@@ -63,7 +63,7 @@ func applyRouting(fr firewallRules) error {
 			removeBarrier(table)
 		}
 	}
-	b.add(updateRules(ipv4, wantedRules(fr)))
+	b.add(updateRules(ipv4, wantedRules(fr), func(r ipRule) bool { return fr.keepSource && r.from != "" }))
 	return b.err()
 }
 
@@ -72,7 +72,7 @@ func applyRouting6(fr firewallRules) error {
 	if !fr.killSwitch {
 		return removeRouting6()
 	}
-	if err := updateRules(ipv6, wantedRules6(fr)); err != nil {
+	if err := updateRules(ipv6, wantedRules6(fr), nil); err != nil {
 		return err
 	}
 	remove("ip", ipv6, "route", "flush", "table", blockTable6) // of an older version
@@ -80,14 +80,14 @@ func applyRouting6(fr firewallRules) error {
 }
 
 func removeRouting6() error {
-	err := updateRules(ipv6, nil)
+	err := updateRules(ipv6, nil, nil)
 	remove("ip", ipv6, "route", "flush", "table", blockTable6)
 	return err
 }
 
 // removeRouting deletes our IPv4 rules and routes, and nothing else.
 func removeRouting() error {
-	err := updateRules(ipv4, nil)
+	err := updateRules(ipv4, nil, nil)
 	for _, n := range localNetworks {
 		remove("ip", "route", "del", "throw", n, "table", appsTable)
 	}
@@ -103,22 +103,22 @@ func removeBarrier(table string) {
 // updateSourceRule sets the rule of the tunnel's address, or removes it (invalid
 // address), and leaves the others as they are.
 func updateSourceRule(addr netip.Addr) error {
-	out, err := output("", "ip", ipv4, "rule", "show")
-	if err != nil {
-		return err
-	}
-	others := slices.DeleteFunc(parseRules(ipv4, out), func(r ipRule) bool { return r.from != "" })
-	return updateRules(ipv4, append(sourceRules(addr), others...))
+	return updateRules(ipv4, sourceRules(addr), func(r ipRule) bool { return r.from == "" })
 }
 
-// updateRules adds the missing rules of a family, then deletes our stale ones.
-func updateRules(family string, want []ipRule) error {
+// updateRules adds the missing rules of a family, then deletes our stale ones,
+// but for those to keep (nil: none).
+func updateRules(family string, want []ipRule, keep func(ipRule) bool) error {
 	out, err := output("", "ip", family, "rule", "show")
 	if err != nil {
 		return err
 	}
 	var b batch
-	add, del := diffRules(parseRules(family, out), want)
+	have := parseRules(family, out)
+	if keep != nil {
+		have = slices.DeleteFunc(have, keep)
+	}
+	add, del := diffRules(have, want)
 	for _, r := range add {
 		b.run("ip", r.args("add")...)
 	}
