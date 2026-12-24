@@ -99,6 +99,14 @@ test("before the first state the window shows a skeleton", () => {
   assert.deepEqual([...frameHTML(null, ui, null).matchAll(/<a href="#(\w+)"/g)].map((m) => m[1]), ["overview", "location", "apps", "settings"]);
 });
 
+// fresh-install.json is what the daemon answered with an empty folder and no app.
+test("right after an install the window offers every provider", () => {
+  const state = readState("fresh-install"), id = pageID(state, ""), html = mainHTML(state, newUI(), id);
+  assert.deepEqual([id, state.apps, state.portForward], ["signin", [], undefined]);
+  assert.deepEqual([...html.matchAll(/data-action="provider" data-id="(\w+)"/g)].map((m) => m[1]), state.providers.map((p) => p.id));
+  assert.equal(state.providers.length, 9);
+});
+
 test("a user who is not an admin sees one sentence and nothing to click", () => {
   const ui = newUI({ forbidden: true }), html = frameHTML(null, ui, null) + mainHTML(null, ui, null);
   checkHTML(html, "forbidden");

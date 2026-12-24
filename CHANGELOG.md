@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-1
 
 Provider version: Private Internet Access, Surfshark, Proton VPN, IPVanish, ExpressVPN, CyberGhost and any OpenVPN file can be used.
 
