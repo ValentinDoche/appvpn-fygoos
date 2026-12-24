@@ -50,3 +50,6 @@ jobs:
 
   network:
     uses: ./.github/workflows/network-test.yml
+
+  openvpn:
+    uses: ./.github/workflows/openvpn.yml
