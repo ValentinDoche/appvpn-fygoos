@@ -1,8 +1,8 @@
 // Settings: the account, the options, the diagnostics and the version. The
 // texts are those of design/COPY.md, 3.8.
 import {
-  changeError, esc, fieldError, fileButton, header, icon, isFile, loginInputs, logo, notice, off, providerName, readLogin, secretInput,
-  signKind, signWords, tokenHelp
+  SECRETS, badSecret, changeError, esc, fieldError, fileButton, header, icon, isFile, loginInputs, logo, notice, off, providerName, readLogin,
+  readSecret, secretInput, signKind, signWords
 } from "./parts.js";
 import { fileChosen, killSwitchOffDialog, signOutDialog } from "./dialog.js";
 
@@ -11,8 +11,8 @@ const COPIED_FOR = 3000;
 const SAME = "Your apps and location stay the same.";
 const NOT_DOWNLOADED = "The diagnostics could not be downloaded. Try again.";
 
-// refused: the provider does not take the saved token or password any more.
-const refused = (state) => state.status.code === "bad_credentials" && !!signWords(state);
+// refused: what is saved can't be used any more, or is missing.
+const refused = (state) => badSecret(state.status.code) && !!signWords(state);
 const isLogin = (state) => signKind(state) === "login";
 
 // ---------- Cards ----------
@@ -27,7 +27,7 @@ const cut = (tag, attrs, text) => `<${tag}${attrs} title="${esc(text)}">${esc(te
 
 function accountCard(state, ui) {
   const words = signWords(state), account = state.account || {};
-  if (ui.settings.editing && words) return card("account", "Account", (isLogin(state) ? loginForm : tokenForm)(state, ui, words));
+  if (ui.settings.editing && words) return card("account", "Account", (isLogin(state) ? loginForm : secretForm)(state, ui, words));
   let saved = "", change = ""; // of a kind this window does not know: only the name and "Sign out"
   if (isFile(state)) {
     [saved, change] = [account.fileName || "File saved", fileButton(ui)];
@@ -41,11 +41,12 @@ function accountCard(state, ui) {
 }
 
 // What is typed stays in the field: it is never in ui, nor in this HTML.
-function tokenForm(state, ui, words) {
-  const { saving, signError } = ui.settings, help = tokenHelp(state.provider);
-  return '<form class="field" data-action="save-credentials" novalidate><label for="new-token">New access token</label>' +
-    saveLine(ui, words, secretInput({ id: "new-token", grow: true, describedBy: [signError && "token-error", "token-help"], invalid: !!signError, checking: saving })) +
-    fieldError("token-error", signError) + `<p class="help" id="token-help">${SAME}${help ? " " + help : ""}</p></form>`;
+// A token or a key.
+function secretForm(state, ui, words) {
+  const { saving, signError } = ui.settings, kind = signKind(state), { again, help: helpOf } = SECRETS[kind], help = helpOf(state.provider);
+  return `<form class="field" data-action="save-credentials" novalidate><label for="new-${kind}">${again}</label>` +
+    saveLine(ui, words, secretInput({ id: "new-" + kind, grow: true, describedBy: [signError && kind + "-error", kind + "-help"], invalid: !!signError, checking: saving })) +
+    fieldError(kind + "-error", signError) + `<p class="help" id="${kind}-help">${SAME}${help ? " " + help : ""}</p></form>`;
 }
 
 // The username is filled in with the saved one, and can be changed: another
@@ -123,19 +124,19 @@ function focusBack(key, from = []) {
 // fieldKey is the field to go to. The username is usually right already.
 function fieldKey(ctx) {
   const { signError, at } = ctx.ui.settings;
-  if (!isLogin(ctx.state)) return "new-token";
+  if (!isLogin(ctx.state)) return "new-" + signKind(ctx.state);
   return at === "username" || !signError && !ctx.state.account.username ? "new-username" : "new-password";
 }
 
 // readNew is what to send, or { error, at } when something is missing.
 function readNew(state) {
   if (isLogin(state)) return readLogin(control("new-username").value, control("new-password").value);
-  const token = control("new-token").value.trim();
-  return token ? { body: { token } } : { error: "Paste your access token." };
+  const kind = signKind(state);
+  return readSecret(kind, control("new-" + kind).value);
 }
 
 function clearSecrets() {
-  for (const key of ["new-token", "new-password"]) {
+  for (const key of ["new-token", "new-key", "new-password"]) {
     const el = control(key);
     if (el) el.value = "";
   }
@@ -152,7 +153,7 @@ async function save(ctx) {
       clearSecrets();
       mine.editing = false;
     } catch (e) {
-      const wrong = e.code === "bad_credentials", kept = wrong && ctx.state && !refused(ctx.state) && signWords(ctx.state)?.kept;
+      const wrong = badSecret(e.code), kept = wrong && ctx.state && !refused(ctx.state) && signWords(ctx.state)?.kept;
       Object.assign(mine, { signError: e.message + (kept ? " " + kept : ""), at: wrong ? "both" : "" });
       ctx.refresh(); // without an answer, it may be saved all the same
     }
@@ -267,7 +268,7 @@ export const settings = {
       copy(el, ctx) { copy(ctx); },
       download(el, ctx) { download(ctx); }
     },
-    input: { "new-token": typing, "new-username": typing, "new-password": typing },
+    input: { "new-token": typing, "new-key": typing, "new-username": typing, "new-password": typing },
     change: {
       "replace-file": fileChosen
     },

@@ -64,6 +64,8 @@ svg { flex-shrink: 0; }
 @media (max-width: 519px) {
   .top:has(> .long) { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
   .top > .long { order: 1; flex-basis: 100%; }
+  .top { gap: var(--g-s); padding: 0 24px; }
+  .top .btn { min-width: 0; }
 }
 .content { flex-grow: 1; min-height: 0; overflow: auto; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: var(--g-l); }
 .content > * { flex-shrink: 0; }
@@ -141,6 +143,11 @@ svg { flex-shrink: 0; }
 .banner.slim { min-height: 48px; padding: 5px 12px; }
 .banner.slim .sign { width: 28px; height: 28px; }
 .banner.slim .say b { display: inline; margin-right: var(--g-s); font-size: var(--f-m); }
+/* In a narrow window the button goes under the sentence, which would have a few letters by line beside it. */
+@media (max-width: 519px) {
+  .banner { flex-wrap: wrap; }
+  .banner .say { flex: 1 1 180px; }
+}
 
 /* Overview: the banner, then the 2x2 grid of the canvas (Connection, Speed, Apps, Leak test). */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--g-l); }

@@ -79,6 +79,17 @@ test("no page speaks of a token to a user who signed in with a password", () => 
   assert.doesNotMatch(dialogHTML(signOutDialog(state)), /token/i);
 });
 
+test("no page speaks of a token nor of a password to a user who signed in with a private key or a file", () => {
+  for (const name of ["signed-in-key", "key-no-answer", "signed-in-brand-file"]) {
+    const state = readState(name), ui = newUI();
+    const all = [{}, { editing: true }, { editing: true, saving: true }].flatMap((change) => {
+      Object.assign(ui.settings, change);
+      return ["overview", "location", "apps", "settings"].map((id) => frameHTML(state, ui, id) + mainHTML(state, ui, id));
+    });
+    assert.doesNotMatch(all.join("").replaceAll('type="password"', "") + dialogHTML(signOutDialog(state)), /token|password/i, name);
+  }
+});
+
 test("before the first state the window shows a skeleton", () => {
   const ui = newUI();
   checkHTML(frameHTML(null, ui, null) + mainHTML(null, ui, null), "loading");

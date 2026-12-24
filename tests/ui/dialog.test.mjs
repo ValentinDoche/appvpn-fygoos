@@ -35,8 +35,20 @@ test("sign-out-login", () => {
   assert.equal(show(signOutDialog(withApps("signed-in-login"))), "Sign out of Private Internet Access? Your username and password are deleted from the NAS. [Sign out]");
 });
 
+test("sign-out-key", () => {
+  assert.equal(show(signOutDialog(readState("signed-in-key"))),
+    "Sign out of Surfshark? Your private key is deleted from the NAS and 3 apps will use your home connection. [Sign out]");
+  assert.equal(show(signOutDialog(withApps("signed-in-key"))), "Sign out of Surfshark? Your private key is deleted from the NAS. [Sign out]");
+});
+
+test("sign-out of the file of a brand names the brand, and says that the file is deleted", () => {
+  assert.equal(show(signOutDialog(readState("signed-in-brand-file"))),
+    "Sign out of Proton VPN? You are signed out, the file is deleted from the NAS and 3 apps will use your home connection. [Sign out]");
+  assert.match(show(replaceFileDialog(readState("signed-in-brand-file"), "new.conf")), /^Replace proton-nl\.conf\?/);
+});
+
 test("sign-out of a kind this window does not know says nothing of what is deleted", () => {
-  const state = { ...readState("connected"), account: { sign: "key" } };
+  const state = { ...readState("connected"), account: { sign: "later" } };
   assert.equal(show(signOutDialog(state)), "Sign out of NordVPN? You are signed out and 3 apps will use your home connection. [Sign out]");
   assert.equal(show(signOutDialog({ ...state, apps: [] })), "Sign out of NordVPN? You are signed out. [Sign out]");
 });

@@ -1,6 +1,6 @@
 // Location: country and city. Choosing changes nothing until Connect.
 import { fileChosen } from "./dialog.js";
-import { NONE, changeError, count, esc, fileButton, header, icon, isFile, logo, off, place, providerName } from "./parts.js";
+import { NONE, changeError, count, esc, fileButton, header, icon, isBrand, isFile, logo, off, place, providerName } from "./parts.js";
 
 const ANY = { country: "", city: "" }; // the provider chooses: a real choice, not a missing one
 const isOn = (state) => state.status.state === "connected";
@@ -74,12 +74,13 @@ const cols = (...cards) => `<div class="cols">${cards.join("")}</div>`;
 
 function fileCard(state, ui) {
   const name = state.account?.fileName, on = isOn(state);
+  const change = isBrand(state) ? `create a file for another location at ${esc(providerName(state))}, then replace this one` : "replace the file";
   return `<section class="card filecard" data-region="file"><div class="head">${logo(state.provider, providerName(state), 32)}` +
     `<div class="grow"><b>${esc(name || providerName(state))}</b>${name ? `<span class="muted">${esc(providerName(state))}</span>` : ""}</div>` +
     `${fileButton(ui)}</div>` +
     `<dl><dt>Server address</dt><dd class="num">${on && state.status.server ? esc(state.status.server) : NONE}</dd>` +
     `<dt>VPN IP address</dt><dd class="num">${on && state.status.publicIP ? esc(state.status.publicIP) : NONE}</dd></dl>` +
-    '<p class="muted">Your WireGuard file sets the location. To change it, replace the file.</p></section>';
+    `<p class="muted">Your WireGuard file sets the location. To change it, ${change}.</p></section>`;
 }
 
 function failed(state, u) {

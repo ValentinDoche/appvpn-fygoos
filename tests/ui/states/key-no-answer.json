@@ -1,0 +1,108 @@
+{
+  "version": "0.4.0-1",
+  "signedIn": true,
+  "account": {
+    "provider": "surfshark",
+    "sign": "key"
+  },
+  "protection": "blocked",
+  "last": {
+    "server": "fr-par.prod.surfshark.com",
+    "country": "France",
+    "city": "Paris"
+  },
+  "provider": "surfshark",
+  "providerName": "Surfshark",
+  "status": {
+    "state": "error",
+    "reconnecting": false,
+    "error": "The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at Surfshark, then update it.",
+    "code": "no_handshake",
+    "retryAt": "2026-12-23T14:22:00Z",
+    "attempt": 3
+  },
+  "country": "FR",
+  "city": "Paris",
+  "killSwitch": true,
+  "blockIPv6": true,
+  "ipv6Blocked": true,
+  "apps": [
+    {
+      "name": "prowlarr",
+      "title": "Prowlarr",
+      "user": "prowlarr",
+      "running": true,
+      "docker": false,
+      "selected": true,
+      "protection": "blocked"
+    },
+    {
+      "name": "qbittorrent-nox",
+      "title": "qBittorrent",
+      "user": "qbittorrent-nox",
+      "running": true,
+      "docker": false,
+      "selected": true,
+      "protection": "blocked"
+    },
+    {
+      "name": "sonarr",
+      "title": "Sonarr",
+      "user": "sonarr",
+      "running": false,
+      "docker": false,
+      "selected": true,
+      "protection": "stopped"
+    },
+    {
+      "name": "jellyfin",
+      "title": "Jellyfin",
+      "user": "jellyfin",
+      "running": true,
+      "docker": false,
+      "selected": false,
+      "protection": "off"
+    },
+    {
+      "name": "homeassistant",
+      "title": "Home Assistant",
+      "user": "homeassistant",
+      "running": true,
+      "docker": true,
+      "selected": false,
+      "protection": "unsupported"
+    }
+  ],
+  "speed": [
+    [
+      0,
+      0
+    ],
+    [
+      5200000,
+      310000
+    ],
+    [
+      11800000,
+      640000
+    ],
+    [
+      9400000,
+      520000
+    ],
+    [
+      12100000,
+      700000
+    ]
+  ],
+  "totalDown": 0,
+  "totalUp": 0,
+  "leak": null,
+  "lastLeak": {
+    "at": "2026-12-23T14:08:00Z",
+    "app": "qBittorrent",
+    "verdict": "no_leak"
+  },
+  "leakRunning": false,
+  "rulesFailed": false
+}

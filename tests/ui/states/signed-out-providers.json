@@ -5,6 +5,16 @@
   "provider": "",
   "providers": [
     {
+      "id": "protonvpn",
+      "name": "Proton VPN",
+      "sign": "file"
+    },
+    {
+      "id": "surfshark",
+      "name": "Surfshark",
+      "sign": "key"
+    },
+    {
       "id": "nordvpn",
       "name": "NordVPN",
       "sign": "token"
@@ -15,21 +25,14 @@
       "sign": "login"
     },
     {
-      "id": "wireguard",
-      "name": "WireGuard file",
+      "id": "ipvanish",
+      "name": "IPVanish",
       "sign": "file"
     },
     {
-      "id": "protonvpn",
-      "name": "Proton VPN",
-      "sign": "key",
-      "soon": true
-    },
-    {
-      "id": "surfshark",
-      "name": "Surfshark",
-      "sign": "key",
-      "soon": true
+      "id": "wireguard",
+      "name": "WireGuard file",
+      "sign": "file"
     }
   ],
   "status": {

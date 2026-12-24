@@ -9,9 +9,10 @@
 /* margin auto, not only the centring of .center: a list taller than the window scrolls from its top. */
 .providers { width: 100%; max-width: 760px; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .providers h1 { font-size: var(--f-2xl); text-align: center; }
-/* Square tiles of 140: five in a row from 828, two at 400. They wrap, they never grow with the window.
+/* Square tiles of 140: five in a row from 828, two at 400, and six in two rows of three. They wrap, they never grow with the window.
    min-height, not height: a name on three lines or a larger text makes its row taller, it is never cut. */
 .choices { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--g-m); }
+.choices:has(> :nth-child(6):last-child) { max-width: 444px; }
 .choices > li { display: flex; }
 .choice { position: relative; width: 140px; min-height: 140px; padding: 20px 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; line-height: 18px; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
 .choice b { margin-top: var(--g-m); max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }

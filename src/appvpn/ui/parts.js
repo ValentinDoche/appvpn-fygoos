@@ -87,15 +87,40 @@ export function logo(id, name, size) {
 // for a provider it does not know.
 export function providerName(state) { return state.providerName || state.provider || ""; }
 
-// Where a token is on the site of its provider, in the words of that site.
+const own = (table, id, other = "") => Object.hasOwn(table, id) ? table[id] : other;
+
+// The help of each provider, by its id: where to find what it gives, only as its
+// own site says it. "" for a provider without one.
 const TOKEN_HELP = { nordvpn: "Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token." };
-
-// tokenHelp is "" for a provider without one.
-export function tokenHelp(id) { return Object.hasOwn(TOKEN_HELP, id) ? TOKEN_HELP[id] : ""; }
-
-// The same for a username.
+const KEY_HELP = {
+  surfshark: "Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. " +
+    "Surfshark shows it only once. Paste the private key, not the public one."
+};
 const USERNAME_HELP = { pia: "It looks like p1234567, not your email address. Where to find it: the welcome email from Private Internet Access." };
-export function usernameHelp(id) { return Object.hasOwn(USERNAME_HELP, id) ? USERNAME_HELP[id] : ""; }
+export function usernameHelp(id) { return own(USERNAME_HELP, id); }
+
+// A file of any provider has a help.
+const FILE_HELP = {
+  protonvpn: "Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS.",
+  ipvanish: "IPVanish gives you this file. It stays on your NAS."
+};
+export function fileHelp(id) { return own(FILE_HELP, id, "Your VPN provider gives you this file. It stays on your NAS."); }
+
+// SECRETS are the kinds of sign-in with one secret field, by the name of the
+// field in the request, which is the kind itself.
+export const SECRETS = {
+  token: { label: "Access token", again: "New access token", empty: "Paste your access token.", help: (id) => own(TOKEN_HELP, id) },
+  key: { label: "Private key", again: "New private key", empty: "Paste your private key.", help: (id) => own(KEY_HELP, id) }
+};
+
+// readSecret is what to send, or what is missing.
+export function readSecret(kind, typed) {
+  const value = typed.trim();
+  return value ? { body: { [kind]: value } } : { error: SECRETS[kind].empty };
+}
+
+// badSecret: the error is about what the user signed in with, or typed.
+export function badSecret(code) { return code === "bad_credentials" || code === "invalid_key"; }
 
 // The words that depend on what the user signed in with (account.sign). A file
 // has its own, see isFile.
@@ -104,6 +129,12 @@ const SIGN_WORDS = {
     saved: ({ tokenEnd }) => tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
     update: "Update token", deleted: "Your token is deleted from the NAS",
     kept: "Your current token is still in use.", checking: "Checking the new token"
+  },
+  key: {
+    // Never "accepted" nor "revoked": the provider is not asked about a key.
+    saved: () => "Signed in with a private key",
+    update: "Update key", deleted: "Your private key is deleted from the NAS",
+    kept: "Your current key is still in use.", checking: "Checking the new key"
   },
   login: {
     // 0.5.0 drops both when it saves the settings: none after going back to it.
@@ -114,16 +145,21 @@ const SIGN_WORDS = {
 };
 
 // signKind is guessed for a state of 0.5.0, which has no account.sign.
-export function signKind(state) { return state.account?.sign || (isFile(state) ? "file" : "token"); }
+export function signKind(state) { return state.account?.sign || (state.provider === "wireguard" ? "file" : "token"); }
+
+// isFile: a WireGuard file, whatever the provider. isBrand: the file of a
+// provider that has a name, not of the "WireGuard file" choice.
+export function isFile(state) { return signKind(state) === "file"; }
+export function isBrand(state) { return isFile(state) && state.provider !== "wireguard"; }
 
 // signWords is undefined for a file, and for a kind that this window has no
 // form for: nothing can be updated then.
 export function signWords(state) {
   const kind = signKind(state);
-  return !isFile(state) && Object.hasOwn(SIGN_WORDS, kind) ? SIGN_WORDS[kind] : undefined;
+  return Object.hasOwn(SIGN_WORDS, kind) ? SIGN_WORDS[kind] : undefined;
 }
 
-// ---------- Fields of a token or a login ----------
+// ---------- Fields of a token, a key or a login ----------
 
 // secretInput is a field whose id is also its data-key and its data-action.
 // value is for what the state has, never for what is typed. No name: a form sent
@@ -258,10 +294,10 @@ function leakFound({ status: { state }, leak, ipv6Blocked }) {
 // without more to say.
 function whyDown(state, ui) {
   const { code, error } = state.status, where = chosenPlace(state, ui);
-  if (code === "bad_credentials") {
-    const words = signWords(state);
-    return { text: error, action: words ? bannerLink("settings", words.update) : "" };
-  }
+  const words = signWords(state), update = words ? bannerLink("settings", words.update) : "";
+  if (badSecret(code)) return { text: error, action: update };
+  // A server does not answer a key that its provider no longer knows.
+  if (code === "no_handshake" && signKind(state) === "key") return { text: error, action: update };
   if (code === "no_server" && state.country) {
     return { text: where ? `No server is available in ${where}. Choose another location.` : error, action: bannerLink("location", "Change location") };
   }
@@ -391,4 +427,3 @@ export function countdown(t) { return time("until", t); }
 
 // place is "France, Paris", "" when not known.
 export function place({ country, city } = {}) { return [country, city].filter(Boolean).join(", "); }
-export function isFile(state) { return state.provider === "wireguard"; }

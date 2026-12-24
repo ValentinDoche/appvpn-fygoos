@@ -58,10 +58,16 @@ test("the texts of the page are those of COPY.md", () => {
     offConnecting: setup("connecting-exposed"), offNoApp: setup("no-app", { change: { killSwitch: false } }),
     offIdle: setup("exposed", { change: { apps: readState("exposed").apps.map((a) => ({ ...a, running: false })) } }),
     noName: setup("wireguard", { change: { account: { provider: "wireguard" } } }),
+    key: setup("signed-in-key"), brand: setup("signed-in-brand-file"),
     login: setup("signed-in-login"), loginLost: setup("signed-in-login", { change: { account: { sign: "login" } } })
   };
   for (const change of [{ editing: true }, { editing: true, saving: true }, { editing: true, signError: "Enter your username.", at: "username" }, { editing: true, signError: "Enter your password.", at: "password" }]) {
     const ctx = cases["login " + JSON.stringify(change)] = setup("signed-in-login");
+    Object.assign(ctx.ui.settings, change);
+    ctx.render();
+  }
+  for (const change of [{ editing: true }, { editing: true, saving: true }, { editing: true, signError: "Paste your private key." }]) {
+    const ctx = cases["key " + JSON.stringify(change)] = setup("signed-in-key");
     Object.assign(ctx.ui.settings, change);
     ctx.render();
   }
@@ -73,7 +79,7 @@ test("the texts of the page are those of COPY.md", () => {
   for (const [name, ctx] of Object.entries(cases)) {
     for (const [, raw] of ctx.html.replace(/<svg.*?<\/svg>/g, "").matchAll(/>([^<]+)</g)) {
       const text = raw.replace(/&#39;/g, "'");
-      if (["NordVPN", "Private Internet Access", "WireGuard file", "office-fr.conf", "App VPN 0.4.0-1", "Settings"].includes(text) || /^Token ending in \w{4}$|^Signed in as p\d{7}$/.test(text)) continue;
+      if (["NordVPN", "Private Internet Access", "WireGuard file", "office-fr.conf", "Surfshark", "Proton VPN", "proton-nl.conf", "App VPN 0.4.0-1", "Settings"].includes(text) || /^Token ending in \w{4}$|^Signed in as p\d{7}$/.test(text)) continue;
       assert.ok(known(text), `${name}: "${text}" is not in COPY.md`);
     }
   }
@@ -271,8 +277,80 @@ test("a password that is refused later opens the form, and is not said to be in 
   assert.doesNotMatch(input(lost, "new-username"), / value=/);
 });
 
+const KEY = "typed-key-not-a-real-one";
+// setupKey is setup with a private key, and saveKey what a user types and saves.
+function setupKey(options, name = "signed-in-key") {
+  const ctx = setup(name, options);
+  ctx.saveKey = (value) => {
+    ctx.field("new-key").value = value;
+    settings.on.submit["save-credentials"]({}, ctx);
+    return settled();
+  };
+  return ctx;
+}
+
+test("a private key: the card, then a form that sends the key and never shows it", async () => {
+  const ctx = setupKey();
+  assert.match(ctx.html, /<b title="Surfshark">Surfshark<\/b><span class="muted small" title="Signed in with a private key">Signed in with a private key<\/span>.*>Update key<\/button>/);
+  ctx.click("update-credentials");
+  assert.match(ctx.html, /<label for="new-key">New private key<\/label>/);
+  assert.match(input(ctx, "new-key"), /type="password" autocomplete="off".*aria-describedby="key-help"/);
+  assert.match(plain(ctx.html), /Your apps and location stay the same\. Where to create it: your Surfshark account ›/);
+  assert.doesNotMatch(ctx.html, / name=| value=/);
+  assert.ok(ctx.field("new-key").focused);
+
+  await ctx.saveKey(" \n");
+  assert.match(ctx.html, /id="key-error".*Paste your private key\./);
+  assert.match(input(ctx, "new-key"), /aria-describedby="key-error key-help" aria-invalid="true"/);
+  assert.deepEqual(ctx.calls, []);
+  settings.on.input["new-key"]({}, ctx);
+  assert.doesNotMatch(ctx.html, /Paste your private key\./);
+
+  let during = "";
+  const render = ctx.render;
+  ctx.render = () => { render(); during ||= ctx.html; };
+  await ctx.saveKey(` ${KEY}\n`);
+  assert.match(during, /readonly>.*data-live="polite">Checking the new key</);
+  assert.deepEqual(ctx.calls, [["signin", { provider: "surfshark", key: KEY }]]);
+  assert.equal(ctx.field("new-key").value, "");
+  assert.match(ctx.html, /Signed in with a private key/);
+  assert.doesNotMatch(during + ctx.html + JSON.stringify(ctx.ui), new RegExp(KEY));
+});
+
+test("a private key of the wrong form is said under the field, and the current one stays in use", async () => {
+  const wrong = "This is not a WireGuard private key. Copy it again from Surfshark.";
+  const ctx = setupKey({ fail: failure(wrong, "invalid_key") });
+  ctx.click("update-credentials");
+  await ctx.saveKey(KEY);
+  assert.ok(plain(ctx.html).includes(wrong + " Your current key is still in use."));
+  assert.equal(ctx.field("new-key").value, KEY);
+  assert.doesNotMatch(ctx.html + JSON.stringify(ctx.ui), new RegExp(KEY));
+  ctx.click("cancel-credentials");
+  assert.equal(ctx.field("new-key").value, "");
+});
+
+test("a private key that is missing opens the form, and is not said to be in use", async () => {
+  for (const code of ["bad_credentials", "invalid_key"]) {
+    const ctx = setupKey({ change: { status: { state: "error", code, error: "Missing." } }, fail: failure("Wrong.", "invalid_key") });
+    settings.enter(ctx);
+    assert.ok(ctx.field("new-key").focused, code);
+    await ctx.saveKey(KEY);
+    assert.match(ctx.html, /Wrong\./);
+    assert.doesNotMatch(ctx.html, /still in use/);
+  }
+});
+
+test("the file of a brand: its name, and Replace file sends the brand", async () => {
+  const ctx = setup("signed-in-brand-file");
+  assert.match(ctx.html, /<b title="Proton VPN">Proton VPN<\/b><span class="muted small" title="proton-nl\.conf">proton-nl\.conf<\/span>/);
+  assert.doesNotMatch(ctx.html, /update-credentials/);
+  ctx.pick(file());
+  await ctx.dialog.run();
+  assert.deepEqual(ctx.calls, [["signin", { provider: "protonvpn", conf: CONF, confName: "office-nl.conf" }]]);
+});
+
 test("a kind of sign-in this window does not know has its name and Sign out", () => {
-  const ctx = setup("signed-in-login", { change: { account: { sign: "key" }, status: { state: "error", code: "bad_credentials" } } });
+  const ctx = setup("signed-in-login", { change: { account: { sign: "later" }, status: { state: "error", code: "bad_credentials" } } });
   settings.enter(ctx);
   const account = ctx.html.match(/data-region="account">(.*?)<\/section>/)[1];
   assert.equal(plain(account), "AccountPrivate Internet AccessSign out");

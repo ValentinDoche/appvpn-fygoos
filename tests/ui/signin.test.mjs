@@ -11,12 +11,13 @@ import { readState } from "./states.mjs";
 const TOKEN = "mock-token-not-a-real-one-0000", CONF = "[Interface]\nPrivateKey = mock-key\n";
 const confFile = (size) => new File([size ? "x".repeat(size) : CONF], "office-fr.conf");
 const LOGIN = { username: "p7654321", password: "  mock pass&word+é " };
-const { providers } = readState("signed-out-login"), known = (id) => providers.find((p) => p.id === id);
+const { providers } = readState("signed-out-providers"), known = (id) => providers.find((p) => p.id === id);
 const html = (my, list = providers) => signin.render({ providers: list }, { signin: { ...signin.init(), ...my } });
 const words = (h) => h.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|");
 const nord = (my) => html({ provider: known("nordvpn"), ...my });
 const pia = (my) => html({ provider: known("pia"), ...my });
 const wg = (my) => html({ provider: known("wireguard"), ...my });
+const shark = (my) => html({ provider: known("surfshark"), ...my });
 const tag = (h, id) => h.match(new RegExp(`<input[^>]* id="${id}"[^>]*>`))[0];
 
 const tiles = (h) => [...h.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]);
@@ -24,7 +25,7 @@ const names = (h) => tiles(h).map((tile) => tile.match(/<b>(.*?)<\/b>/)[1]);
 
 test("provider: a logo and a name by tile, and no sentence", () => {
   const h = html({});
-  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|NordVPN\|Private Internet Access\|WireGuard file\|Proton VPN\|, not available yet\|Soon\|Surfshark\|, not available yet\|Soon\|$/);
+  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|Proton VPN\|Surfshark\|NordVPN\|Private Internet Access\|IP\|IPVanish\|WireGuard file\|$/);
   assert.match(h, /<h1 id="providers-title">.*<ul class="choices" role="list" aria-labelledby="providers-title">/);
   tiles(h).forEach((tile, i) => assert.ok(tile.includes(mark(providers[i].id, 40) + "<b>"), providers[i].id));
 });
@@ -36,7 +37,8 @@ test("the tiles are those of the state, in its order", () => {
 });
 
 test("only a usable provider is a control", () => {
-  const all = tiles(html({}));
+  const later = [{ id: "expressvpn", name: "ExpressVPN", sign: "file", soon: true }, { id: "cyberghost", name: "CyberGhost", sign: "login", soon: true }];
+  const all = tiles(html({}, [known("nordvpn"), known("surfshark"), known("protonvpn"), ...later]));
   assert.deepEqual(all.map((tile) => tile.startsWith("<button")), [true, true, true, false, false]);
   for (const tile of all.slice(0, 3)) {
     assert.match(tile, /^<button type="button" class="choice" data-action="provider" data-id="(\w+)" data-key="provider-\1">.*<\/button>$/);
@@ -58,7 +60,7 @@ test("the sign-in page of 0.5.0, where Private Internet Access is soon, still re
 });
 
 test("a provider the window has no form for is shown as not available", () => {
-  for (const sign of ["key", "constructor", undefined]) {
+  for (const sign of ["later", "constructor", undefined]) {
     const [tile] = tiles(html({}, [{ id: "protonvpn", name: "Proton VPN", sign }]));
     assert.match(tile, /^<div class="choice soon">.*not available yet/, sign);
   }
@@ -80,6 +82,7 @@ test("a long name is never cut, and the tiles do not stretch", () => {
     if (!selector.endsWith(".mono")) assert.doesNotMatch(rule, /text-overflow|line-clamp|nowrap|overflow: hidden|[^-]height: \d|aspect-ratio|max-height|flex-grow/, selector);
   }
   assert.match(rules.find(([s]) => s === ".choice")[1], / width: 140px; min-height: 140px;/);
+  assert.equal(rules.find(([s]) => s === ".choices:has(> :nth-child(6):last-child)")[1], " max-width: 444px; "); // two rows of three
   assert.match(tiles(html({}, [{ id: "pia", name: "A Very Long Name Of A Provider", sign: "token" }]))[0], /<b>A Very Long Name Of A Provider<\/b>/);
 });
 
@@ -133,6 +136,49 @@ test("pia-empty: both fields have a label and a help, and the browser fills in n
   for (const id of ["username", "password"]) assert.match(h, new RegExp("<label for=\"" + id + "\">.*id=\"" + id + "-help\""));
   assert.doesNotMatch(h, / name=| value=|aria-invalid|readonly|disabled/);
   assert.doesNotMatch(nord(), / name=| value=/);
+});
+
+test("surfshark-empty: one masked field, and nothing for the browser to fill in or to send", () => {
+  const h = shark();
+  assert.match(words(h), /\|Step 2 of 2: sign in\|Surfshark\|Private key\|Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair\. Surfshark shows it only once\. Paste the private key, not the public one\.\|Sign in\|$/);
+  assert.match(tag(h, "key"), /type="password" autocomplete="off" spellcheck="false".* aria-describedby="key-help"/);
+  assert.match(h, /<label for="key">/);
+  assert.equal(h.match(/<input/g).length, 1);
+  assert.doesNotMatch(h, / name=| value=|aria-invalid|readonly|disabled/);
+  assert.doesNotMatch(tag(html({ provider: { id: "other", name: "Other", sign: "key" } }), "key"), /aria-describedby/);
+});
+
+test("surfshark-error-empty, surfshark-rejected and surfshark-checking", () => {
+  for (const error of ["Paste your private key.", "This is not a WireGuard private key. Copy it again from Surfshark."]) {
+    const h = shark({ error });
+    assert.match(tag(h, "key"), /aria-describedby="key-error key-help" aria-invalid="true"/);
+    assert.match(h, new RegExp(`id="key-error"[^>]*><svg.*</svg><span>${error}</span>`));
+  }
+  const checking = shark({ checking: new AbortController() });
+  assert.match(tag(checking, "key"), / readonly>/);
+  assert.match(words(checking), /\|Checking…\|$/);
+});
+
+test("the file of a brand has its name, its logo and its own help", () => {
+  const help = { protonvpn: "Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS.",
+    ipvanish: "IPVanish gives you this file. It stays on your NAS.", wireguard: "Your VPN provider gives you this file. It stays on your NAS." };
+  for (const [id, text] of Object.entries(help)) {
+    const { name } = known(id), h = html({ provider: known(id) });
+    assert.ok(h.includes(mark(id, 32) + `<h1>${name}</h1>`), id);
+    assert.ok(words(h).endsWith(`|Drop a .conf file here|Choose file|${text}|Use this file|`), id);
+    assert.match(h, /Step 2 of 2: file</);
+    assert.match(tag(h, "file"), /aria-describedby="file-help"/);
+  }
+});
+
+test("the texts of the sign-in are those of COPY.md", () => {
+  const copy = readFileSync(new URL("../../design/COPY.md", import.meta.url), "utf8");
+  const all = providers.flatMap((provider) => [html({ provider }), html({ provider, checking: new AbortController() })]).concat(html({}));
+  for (const raw of all.flatMap((h) => words(h).split("|"))) {
+    const text = raw.replace(/&#39;/g, "'").replace("your Private Internet Access account", "your {provider} account");
+    if (!text || ["App VPN", "IP"].includes(text)) continue;
+    assert.ok(copy.includes(`| ${text} |`), `"${text}" is not in COPY.md`);
+  }
 });
 
 test("a login of another provider names it, and has no help for its username", () => {
@@ -195,7 +241,7 @@ test("the name of a file is escaped", () => {
 let field, fields, focused, sent, answer, ctx;
 beforeEach(() => {
   [fields, focused, sent] = [{}, [], []];
-  for (const key of ["token", "username", "password"]) fields[key] = { value: "" };
+  for (const key of ["token", "key", "username", "password"]) fields[key] = { value: "" };
   field = fields.token;
   answer = () => Promise.resolve(readState("connected"));
   globalThis.document = {
@@ -206,7 +252,7 @@ beforeEach(() => {
     }
   };
   ctx = {
-    state: readState("signed-out-login"), ui: { signin: signin.init() }, pages: [], shown: "", refreshed: 0,
+    state: readState("signed-out-providers"), ui: { signin: signin.init() }, pages: [], shown: "", refreshed: 0,
     render() { this.shown += signin.render(this.state, this.ui); },
     async refresh() { this.refreshed++; },
     go(id) { this.pages.push(id); },
@@ -237,8 +283,8 @@ test("the field has the focus when its step opens and after an error", async () 
 });
 
 test("a tile that is not usable, or not there, opens nothing", () => {
-  ctx.state.providers.push({ id: "later", name: "Later", sign: "key" });
-  for (const id of ["protonvpn", "later", "unknown"]) pick(id);
+  ctx.state.providers.push({ id: "later", name: "Later", sign: "later" }, { id: "soon", name: "Soon", sign: "token", soon: true });
+  for (const id of ["soon", "later", "unknown"]) pick(id);
   assert.equal(ctx.ui.signin.provider, null);
   assert.deepEqual([focused, ctx.shown], [[], ""]);
 });
@@ -380,6 +426,61 @@ test("a failure that is not about the login is a notice, and marks no field", as
     assert.equal(focused.at(-1), "password");
     assert.ok(!typed());
   }
+});
+
+const PRIVATE = "mock-private-key-not-a-real-one-0000=";
+
+test("a private key is trimmed, sent, cleared, and never in ui nor in the HTML", async () => {
+  pick("surfshark");
+  await submit();
+  assert.equal(ctx.ui.signin.error, "Paste your private key.");
+  assert.deepEqual([sent, focused], [[], ["key", "key"]]);
+  fields.key.value = ` ${PRIVATE}\n`;
+  const done = submit();
+  submit(); // a second Enter
+  assert.ok(!(ctx.shown + JSON.stringify(ctx.ui)).includes(PRIVATE));
+  await done;
+  assert.deepEqual(sent, [["signin", { provider: "surfshark", key: PRIVATE }]]);
+  assert.equal(fields.key.value, "");
+  assert.deepEqual(ctx.pages, ["overview"]);
+  assert.ok(!(ctx.shown + JSON.stringify(ctx.ui)).includes(PRIVATE));
+});
+
+test("a private key of the wrong form is said under the field, any other failure in a notice", async () => {
+  for (const [code, at] of [["invalid_key", "error"], ["bad_credentials", "error"], ["provider_down", "notice"], ["", "notice"]]) {
+    pick("surfshark");
+    fields.key.value = PRIVATE;
+    refuse("The sentence.", code);
+    await submit();
+    assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.notice], at === "error" ? ["The sentence.", ""] : ["", "The sentence."], code);
+    assert.equal(fields.key.value, PRIVATE);
+    assert.equal(focused.at(-1), "key");
+    assert.ok(!(ctx.shown + JSON.stringify(ctx.ui)).includes(PRIVATE));
+    signin.on.input.key(fields.key, ctx);
+    assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.notice], ["", ""]);
+  }
+});
+
+test("Back clears the private key and drops the request", async () => {
+  pick("surfshark");
+  fields.key.value = PRIVATE;
+  answer = () => new Promise(() => {});
+  const done = submit();
+  signin.on.click.back({}, ctx);
+  await done;
+  assert.equal(fields.key.value, "");
+  assert.deepEqual([ctx.ui.signin, ctx.pages], [signin.init(), []]);
+});
+
+test("the file of a brand is sent with the id of the brand", async () => {
+  for (const id of ["protonvpn", "ipvanish"]) {
+    signin.enter(ctx);
+    pick(id);
+    chooseFiles(confFile());
+    await submit();
+  }
+  assert.deepEqual(sent.map(([, body]) => body), ["protonvpn", "ipvanish"].map((provider) => ({ provider, conf: CONF, confName: "office-fr.conf" })));
+  assert.doesNotMatch(ctx.shown + JSON.stringify(ctx.ui), /mock-key/);
 });
 
 test("Back clears both fields of a login and drops the request", async () => {

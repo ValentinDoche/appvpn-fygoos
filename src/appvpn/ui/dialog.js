@@ -20,7 +20,7 @@
 //   replaceFile(ctx, file)   asks, reads the file and sends it
 //   fileChosen               the same, for the "change" of a fileButton
 
-import { count, esc, icon, isFile, notice, providerName, signWords } from "./parts.js";
+import { count, esc, icon, isBrand, isFile, notice, providerName, signWords } from "./parts.js";
 import { focusLater, patch, settle } from "./render.js";
 
 // ---------- The dialogs (design/COPY.md, 3.9) ----------
@@ -34,13 +34,14 @@ function names(apps) {
   return `<b>${esc(apps.slice(0, 3).map((a) => a.title).join(", "))}${more > 0 ? ` and ${more} more` : ""}</b>`;
 }
 
-// signOutDialog says what is deleted: a file, a token, a username and password.
+// signOutDialog says what is deleted: a file, a token, a key, a username and password.
 export function signOutDialog(state) {
   if (!state?.signedIn) return null;
   const n = chosen(state).length, home = `${count(n, "app")} will use your home connection.`;
-  const [title, text] = isFile(state)
-    ? ["Remove your WireGuard file?", n ? `You are signed out, the file is deleted from the NAS and ${home}` : "You are signed out and the file is deleted from the NAS."]
-    : [`Sign out of ${providerName(state)}?`, `${signWords(state)?.deleted || "You are signed out"}${n ? " and " + home : "."}`];
+  const title = isFile(state) && !isBrand(state) ? "Remove your WireGuard file?" : `Sign out of ${providerName(state)}?`;
+  const text = isFile(state)
+    ? n ? `You are signed out, the file is deleted from the NAS and ${home}` : "You are signed out and the file is deleted from the NAS."
+    : `${signWords(state)?.deleted || "You are signed out"}${n ? " and " + home : "."}`;
   return { title, body: `<p>${text}</p>`, ok: "Sign out", danger: true };
 }
 
