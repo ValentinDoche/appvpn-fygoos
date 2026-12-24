@@ -6,6 +6,7 @@ package appvpn
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net/netip"
 	"syscall"
@@ -104,6 +105,10 @@ func parseMap(b []byte) map[uint16][]byte {
 	return m
 }
 
+// netlinkWait is how long the kernel has to answer. It does so at once: this only
+// prevents a wait without end, with the locks of the manager held.
+const netlinkWait = 5 * time.Second
+
 type nlConn struct {
 	fd  int
 	seq uint32
@@ -115,6 +120,11 @@ func dialGenl() (*nlConn, error) {
 		return nil, err
 	}
 	if err := syscall.Bind(fd, &syscall.SockaddrNetlink{Family: syscall.AF_NETLINK}); err != nil {
+		syscall.Close(fd)
+		return nil, err
+	}
+	wait := syscall.NsecToTimeval(netlinkWait.Nanoseconds())
+	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &wait); err != nil {
 		syscall.Close(fd)
 		return nil, err
 	}
@@ -152,8 +162,15 @@ func (c *nlConn) request(family, flags uint16, cmd uint8, payload attrs) ([][]by
 	}
 	var out [][]byte
 	buf := make([]byte, 1<<16)
+	limit := time.Now().Add(netlinkWait)
 	for {
 		n, _, err := syscall.Recvfrom(c.fd, buf, 0)
+		if errors.Is(err, syscall.EINTR) && time.Now().Before(limit) {
+			continue // with a time limit, a signal (the Go runtime sends some) ends the wait
+		}
+		if errors.Is(err, syscall.EAGAIN) {
+			return nil, fmt.Errorf("no answer from the kernel in %s: %w", netlinkWait, err)
+		}
 		if err != nil {
 			return nil, err
 		}

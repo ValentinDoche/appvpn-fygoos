@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -397,6 +398,60 @@ func TestTheRealKernelAnswersARequest(t *testing.T) {
 		}
 		if want == nil && (len(msgs) != 1 || ne.Uint16(parseMap(msgs[0])[ctrlAttrFamilyID]) != genlIDCtrl) {
 			t.Errorf("%s: %x", name, msgs)
+		}
+	}
+}
+
+func TestAKernelThatDoesNotAnswerIsAnErrorAfterAWhile(t *testing.T) {
+	t.Parallel() // waits for the real time limit
+	c, err := dialGenl()
+	if err != nil {
+		t.Skipf("no generic netlink here: %v", err)
+	}
+	answer := make(chan error, 1)
+	start := time.Now()
+	go func() {
+		// The kernel ignores a message of this type, and sends nothing back.
+		_, err := c.request(syscall.NLMSG_NOOP, 0, 0, nil)
+		answer <- err
+	}()
+	select {
+	case err := <-answer:
+		c.close()
+		if took := time.Since(start); !errors.Is(err, syscall.EAGAIN) || took < netlinkWait/2 {
+			t.Errorf("err = %v after %s", err, took)
+		}
+	case <-time.After(3 * netlinkWait):
+		t.Fatal("still waiting for the kernel")
+	}
+}
+
+func TestASignalDoesNotEndTheWaitForTheKernel(t *testing.T) {
+	c, _ := fakeKernel(t, func(seq uint32) []byte {
+		time.Sleep(300 * time.Millisecond)
+		return answer(ack())(seq)
+	})
+	thread, done := make(chan int, 1), make(chan error, 1)
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		thread <- syscall.Gettid()
+		_, err := c.request(testFamily, syscall.NLM_F_ACK, wgCmdSetDevice, nil)
+		done <- err
+	}()
+	id := <-thread
+	for {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("err = %v", err)
+			}
+			return
+		case <-time.After(20 * time.Millisecond):
+			// The signal of the Go runtime, which ignores one more.
+			if err := syscall.Tgkill(syscall.Getpid(), id, syscall.SIGURG); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 }
