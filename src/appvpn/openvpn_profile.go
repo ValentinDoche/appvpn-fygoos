@@ -267,22 +267,34 @@ var openVPNBlocks = map[string]func(r *openVPNReader, text string) error{
 func parseOpenVPN(text string) (openVPNConf, error) { return parseOpenVPNAt(text, time.Now()) }
 
 func parseOpenVPNAt(text string, now time.Time) (openVPNConf, error) {
+	r, err := readOpenVPN(text)
+	if err == nil {
+		err = r.finish(now)
+	}
+	if err != nil {
+		return openVPNConf{}, err
+	}
+	return r.conf, nil
+}
+
+// readOpenVPN reads the lines. Only finish tells whether the file can be used.
+func readOpenVPN(text string) (*openVPNReader, error) {
 	if len(text) > maxOpenVPNFile {
-		return openVPNConf{}, errOpenVPNTooLarge
+		return nil, errOpenVPNTooLarge
 	}
 	text = strings.ReplaceAll(strings.TrimPrefix(text, "\ufeff"), "\r\n", "\n")
 	if strings.ContainsFunc(text, func(c rune) bool { return c < ' ' && c != '\t' && c != '\r' && c != '\n' || c == 0x7f }) {
-		return openVPNConf{}, errNotOpenVPN
+		return nil, errNotOpenVPN
 	}
-	r := openVPNReader{files: map[string]string{}}
+	r := &openVPNReader{files: map[string]string{}}
 	lines := strings.Split(text, "\n")
 	for i := 0; i < len(lines); i++ {
 		if len(lines[i]) > maxOpenVPNLine {
-			return openVPNConf{}, r.orNotOpenVPN(errOpenVPNLine)
+			return nil, r.orNotOpenVPN(errOpenVPNLine)
 		}
 		words, err := splitOption(lines[i])
 		if err != nil {
-			return openVPNConf{}, r.orNotOpenVPN(err)
+			return nil, r.orNotOpenVPN(err)
 		}
 		if len(words) == 0 {
 			continue
@@ -298,7 +310,7 @@ func parseOpenVPNAt(text string, now time.Time) (openVPNConf, error) {
 				return strings.HasPrefix(strings.TrimLeft(l, " \t\r"), "</"+name+">")
 			})
 			if end < 0 {
-				return openVPNConf{}, r.orNotOpenVPN(errOpenVPNLine)
+				return nil, r.orNotOpenVPN(errOpenVPNLine)
 			}
 			err = r.block(name, strings.Join(lines[i+1:i+1+end], "\n"))
 			i += end + 1
@@ -310,13 +322,65 @@ func parseOpenVPNAt(text string, now time.Time) (openVPNConf, error) {
 			err = r.option(name, words[1:])
 		}
 		if err != nil {
-			return openVPNConf{}, err
+			return nil, err
 		}
 	}
-	if err := r.finish(now); err != nil {
-		return openVPNConf{}, err
+	return r, nil
+}
+
+// maxCompanions is how many other files may come with a .ovpn file.
+const maxCompanions = 4
+
+// companion is a certificate or key file chosen with a .ovpn file that names it.
+type companion struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+// openVPNFileOptions name a file, unless they are written as a block.
+var openVPNFileOptions = []string{"ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2"}
+
+// withCompanions adds to a .ovpn file the companions that it names, as blocks at
+// its end: as for the client, the last one of an option wins. The result needs no
+// other file. Only the names are compared, without the folders that the file may
+// give, and never to the disk. One that is not named is left out, and one that is
+// missing is an error of parseOpenVPN, as are those of the file itself.
+func withCompanions(text string, companions []companion) (string, error) {
+	if len(companions) > maxCompanions {
+		return "", errBadRequest
 	}
-	return r.conf, nil
+	for i, c := range companions {
+		if len(c.Text) > maxOpenVPNFile {
+			return "", errOpenVPNTooLarge
+		}
+		if c.Name == "" || c.Name == "." || c.Name == ".." || strings.ContainsAny(c.Name, `/\`) || hasControl(c.Name) ||
+			slices.ContainsFunc(companions[:i], func(other companion) bool { return strings.EqualFold(other.Name, c.Name) }) {
+			return "", errBadRequest // not the name of a file, or twice the same
+		}
+	}
+	r, err := readOpenVPN(text)
+	if err != nil {
+		return text, nil
+	}
+	var b strings.Builder
+	b.WriteString(text)
+	for _, option := range openVPNFileOptions {
+		name := r.files[option]
+		name = name[strings.LastIndexAny(name, `/\`)+1:]
+		i := slices.IndexFunc(companions, func(c companion) bool { return strings.EqualFold(c.Name, name) })
+		if i < 0 {
+			continue
+		}
+		content := strings.ReplaceAll(strings.TrimPrefix(companions[i].Text, "\ufeff"), "\r\n", "\n")
+		if strings.Contains(content, "</") || strings.ContainsFunc(content, func(c rune) bool { return c < ' ' && c != '\t' && c != '\n' || c == 0x7f }) {
+			if option == "ca" || option == "cert" {
+				return "", errOpenVPNBadCert
+			}
+			return "", errOpenVPNBadKey
+		}
+		fmt.Fprintf(&b, "\n<%s>\n%s\n</%s>\n", option, content, option)
+	}
+	return b.String(), nil
 }
 
 // orNotOpenVPN is err once one line was understood.
@@ -375,7 +439,7 @@ func (r *openVPNReader) finish(now time.Time) error {
 	if err := r.readRemotes(); err != nil {
 		return err
 	}
-	for _, option := range []string{"ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2"} {
+	for _, option := range openVPNFileOptions {
 		if file, ok := r.files[option]; ok {
 			return newOpenVPNError(codeInvalidFile, "needs another file ("+option+")", missingFile(file))
 		}

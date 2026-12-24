@@ -54,7 +54,7 @@ var (
 	// answers the same when the account has too many connections.
 	errServerRefusedLogin = fmt.Errorf("the server refused the user name or password: %w", ErrBadCredentials)
 	// errLoginUnusable is for the sign-in.
-	errLoginUnusable = errors.New("a user name or password that OpenVPN cannot use")
+	errLoginUnusable = fmt.Errorf("a user name or password that OpenVPN cannot use: %w", ErrBadCredentials)
 )
 
 func clientEnded(reason string) error  { return fmt.Errorf("%w: %s", errClientEnded, reason) }
@@ -129,7 +129,7 @@ func newTunnelLink(address netip.Addr, dns []netip.Addr, mtu int, own ownNetwork
 		return tunnelLink{}, clientEnded("the server gave no usable address")
 	}
 	if own.reach(address) {
-		return tunnelLink{}, clientEnded("the server gave an address in a network of the NAS")
+		return tunnelLink{}, fmt.Errorf("%w: %w", errClientEnded, errOwnNetwork)
 	}
 	link := tunnelLink{address: address, dns: netip.MustParseAddr(fallbackDNS), mtu: openVPNMTU}
 	// The kernel delivers what goes to an address of the NAS to the NAS itself,

@@ -106,7 +106,7 @@ func TestWhatTheServerGivesIsChecked(t *testing.T) {
 			"foreign_option_99=dhcp-option DNS 9.9.9.9", "dns=dhcp-option DNS 9.9.9.9"), connected("10.8.0.6")), "10.8.0.6 1.1.1.1 1400"},
 		"settings outside": {append([]string{">UPDOWN:ENV,foreign_option_1=dhcp-option DNS 9.9.9.9"}, append(up(), ">UPDOWN:ENV,foreign_option_1=dhcp-option DNS 9.9.9.9", connected("10.8.0.6"))...),
 			"10.8.0.6 1.1.1.1 1400"},
-		"home address":    {append(up(), connected("192.168.1.77")), "the server gave an address in a network of the NAS"},
+		"home address":    {append(up(), connected("192.168.1.77")), errOwnNetwork.Error()},
 		"loopback":        {append(up(), connected("127.0.0.1")), "the server gave no usable address"},
 		"IPv6":            {append(up(), connected("fd00::6")), "the server gave no usable address"},
 		"no address":      {append(up(), connected("")), "the server gave no usable address"},

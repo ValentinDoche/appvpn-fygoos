@@ -316,6 +316,8 @@ func TestTheNewProvidersGoTo050AndBack(t *testing.T) {
 		ProviderSurfshark: {Credentials{Key: "k"}, Credentials{}}, // not known there: to enter again
 		ProviderProton:    {Credentials{Conf: "c", ConfName: "fr.conf"}, Credentials{Conf: "c", ConfName: "fr.conf"}},
 		ProviderIPVanish:  {Credentials{Conf: "c"}, Credentials{Conf: "c"}},
+		// Its login is to enter again.
+		ProviderOpenVPN: {Credentials{Conf: "c", ConfName: "fr.ovpn", Username: "u", Password: " p "}, Credentials{Conf: "c", ConfName: "fr.ovpn"}},
 	} {
 		dir := t.TempDir()
 		cfg := defaultConfig().withApp("a", true).withCredentials(provider, c.given)
@@ -349,6 +351,7 @@ func TestOnlyWhatTheProviderAsksForIsSaved(t *testing.T) {
 	all := Credentials{Token: "t", Username: "u", Password: "p", Key: "k", Conf: "c", ConfName: "fr.conf"}
 	for provider, want := range map[string]Credentials{
 		ProviderNordVPN: {Token: "t"}, ProviderPIA: {Username: "u", Password: "p"}, ProviderWireGuard: {Conf: "c", ConfName: "fr.conf"},
+		ProviderExpress:   {Conf: "c", ConfName: "fr.conf", Username: "u", Password: "p"},
 		ProviderSurfshark: {Key: "k"}, ProviderProton: {Conf: "c", ConfName: "fr.conf"}, ProviderIPVanish: {Conf: "c", ConfName: "fr.conf"},
 	} {
 		if got := defaultConfig().withCredentials(provider, all).Credentials; got != want {

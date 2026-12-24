@@ -17,6 +17,7 @@
   "status": {
     "state": "connected",
     "reconnecting": false,
+    "protocol": "WireGuard",
     "server": "fr842.nordvpn.com",
     "country": "France",
     "city": "Paris",

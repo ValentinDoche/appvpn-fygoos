@@ -20,6 +20,11 @@ type (
 		Key      string `json:"key"`
 		Conf     string `json:"conf"`
 		ConfName string `json:"confName"`
+		// Of an OpenVPN file, with Username and Password.
+		File     string `json:"file"`
+		FileName string `json:"fileName"`
+		// Extra are the certificates and keys that File names.
+		Extra []companion `json:"extra"`
 	}
 	locationRequest struct {
 		Country string `json:"country"`
@@ -45,6 +50,16 @@ func (a api) signIn(r *http.Request, body json.RawMessage) error {
 	}
 	if len(req.Conf) > maxConf {
 		return errFileTooLarge
+	}
+	if len(req.File) > maxOpenVPNFile {
+		return errOpenVPNTooLarge
+	}
+	if findProvider(req.Provider).sign == signFileLogin {
+		text, err := withCompanions(req.File, req.Extra)
+		if err != nil {
+			return err
+		}
+		req.Conf, req.ConfName = text, req.FileName
 	}
 	if len(req.Username) > maxLogin || len(req.Password) > maxLogin {
 		return errBadRequest
@@ -111,8 +126,8 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 		log.Printf("diagnostics: %v", err)
 	}
 	return diagnostics{
-		Version: m.version,
-		State:   status.State, Provider: cfg.Provider, Server: status.Server,
+		Version: m.version, Protocol: cfg.protocol(),
+		State: status.State, Provider: cfg.Provider, Server: status.Server,
 		Attempt: status.Attempt, RetryAt: status.RetryAt, Handshake: ago(status.Handshake, time.Now()),
 		KillSwitch: cfg.KillSwitch, IPv6Blocked: cfg.ipv6Blocked(), RulesFailed: rulesFailed,
 		Apps: slices.Clone(cfg.Apps), Network: networkState(run), Log: lines,

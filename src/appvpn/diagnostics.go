@@ -26,6 +26,7 @@ type diagnostics struct {
 	Version     string
 	State       string
 	Provider    string
+	Protocol    string // WireGuard or OpenVPN, "" when signed out
 	Server      string
 	Attempt     int       // since the last success, 0 when connected
 	RetryAt     time.Time // of the next connection, after an error
@@ -48,7 +49,7 @@ type commandRunner func(stdin, name string, args ...string) (string, error)
 func (d diagnostics) text(s *scrubber) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "App VPN %s, %s/%s\n\n", orNone(d.Version), runtime.GOOS, runtime.GOARCH)
-	fmt.Fprintf(&b, "State: %s\nProvider: %s\nServer: %s\n", d.State, orNone(d.Provider), orNone(d.Server))
+	fmt.Fprintf(&b, "State: %s\nProvider: %s\nProtocol: %s\nServer: %s\n", d.State, orNone(d.Provider), orNone(d.Protocol), orNone(d.Server))
 	if d.Attempt > 0 {
 		fmt.Fprintf(&b, "Attempt: %d\n", d.Attempt)
 	}
@@ -163,7 +164,7 @@ func readLogLines(path string) ([]string, error) {
 // address always gets the same one, so the text can still be followed.
 type scrubber struct {
 	secrets []string         // of the current settings
-	hosts   []*regexp.Regexp // servers of the user's WireGuard files
+	hosts   []*regexp.Regexp // servers of the user's files
 	homeIP  netip.Addr
 	public  map[netip.Addr]bool // of the VPN provider: kept
 	labels  map[string]string   // address: placeholder
@@ -220,6 +221,9 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 	// The servers last: the DNS of a file may be the address of its own server.
 	s.addKeys(conf)
 	keep(s.addHost(endpoint), false)
+	for _, host := range remoteHosts(cfg.Conf) {
+		keep(s.addHost(host), false)
+	}
 	s.addKeys(tunnel)
 	if tunnel.Server != "" {
 		nord := strings.HasSuffix(tunnel.Server, nordDomain)

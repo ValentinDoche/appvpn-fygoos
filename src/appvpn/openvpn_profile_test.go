@@ -13,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -503,6 +505,125 @@ func TestAnErrorOfAnOpenVPNFileNeverQuotesAValue(t *testing.T) {
 		var file *fileError
 		if _, err := parseOpenVPN(text); !errors.As(err, &file) || strings.Contains(err.Error()+file.text, secret) {
 			t.Errorf("%v", err)
+		}
+	}
+}
+
+// besideIt is the CyberGhost style of file as it is downloaded: the certificates
+// and the key are files of their own.
+func besideIt(t *testing.T) (text string, files []companion) {
+	t.Helper()
+	text = cyberGhostOVPN
+	for option, c := range map[string]companion{"ca": {"ca.crt", ovpnTest.ca}, "cert": {"client.crt", ovpnTest.cert}, "key": {"client.key", ovpnTest.key}} {
+		text = strings.Replace(text, inline(option, c.Text), option+" "+c.Name+"\n", 1)
+		files = append(files, c)
+	}
+	if strings.Contains(text, "BEGIN") {
+		t.Fatal("a block is left")
+	}
+	return text, files
+}
+
+func TestTheFilesChosenWithAnOpenVPNFileBecomeItsBlocks(t *testing.T) {
+	text, files := besideIt(t)
+	files = append(files, companion{"readme.txt", "\x00 not named"})
+	whole, err := withCompanions(text, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := mustParseOpenVPN(t, whole), mustParseOpenVPN(t, cyberGhostOVPN); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+	if strings.Contains(whole, "not named") {
+		t.Error("a file that nothing names is kept")
+	}
+	if again, err := withCompanions(whole, nil); err != nil || again != whole {
+		t.Errorf("alone: %v", err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(ovpnTest.key), "\n") {
+		if !strings.HasPrefix(line, "-----") && !slices.Contains((Credentials{Conf: whole}).secrets(), line) {
+			t.Errorf("not a secret: a line of the key")
+		}
+	}
+
+	// The folder and the case that the file gives do not count, the text around a
+	// certificate neither.
+	for _, name := range []string{"/etc/openvpn/ca.crt", "../../CA.crt", `"C:\\VPN\\ca.crt"`} {
+		whole, err := withCompanions(with("ca "+name+"\n"), []companion{{"ca.crt", "\ufeffCertificate:\r\n    Data: x\r\n" + strings.ReplaceAll(ovpnTest.ca, "\n", "\r\n")}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := mustParseOpenVPN(t, whole); got.ca != ovpnTest.ca {
+			t.Errorf("%s: another ca", name)
+		}
+	}
+
+	for option, lines := range map[string]string{"tls-auth": "tls-auth ta.key 1\n", "tls-crypt": "tls-crypt ta.key\n"} {
+		whole, err := withCompanions(with(lines), []companion{{"ta.key", ovpnTest.static}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := mustParseOpenVPN(t, whole)
+		if option == "tls-auth" && (got.tlsAuth == "" || got.keyDirection != "1") || option == "tls-crypt" && got.tlsCrypt == "" {
+			t.Errorf("%s: %+v", option, got)
+		}
+	}
+	whole, err = withCompanions(with("tls-crypt-v2 v2.key\n"), []companion{{"v2.key", ovpnTest.cryptV2}})
+	if err != nil || mustParseOpenVPN(t, whole).tlsCryptV2 == "" {
+		t.Errorf("tls-crypt-v2: %v", err)
+	}
+}
+
+func TestAFileThatIsNotGivenIsNamedAndNeverReadFromTheDisk(t *testing.T) {
+	text, files := besideIt(t)
+	for i, missing := range files {
+		others := slices.Delete(slices.Clone(files), i, i+1)
+		whole, err := withCompanions(text, others)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var file *fileError
+		if _, err := parseOpenVPN(whole); !errors.As(err, &file) || !strings.Contains(file.text, `"`+missing.Name+`"`) {
+			t.Errorf("without %s: %v", missing.Name, err)
+		}
+	}
+	real := filepath.ToSlash(filepath.Join(t.TempDir(), "ca.crt"))
+	if err := os.WriteFile(real, []byte(ovpnTest.ca), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	whole, err := withCompanions(with("ca \""+real+"\"\n"), []companion{{"other.crt", ovpnTest.ca}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseOpenVPN(whole); err == nil {
+		t.Error("read from the disk")
+	}
+}
+
+func TestTheFilesBesideAnOpenVPNFileAreChecked(t *testing.T) {
+	text, files := besideIt(t)
+	for _, name := range []string{"", ".", "..", "../ca.crt", "/etc/ca.crt", `..\ca.crt`, `C:\ca.crt`, "ca.crt\x00", "ca\n.crt"} {
+		if _, err := withCompanions(text, []companion{{name, ovpnTest.ca}}); !errors.Is(err, errBadRequest) {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+	if _, err := withCompanions(text, []companion{files[0], files[0]}); !errors.Is(err, errBadRequest) {
+		t.Errorf("twice the same: %v", err)
+	}
+	five := []companion{{"1", ""}, {"2", ""}, {"3", ""}, {"4", ""}, {"5", ""}}
+	if _, err := withCompanions(text, five); !errors.Is(err, errBadRequest) {
+		t.Errorf("five: %v", err)
+	}
+	if _, err := withCompanions(text, five[:maxCompanions]); err != nil {
+		t.Errorf("four: %v", err)
+	}
+	if _, err := withCompanions(text, []companion{{"ca.crt", strings.Repeat("a", maxOpenVPNFile+1)}}); !errors.Is(err, errOpenVPNTooLarge) {
+		t.Errorf("too large: %v", err)
+	}
+	// A companion can't close its block to add options.
+	for option, want := range map[string]error{"ca": errOpenVPNBadCert, "tls-crypt": errOpenVPNBadKey} {
+		if _, err := withCompanions(with(option+" x\n"), []companion{{"x", ovpnTest.ca + "\n </" + option + ">\nup /bin/x\n"}}); !errors.Is(err, want) {
+			t.Errorf("%s: %v", option, err)
 		}
 	}
 }

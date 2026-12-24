@@ -160,9 +160,9 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | signin.surfshark | Surfshark | tile, form title | |
 | signin.nord | NordVPN | tile, form title | |
 | signin.pia | Private Internet Access | tile, form title. In full, never "PIA" nor cut: it wraps between words, on two lines, three if the font is wide | |
-| signin.ipvanish | IPVanish | tile, form title | New |
 | signin.express | ExpressVPN | tile, form title | New |
 | signin.ghost | CyberGhost | tile, form title | New |
+| signin.ipvanish | IPVanish | tile, form title | New |
 | signin.wg | WireGuard file | tile, form title | |
 | signin.ovpn | OpenVPN file | tile, form title | New |
 | signin.soon | Soon | "Soon" tile, under the name. No provider of this version has one: kept for a server that sends one. Hidden from screen readers, which get `signin.soon.sr` | S: "Coming soon" |
@@ -528,18 +528,21 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `bad_credentials` | status, username and password | Private Internet Access refused your username or password. Update your password to connect again. | New |
 | `bad_credentials` | status, username and password missing (see `set.loginmissing`): nothing was asked to the provider | Your Private Internet Access username and password are missing. Enter them again in Settings. | New |
 | `bad_credentials` | form and status, private key missing (settings saved by an older version): nothing was asked to the provider | Your Surfshark private key is missing. Enter it again in Settings. | New |
+| `bad_credentials` | status, OpenVPN file: refused by the VPN server. The provider is not named: the file may come from another one | The VPN server refused your username or password. They may differ from those of your account. Update your password to connect again. | New |
+| `bad_credentials` | status, OpenVPN file: its username and password are missing (settings saved by an older version) | The username and password of your OpenVPN file are missing. Enter them again in Settings. | New |
 | `invalid_key` | form and status, private key: not the form of a key, or the public key of a server. Surfshark was not asked | This is not a WireGuard private key. Check it, or create a new one at Surfshark. | New |
 | `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
 | `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
 | `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |
 | `provider_down` | not a file | The request to NordVPN failed. Check the internet connection of your NAS. | "Cannot reach the provider. Check the NAS's internet connection.", "Cannot reach the provider." |
 | `provider_down` | the server name of a file is not found, after sign-in | Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file. | same |
+| `provider_down` | no server name of an OpenVPN file is found, after sign-in | Can't find the server of your OpenVPN file. Check the internet connection of your NAS, or replace the file. | New |
 | `provider_down` | list of countries | see 3.6, `loc.failed.help` | "Cannot load the locations from the provider." |
 | `no_server` | place known by the window | No server is available in {place}. Choose another location. | "No server available there. Pick another location." |
 | `no_server` | country chosen, place not known (sent by the server) | No server is available in this location. Choose another location. | same |
 | `no_server` | any country (sent by the server) | No server is available now. App VPN keeps trying. | same |
 | `no_handshake` | not a file nor a private key | The VPN server does not answer. App VPN keeps trying. | "The VPN server does not answer." |
-| `no_handshake` | WireGuard file, of a brand too | The VPN server does not answer. If it lasts, download a new file from your provider and replace this one. | same |
+| `no_handshake` | WireGuard or OpenVPN file, of a brand too | The VPN server does not answer. If it lasts, download a new file from your provider and replace this one. | same |
 | `no_handshake` | private key: a server that does not know it stays silent | The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at Surfshark, then update it. | New |
 | `tunnel_kept` | Reconnect or change of location | The first sentence of the cause, then: Your current connection is kept. | "The current connection is kept." |
 | `rules_failed` | status | The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center. | "The protection rules could not be applied. ..." |
@@ -569,6 +572,9 @@ No code is sent for these: the window shows the sentence as it comes and does no
 | Subscription expired (username and password) | Your Private Internet Access subscription has expired. Renew it, then try again. | New |
 | Key refused by the servers, with a new sign-in | Private Internet Access did not accept the key of this NAS. Check your subscription, then try again. | New |
 | The home network has the address, or the DNS, of the VPN (private key, or username and password) | Your home network uses the same addresses as Surfshark's VPN. App VPN can't connect from this network. | New |
+| OpenVPN: the server compresses | This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one. | New |
+| OpenVPN: the server asks for a code | The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one. | New |
+| OpenVPN: the server gives an address of the home network | Your home network uses the same addresses as this VPN. App VPN can't connect from this network. | New |
 | Save failed | Your change could not be saved. The storage of your NAS may be full. Check it, then try again. | "Something went wrong: save settings: ..." |
 | Not an admin (HTTP 403) | Open App VPN from the FygoOS desktop, as an admin. | |
 | Anything else | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |
@@ -593,6 +599,42 @@ All are shown under the file, in the sign-in form and in the Replace file dialog
 | none, window only | the browser can't read it | This file could not be read. Choose it again. |
 
 A file saved by an older version can still fail after the sign-in: the banner shows the same sentence, with the button "Replace file".
+
+### OpenVPN file
+
+Shown as those of a WireGuard file. {option} is always a word of our own lists, and {file} the name of a file without its folder: nothing else of the file is repeated.
+
+| Code | Cause | Final text |
+| --- | --- | --- |
+| `file_too_large` | more than 64 KB, or one of the files chosen with it | This file is too large for an OpenVPN file. Choose another one. |
+| `file_no_endpoint` | no `remote` | This file has no server address. Download it again from your provider. |
+| `invalid_file` | no line of an OpenVPN file | This is not an OpenVPN file. Choose a .ovpn file from your provider. |
+| `invalid_file` | a line that can't be cut into words, or a block without its end | A line of this file can't be read. Download it again from your provider. |
+| `invalid_file` | an option that is not in our lists | This file has an option that App VPN does not know. Ask your provider for a standard OpenVPN file. |
+| `invalid_file` | an address or a port that can't be one of a server | A server address in this file is not valid. Download it again from your provider. |
+| `invalid_file` | more than 64 servers | This file has too many servers. Use a file with fewer servers. |
+| `invalid_file` | only servers in IPv6 | The server of this file uses IPv6, which App VPN can't use. Ask your provider for a server with IPv4. |
+| `invalid_file` | `dev tap` | This file uses the TAP mode, which App VPN can't use. Ask your provider for a file with the TUN mode. |
+| `invalid_file` | no `ca` | This file has no certificate to check the server. Download it again from your provider. |
+| `invalid_file` | a certificate can't be read | A certificate in this file is not valid. Download it again from your provider. |
+| `invalid_file` | every `ca` has expired | The certificate of this file has expired. Download it again from your provider. |
+| `invalid_file` | a key can't be read, or is not the one of the certificate | A key in this file is not valid. Download it again from your provider. |
+| `invalid_file` | the private key has a password | The key of this file is protected by a password, which App VPN can't use. Ask your provider for a file without it. |
+| `invalid_file` | neither a login nor a certificate with its key | This file has no way to sign in to the server. Download it again from your provider. |
+| `invalid_file` | more than one of `tls-auth`, `tls-crypt` and `tls-crypt-v2` | This file has several keys where one is allowed. Download it again from your provider. |
+| `invalid_file` | only ciphers that OpenVPN 2.6 does not have or that are broken | This file uses an encryption that is missing or too old. Ask your provider for a file with AES or ChaCha20. |
+| `invalid_file` | the same for `auth` | This file uses a message check that is missing or too old. Ask your provider for a file with SHA256 or SHA512. |
+| `invalid_file` | the file turns the compression on | This file uses compression, which App VPN refuses. Ask your provider for a file without it. |
+| `invalid_file` | a program to run | This file asks to run a program ("{option}"), which App VPN never does. Use a file without this option. |
+| `invalid_file` | something of the computer: a file, a plugin, a smart card | This file uses something outside of itself ("{option}"), which App VPN can't use. Use a file without this option. |
+| `invalid_file` | how the client is run | This file changes how OpenVPN is run ("{option}"), which only App VPN does. Use a file without this option. |
+| `invalid_file` | a mode that we do not have | This file uses a mode that App VPN does not support ("{option}"). Ask your provider for a standard OpenVPN file. |
+| `invalid_file` | the file of a server | This file is for a server ("{option}"). Choose the one for a client. |
+| `invalid_file` | the value of a known option | The option "{option}" of this file is not valid. Download it again from your provider. |
+| `invalid_file` | a certificate or a key is in a file of its own, which was not chosen too | This file needs "{file}". Choose both files together. |
+| `invalid_file` | the same, when its name can't be shown | This file needs another file with a certificate or a key. Choose them together. |
+| `login_needed` | the file asks for a username and a password: one is missing, and none is saved | This file needs a username and password. |
+| `bad_credentials` | form: a username or password that OpenVPN would cut or can't send. The server is not asked before the connection | OpenVPN can't use this username or password. Each has 127 characters at most, on one line. |
 
 ## 5. Texts that must be true
 

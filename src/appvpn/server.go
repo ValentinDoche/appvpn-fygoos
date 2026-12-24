@@ -19,7 +19,7 @@ import (
 var uiFiles embed.FS
 
 const (
-	maxBody         = 64 << 10 // a WireGuard file fits easily
+	maxBody         = 768 << 10 // an OpenVPN file and its companions, 64 KB each at most, with their line breaks escaped
 	contentSecurity = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
 		"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
 )

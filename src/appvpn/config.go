@@ -135,8 +135,37 @@ func (c Config) providerName() string { return findProvider(c.Provider).name }
 // asksLogin: the current provider asks for a user name and a password.
 func (c Config) asksLogin() bool { return findProvider(c.Provider).sign == signLogin }
 
-// asksFile: the current provider asks for a WireGuard file, of any brand.
-func (c Config) asksFile() bool { return findProvider(c.Provider).sign == signFile }
+// asksFile: the current provider asks for a file, WireGuard or OpenVPN, of any
+// brand.
+func (c Config) asksFile() bool {
+	return findProvider(c.Provider).sign == signFile || c.asksOpenVPN()
+}
+
+// asksOpenVPN: the current provider asks for an OpenVPN file.
+func (c Config) asksOpenVPN() bool { return findProvider(c.Provider).sign == signFileLogin }
+
+// protocol is the name to show of the one in use, "" for none.
+func (c Config) protocol() string {
+	if p := findProvider(c.Provider).protocols; len(p) > 0 {
+		return p[0]
+	}
+	return ""
+}
+
+// completed adds what a sign-in to the current provider left out: the file or
+// the login of an OpenVPN file can be replaced alone.
+func (c Config) completed(provider string, cr Credentials) Credentials {
+	if c.Provider != provider || !c.asksOpenVPN() {
+		return cr
+	}
+	if cr.Conf == "" {
+		cr.Conf, cr.ConfName = c.Conf, c.ConfName
+	}
+	if cr.Username == "" && cr.Password == "" {
+		cr.Username, cr.Password = c.Username, c.Password
+	}
+	return cr
+}
 
 // asksKey: the current provider asks for a private key.
 func (c Config) asksKey() bool { return findProvider(c.Provider).sign == signKey }

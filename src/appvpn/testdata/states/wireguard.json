@@ -13,6 +13,7 @@
   "status": {
     "state": "connected",
     "reconnecting": false,
+    "protocol": "WireGuard",
     "server": "vpn.example.com",
     "dns": "10.2.0.1",
     "publicIP": "198.51.100.24",

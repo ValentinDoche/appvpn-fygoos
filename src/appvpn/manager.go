@@ -37,18 +37,20 @@ type Options struct {
 type Status struct {
 	State string `json:"state"`
 	// Reconnecting: connecting, after a tunnel of this account that worked.
-	Reconnecting bool      `json:"reconnecting"`
-	Error        string    `json:"error,omitempty"`
-	Code         string    `json:"code,omitempty"`    // class of the error
-	RetryAt      time.Time `json:"retryAt,omitzero"`  // next connection, in StateError; zero: none, see retryLaterLocked
-	Attempt      int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
-	Server       string    `json:"server,omitempty"`  // while connecting: the one tried now
-	Country      string    `json:"country,omitempty"`
-	City         string    `json:"city,omitempty"`
-	DNS          string    `json:"dns,omitempty"`
-	PublicIP     string    `json:"publicIP,omitempty"`
-	Since        time.Time `json:"since,omitzero"`
-	Handshake    time.Time `json:"handshake,omitzero"`
+	Reconnecting bool `json:"reconnecting"`
+	// Protocol is the name to show, WireGuard or OpenVPN; only in View.
+	Protocol  string    `json:"protocol,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	Code      string    `json:"code,omitempty"`    // class of the error
+	RetryAt   time.Time `json:"retryAt,omitzero"`  // next connection, in StateError; zero: none, see retryLaterLocked
+	Attempt   int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
+	Server    string    `json:"server,omitempty"`  // while connecting: the one tried now
+	Country   string    `json:"country,omitempty"`
+	City      string    `json:"city,omitempty"`
+	DNS       string    `json:"dns,omitempty"`
+	PublicIP  string    `json:"publicIP,omitempty"`
+	Since     time.Time `json:"since,omitzero"`
+	Handshake time.Time `json:"handshake,omitzero"`
 }
 
 // LastTunnel is where the last tunnel that worked led to.

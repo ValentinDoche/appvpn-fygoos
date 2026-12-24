@@ -20,7 +20,7 @@ type AppView struct {
 // Account is the sign-in as the window may show it.
 type Account struct {
 	Provider string   `json:"provider"`
-	Sign     signKind `json:"sign"`               // token, file, key or login; "" for a provider we don't know
+	Sign     signKind `json:"sign"`               // token, file, key, login or file_login; "" for a provider we don't know
 	Username string   `json:"username,omitempty"` // of a login. The password is never sent
 	TokenEnd string   `json:"tokenEnd,omitempty"` // last 4 characters of a long token
 	FileName string   `json:"fileName,omitempty"`
@@ -40,6 +40,8 @@ func (c Config) account() *Account {
 		a.Username = c.Username
 	case signFile:
 		a.FileName = c.ConfName
+	case signFileLogin: // the login may be saved though the file needs none
+		a.FileName, a.Username = c.ConfName, c.Username
 	case signToken:
 		if r := []rune(c.Token); len(r) >= minShownToken {
 			a.TokenEnd = string(r[len(r)-4:])
@@ -95,7 +97,7 @@ func (m *Manager) View() View {
 		Version: m.version, Account: m.cfg.account(), Last: m.last,
 	}
 	if v.SignedIn {
-		v.ProviderName = m.cfg.providerName()
+		v.ProviderName, v.Status.Protocol = m.cfg.providerName(), m.cfg.protocol()
 	} else {
 		v.Providers = providerChoices(m.providers)
 	}
