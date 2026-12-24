@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Kill switch: the chosen apps are blocked from the start of the NAS, before the network is up, and no longer only once App VPN has started. ([#32](https://github.com/ValentinDoche/appvpn-fygoos/issues/32))
+- **Change to know**: with the kill switch on, a NAS that restarts while App VPN is stopped now keeps the chosen apps blocked until App VPN starts. Before, they got their normal connection back. To give it back to them, start App VPN and turn off the kill switch or the app, or uninstall App VPN. ([#32](https://github.com/ValentinDoche/appvpn-fygoos/issues/32))
+
+### Core
+
+- App VPN installs a small system service, `appvpn-boot`, and its folder `/var/lib/appvpn`. Uninstalling App VPN removes both. ([#32](https://github.com/ValentinDoche/appvpn-fygoos/issues/32))
+
 ## 0.6.0-1
 
 Provider version: Private Internet Access, Surfshark, Proton VPN, IPVanish, ExpressVPN, CyberGhost and any OpenVPN file can be used.

@@ -72,7 +72,7 @@ App VPN opens only in its FygoOS window, for admins. It has no port and no exter
 
 ## Updates
 
-New versions come as new packages. Your sign-in, location and apps are kept. When you uninstall, you choose whether to keep them or delete them.
+New versions come as new packages. Your sign-in, location and apps are kept. When you uninstall, you choose whether to keep them or delete them. The network rules and the service that blocks the apps at the start of the NAS are always removed.
 
 ## Build
 
@@ -92,9 +92,12 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - The apps' DNS (port 53) is routed into the tunnel and rewritten to the provider's resolver.
 - iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. With the kill switch on, the routing rules also block the apps, as a second barrier. Every 30 seconds, App VPN puts back what another program removed.
 - **When App VPN is stopped, updated or crashes, the chosen apps stay cut off from the internet** as long as the kill switch is on; local access still works. To give them their normal connection back, start App VPN, then turn off the app in **Apps**, or turn off the kill switch or choose **Sign out** in **Settings**. Uninstalling App VPN also removes every rule. With the kill switch off, stopping App VPN removes everything.
-- **The rules do not survive a restart of the NAS.** The apps are protected again once App VPN has started: an app that FygoOS starts before it uses the normal connection until then. If App VPN is stopped and the NAS restarts, the apps use the normal connection until you start App VPN.
+- **The chosen apps are blocked from the start of the NAS**, before the network is up, as long as the kill switch is on. They get the internet back once App VPN is connected.
+- **If the NAS restarts while App VPN is stopped, the chosen apps stay blocked until App VPN starts**; local access still works. Up to 0.6.0-1, such a restart gave them their normal connection back. The way out: start App VPN and turn off the kill switch or the app, or uninstall App VPN. If it can neither start nor be uninstalled, run `sudo systemctl disable appvpn-boot` over SSH, then restart the NAS.
+- With the kill switch off, nothing is blocked at the start. If the block of the start cannot be installed or fails, the NAS starts normally, and the apps use the normal connection until App VPN starts.
+- App VPN installs two things outside its package folder: a small system service, `/etc/systemd/system/appvpn-boot.service`, and its folder `/var/lib/appvpn`, with a copy of the program and the list of the users to block. Your VPN sign-in is not in it. Uninstalling App VPN removes both.
 - Updating from 0.2.0-1 or older opens the apps for about a second: the uninstall script of the old version, which FygoOS runs during an update, removes the rules. Updating from 0.1.0-8 opens them for longer, from the moment that version stops. Stop the apps during this update if that matters. Later updates keep them blocked.
-- If the saved settings are damaged beyond repair, App VPN asks you to sign in and to select your apps again. Until then, the apps that used the VPN stay protected, unless the NAS restarted in between.
+- If the saved settings are damaged beyond repair, App VPN asks you to sign in and to select your apps again. Until then, the apps that used the VPN stay protected, even if the NAS restarts in between.
 - An app being updated, or whose volume is not mounted yet, stays blocked through its last known user.
 - The leak test runs a probe as the app's user, so it follows the app's rules. The leak test asks Google which DNS resolver was used, from the app and also from your home connection, to compare them.
 - Port forwarding asks Private Internet Access for a port through the tunnel, and keeps the same one from server to server. The firewall lets it in only while an app you chose, and no other program, listens on it. App VPN opens nothing on your home router, and when it sets the port in qBittorrent, it turns off its UPnP, which could.
