@@ -158,7 +158,7 @@ func TestNetnsTheRuleForWhatEntersGoesWithTheTunnel(t *testing.T) {
 	l, _ := guardedLab(t)
 	const show = "iptables -w 5 -t mangle -S PREROUTING; iptables -w 5 -t mangle -S APPVPN_DST"
 	rules := l.sh(show)
-	for _, want := range []string{"-A PREROUTING -j APPVPN_DST", "-A APPVPN_DST -d " + tunnelIP4 + "/32 -j RETURN", "-A APPVPN_DST -j DROP"} {
+	for _, want := range []string{"-A PREROUTING -j APPVPN_DST", "-A APPVPN_DST ! -d " + tunnelIP4 + "/32 -j DROP", "-A APPVPN_DST -m conntrack --ctstate RELATED,ESTABLISHED --ctdir REPLY -j RETURN", "-A APPVPN_DST -j DROP"} {
 		if strings.Count(rules, want+"\n") != 1 {
 			t.Errorf("no %q:\n%s", want, rules)
 		}

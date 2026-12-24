@@ -1,0 +1,108 @@
+# iptables-restore
+*filter
+:APPVPN_KILL - [0:0]
+:APPVPN_ONLY - [0:0]
+:APPVPN_IN - [0:0]
+:APPVPN_FWD - [0:0]
+-A APPVPN_KILL -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -o lo -d 103.86.96.100 -m mark --mark 0x5c0/0xfff -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p udp --dport 53 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p udp --dport 853 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p tcp --dport 53 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1001 ! -o appvpn0 -p tcp --dport 853 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1001 -o lo -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -o appvpn0 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -d 10.0.0.0/8 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -d 172.16.0.0/12 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -d 192.168.0.0/16 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -d 100.64.0.0/10 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -d 169.254.0.0/16 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1001 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1002 -o lo -d 103.86.96.100 -m mark --mark 0x5c0/0xfff -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 ! -o appvpn0 -p udp --dport 53 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1002 ! -o appvpn0 -p udp --dport 853 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1002 ! -o appvpn0 -p tcp --dport 53 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1002 ! -o appvpn0 -p tcp --dport 853 -j REJECT
+-A APPVPN_KILL -m owner --uid-owner 1002 -o lo -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 -o appvpn0 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 -d 10.0.0.0/8 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 -d 172.16.0.0/12 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 -d 192.168.0.0/16 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 -d 100.64.0.0/10 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 -d 169.254.0.0/16 -j RETURN
+-A APPVPN_KILL -m owner --uid-owner 1002 -j REJECT
+-A APPVPN_ONLY ! -o appvpn0 -j RETURN
+-A APPVPN_ONLY -m mark --mark 0x5c2/0xfff -j RETURN
+-A APPVPN_ONLY -m owner --uid-owner 1001 -j RETURN
+-A APPVPN_ONLY -m owner --uid-owner 1002 -j RETURN
+-A APPVPN_ONLY -m owner --uid-owner 0-4294967294 -j REJECT
+-A APPVPN_ONLY -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+-A APPVPN_ONLY -j REJECT
+-A APPVPN_IN ! -i appvpn0 -j RETURN
+-A APPVPN_IN -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j RETURN
+-A APPVPN_IN -d 10.5.0.2 -m conntrack --ctstate NEW,ESTABLISHED,RELATED --ctdir ORIGINAL --ctproto udp --ctorigdstport 47047 -j RETURN
+-A APPVPN_IN -d 10.5.0.2 -m conntrack --ctstate NEW,ESTABLISHED,RELATED --ctdir ORIGINAL --ctproto tcp --ctorigdstport 47047 -j RETURN
+-A APPVPN_IN -j DROP
+-A APPVPN_FWD -i appvpn0 -j DROP
+-A APPVPN_FWD -o appvpn0 -j REJECT
+COMMIT
+*mangle
+:APPVPN_MARK - [0:0]
+:APPVPN_POST - [0:0]
+:APPVPN_SRC - [0:0]
+:APPVPN_DST - [0:0]
+-A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_MARK -m owner --uid-owner 1001 -p udp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
+-A APPVPN_MARK -m owner --uid-owner 1001 -p tcp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
+-A APPVPN_MARK -m owner --uid-owner 1002 -p udp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
+-A APPVPN_MARK -m owner --uid-owner 1002 -p tcp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
+-A APPVPN_POST ! -o appvpn0 -m mark --mark 0x5c0/0xfff -j DROP
+-A APPVPN_SRC -o appvpn0 -j RETURN
+-A APPVPN_SRC -o lo -j RETURN
+-A APPVPN_SRC -s 10.5.0.2 -j DROP
+-A APPVPN_SRC -m conntrack --ctrepldst 10.5.0.2 -j DROP
+-A APPVPN_DST ! -i appvpn0 -j RETURN
+-A APPVPN_DST ! -d 10.5.0.2 -j DROP
+-A APPVPN_DST -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j RETURN
+-A APPVPN_DST -s 10.0.0.0/8 -j DROP
+-A APPVPN_DST -s 172.16.0.0/12 -j DROP
+-A APPVPN_DST -s 192.168.0.0/16 -j DROP
+-A APPVPN_DST -s 100.64.0.0/10 -j DROP
+-A APPVPN_DST -s 169.254.0.0/16 -j DROP
+-A APPVPN_DST -p tcp -m conntrack --ctstate NEW ! --syn -j DROP
+-A APPVPN_DST -d 10.5.0.2 -m conntrack --ctstate NEW,ESTABLISHED,RELATED --ctdir ORIGINAL --ctproto udp --ctorigdstport 47047 -j RETURN
+-A APPVPN_DST -d 10.5.0.2 -m conntrack --ctstate NEW,ESTABLISHED,RELATED --ctdir ORIGINAL --ctproto tcp --ctorigdstport 47047 -j RETURN
+-A APPVPN_DST -j DROP
+COMMIT
+*nat
+:APPVPN_DNS - [0:0]
+:APPVPN_NAT - [0:0]
+-A APPVPN_DNS -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_DNS -m owner --uid-owner 1001 -p udp --dport 53 -j DNAT --to-destination 103.86.96.100
+-A APPVPN_DNS -m owner --uid-owner 1001 -p tcp --dport 53 -j DNAT --to-destination 103.86.96.100
+-A APPVPN_DNS -m owner --uid-owner 1002 -p udp --dport 53 -j DNAT --to-destination 103.86.96.100
+-A APPVPN_DNS -m owner --uid-owner 1002 -p tcp --dport 53 -j DNAT --to-destination 103.86.96.100
+-A APPVPN_NAT -o appvpn0 -j MASQUERADE
+COMMIT
+# ip6tables-restore
+*filter
+:APPVPN_KILL6 - [0:0]
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p udp --dport 53 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p udp --dport 853 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p tcp --dport 53 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -p tcp --dport 853 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -o lo -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -d fe80::/10 -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -d fc00::/7 -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -d 2001:db8:1::/64 -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1001 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -p udp --dport 53 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -p udp --dport 853 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -p tcp --dport 53 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -p tcp --dport 853 -j REJECT
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -o lo -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -d fe80::/10 -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -d fc00::/7 -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -d 2001:db8:1::/64 -j RETURN
+-A APPVPN_KILL6 -m owner --uid-owner 1002 -j REJECT
+COMMIT
