@@ -9,6 +9,8 @@ Provider version: Private Internet Access, Surfshark, Proton VPN, IPVanish, Expr
 - Private Internet Access: sign in with your username and password, over WireGuard. Both are saved on the NAS, to connect again by itself. ([610c85c](https://github.com/ValentinDoche/appvpn-fygoos/commit/610c85c)) ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
 - Private Internet Access: choose a country or a city. The virtual locations say so, and the recommended server is a real one when there is one. ([610c85c](https://github.com/ValentinDoche/appvpn-fygoos/commit/610c85c))
 - Private Internet Access: a server that gives an address of your home network, or your NAS as DNS, is not used. ([78dd42f](https://github.com/ValentinDoche/appvpn-fygoos/commit/78dd42f))
+- Private Internet Access: port forwarding, off by default. The port stays the same from server to server, is open only while an app you chose listens on it, and "Any country" then uses the servers that forward one. ([e2590d2](https://github.com/ValentinDoche/appvpn-fygoos/commit/e2590d2)) ([40a0750](https://github.com/ValentinDoche/appvpn-fygoos/commit/40a0750))
+- qBittorrent: App VPN can set the forwarded port in it and turn off its UPnP, without any password. ([2bc9fd4](https://github.com/ValentinDoche/appvpn-fygoos/commit/2bc9fd4)) ([40a0750](https://github.com/ValentinDoche/appvpn-fygoos/commit/40a0750))
 - Settings: "Signed in as" with your username, and "Update password" without signing out. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
 - Surfshark: sign in with a WireGuard private key of your Surfshark account, then choose a country or a city. The key is saved on the NAS and never sent, and the virtual locations say so. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
 - ExpressVPN, CyberGhost and any other provider: sign in with an OpenVPN file, and its username and password when it needs them. The file or the password can be replaced alone. ([252e273](https://github.com/ValentinDoche/appvpn-fygoos/commit/252e273))
@@ -28,6 +30,7 @@ Provider version: Private Internet Access, Surfshark, Proton VPN, IPVanish, Expr
 
 ### Core
 
+- The log says when a sign-out has removed the network rules, and when App VPN starts signed out. ([8f07d70](https://github.com/ValentinDoche/appvpn-fygoos/commit/8f07d70))
 - The package contains the OpenVPN client 2.6.24, with OpenSSL 3.5.10, built from source for ARM64 and x86-64. The license texts are in the package and the sources are attached to the release. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
 
 ### CI/CD

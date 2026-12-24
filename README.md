@@ -18,6 +18,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 - **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
 - **Providers**: NordVPN (access token, NordLynx), Private Internet Access (username and password, WireGuard), Surfshark (WireGuard private key), Proton VPN and IPVanish (their WireGuard file), ExpressVPN and CyberGhost (their OpenVPN file, with its username and password), and any other WireGuard `.conf` or OpenVPN `.ovpn` file.
 - **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access and Surfshark, whose virtual locations say so; for Surfshark, one of the least loaded when none answers). A WireGuard or OpenVPN file sets its own location.
+- **Port forwarding** (Private Internet Access): turn it on in **Settings** to let other people reach your torrent app through the VPN. The port is open only for the apps you chose. App VPN can also set it in qBittorrent, when its web interface asks the NAS for no password.
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
@@ -96,6 +97,7 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - If the saved settings are damaged beyond repair, App VPN asks you to sign in and to select your apps again. Until then, the apps that used the VPN stay protected, unless the NAS restarted in between.
 - An app being updated, or whose volume is not mounted yet, stays blocked through its last known user.
 - The leak test runs a probe as the app's user, so it follows the app's rules. The leak test asks Google which DNS resolver was used, from the app and also from your home connection, to compare them.
+- Port forwarding asks Private Internet Access for a port through the tunnel, and keeps the same one from server to server. The firewall lets it in only while an app you chose, and no other program, listens on it. Nothing is opened on your home router: App VPN turns off UPnP in qBittorrent when it sets the port.
 - The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for its FygoOS window.
 
 ## Credits
