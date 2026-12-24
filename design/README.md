@@ -36,7 +36,7 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 - Light and dark are both designed. Dark is the class `dark` on `<html>`.
 - No inline style, no web font, no external file. Icons are inline SVG.
 - Plain English: "choose", "can't", "Recommended server", "VPN" (not "tunnel"). Sentence case.
-- Sizes follow the canvas, in the 1100x596 version already shipped in `app.css`: sidebar 72, header 64, page title 20 (21 in `app.css`), buttons 38 (main action 44), inputs 40, chips 26, content padding 16/24/20.
+- Sizes follow the canvas, in the 1100x596 version already shipped in `app.css`: sidebar 72, header 64 (taller under 520 px for a provider with a long name, which goes under the title), page title 20 (21 in `app.css`), buttons 38 (main action 44), inputs 40, chips 26, content padding 16/24/20.
 - The canvas loads Inter from Google Fonts. The app loads nothing from outside: Inter is first in the font stack, then the system font.
 - Never colour alone: each status has an icon and a word, a selected row has a tick.
 

@@ -43,11 +43,11 @@ test("the saved location is chosen, marked, and has nothing to connect to", () =
 });
 
 test("servers that are not counted are not written, nor the only city of a country", () => {
-  const countries = [{ code: "DZ", name: "Algeria (virtual)", servers: 0, cities: null }, { code: "FR", name: "France", servers: 0, cities: [{ name: "Streaming Optimized", servers: 0 }] },
+  const countries = [{ code: "DZ", name: "Algeria (virtual)", servers: 0, cities: null }, { code: "GB", name: "United Kingdom", servers: 0, cities: [{ name: "London", servers: 0 }] },
     { code: "US", name: "United States", cities: [{ name: "Alabama (virtual)" }, { name: "Chicago", servers: 0 }] }];
-  const h = text(view(readState("signed-in-login"), newUI({ countries, country: "FR" })));
-  assert.match(h, /DZ Algeria \(virtual\) FR France US United States 2 cities /);
-  assert.match(h, /Any city Streaming Optimized Your apps/);
+  const h = text(view(readState("signed-in-login"), newUI({ countries, country: "GB" })));
+  assert.match(h, /DZ Algeria \(virtual\) GB United Kingdom US United States 2 cities /);
+  assert.match(h, /Any city London Your apps/);
   assert.doesNotMatch(h, /\d servers?|undefined/);
 });
 

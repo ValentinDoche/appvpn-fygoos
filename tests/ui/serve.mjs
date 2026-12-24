@@ -16,7 +16,7 @@ const COUNTRIES = [["FR", "France", ["Paris", "Marseille"]], ["DE", "Germany", [
   .map(([code, name, cities]) => ({ code, name, servers: 40, cities: cities.map((c) => ({ name: c, servers: 20 })) }));
 
 // As the list of Private Internet Access: no count, and a mark in the name of a virtual location.
-const UNCOUNTED = [["DZ", "Algeria (virtual)", []], ["FR", "France", ["Streaming Optimized"]], ["US", "United States", ["Alabama (virtual)", "Chicago", "Streaming Optimized"]]]
+const UNCOUNTED = [["DZ", "Algeria (virtual)", []], ["FR", "France", []], ["US", "United States", ["Alabama (virtual)", "Chicago"]]]
   .map(([code, name, cities]) => ({ code, name, servers: 0, cities: cities.map((c) => ({ name: c, servers: 0 })) }));
 
 let current = "connected", fail = "";

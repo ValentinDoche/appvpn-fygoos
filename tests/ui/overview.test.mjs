@@ -46,6 +46,12 @@ test("connected", () => {
   assert.doesNotMatch(v.html, /Port forwarding|Disconnect|Pause/);
 });
 
+test("only a long provider name may go under the title", () => {
+  const long = (name) => /<span class="muted long">/.test(show(name).raw.header);
+  assert.equal(show("signed-in-login").header, "Overview Private Internet Access · WireGuard Reconnect");
+  assert.deepEqual(["signed-in-login", "connected", "wireguard"].map(long), [true, false, false]);
+});
+
 test("one app, or none that runs", () => {
   const apps = readState("connected").apps, only = (n) => apps.map((a, i) => ({ ...a, running: a.running && (!a.selected || i < n) }));
   assert.equal(show("connected", { apps: only(1) }).banner, "Protected 1 app uses the VPN in France, Paris.");

@@ -8,6 +8,7 @@ Provider version: Private Internet Access can be used.
 
 - Private Internet Access: sign in with your username and password, over WireGuard. Both are saved on the NAS, to connect again by itself. ([610c85c](https://github.com/ValentinDoche/appvpn-fygoos/commit/610c85c)) ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
 - Private Internet Access: choose a country or a city. The virtual locations say so, and the recommended server is a real one when there is one. ([610c85c](https://github.com/ValentinDoche/appvpn-fygoos/commit/610c85c))
+- Private Internet Access: a server that gives an address of your home network, or your NAS as DNS, is not used. ([78dd42f](https://github.com/ValentinDoche/appvpn-fygoos/commit/78dd42f))
 - Settings: "Signed in as" with your username, and "Update password" without signing out. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
 
 ### Fixes

@@ -122,6 +122,13 @@ function leakCard(state, ui) {
     (v.rows ? `<dl>${v.rows.map(([name, value, bad]) => `<dt>${name}</dt><dd${bad ? ' class="bad"' : ""}>${bad ? icon("warning", 16) : ""}${esc(value)}</dd>`).join("")}</dl>` : "");
 }
 
+// provider is the end of the header. A name that would take more than two lines
+// beside the title has the class long, see app.css.
+function provider(state) {
+  const name = providerName(state);
+  return `<span class="muted${name.length > 16 ? " long" : ""}">${esc(name)}${isFile(state) ? "" : " · WireGuard"}</span>`;
+}
+
 export const overview = {
   title: "Overview",
   ownStatus: true,
@@ -129,7 +136,7 @@ export const overview = {
   enter: countryNames,
   render(state, ui) {
     const top = vpnBanner(state, ui), card = (name, html) => `<section class="card" data-region="${name}">${html}</section>`;
-    return header("Overview", `<span class="muted">${esc(providerName(state))}${isFile(state) ? "" : " · WireGuard"}</span>` +
+    return header("Overview", provider(state) +
       `<span data-region="reconnect">${top.includes('data-action="reconnect"') ? "" : `<button type="button" class="btn" data-action="reconnect" data-key="reconnect"${off(ui)}>Reconnect</button>`}</span>`) +
       `<div class="content fit"><div data-region="banner">${top}</div><div class="alerts in" data-region="problem">${changeError(ui)}</div>` +
       `<div class="grid2${ui.stale ? " stale" : ""}">${card("connection", connection(state, ui))}${card("speed", speed(state))}` +

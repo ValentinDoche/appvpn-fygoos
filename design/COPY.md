@@ -35,7 +35,7 @@ In the tables, "M" is a mockup, "S" is the shipped `app.js`, "Go" is the Go code
 | Update password | To use another password, or another username | Change password (the one of the provider does not change) |
 | Try again | To repeat something that failed | Retry |
 | Run test, Run again | The leak test only | Test, Retest |
-| Recommended server | The provider's own choice | Fastest server, Best server |
+| Recommended server | The server used when no city, or no country, is chosen: the provider's own choice, or the one App VPN finds the fastest to answer when the provider recommends none | Fastest server, Best server |
 | location | Country and city together | region, place |
 | NAS | The machine | server (that is the VPN server), box |
 | report | The diagnostics text | log, dump |
