@@ -34,8 +34,13 @@ const (
 	surfsharkListRetry = time.Minute
 
 	// Together, less than connectTimeout.
-	surfsharkListTimeout   = 10 * time.Second
-	surfsharkLookupTimeout = 3 * time.Second // for all the names
+	surfsharkListTimeout = 10 * time.Second
+	// surfsharkLookupTimeout is for all the names: more than the 5 s that Go's
+	// resolver waits for a silent name server before it asks the next one.
+	surfsharkLookupTimeout = 9 * time.Second
+	// surfsharkLookupRest is what the other names have once a place has an
+	// address: a slow one does not hold the connection back.
+	surfsharkLookupRest = 2 * time.Second
 
 	surfsharkMaxList    = 1 << 20
 	surfsharkMaxPlaces  = 1000 // the others are left out: there are about 140
@@ -146,9 +151,16 @@ type surfsharkEntry struct {
 // between those whose connection time is not known. What is virtual says so: the
 // country when all of it is, else the city.
 func parseSurfsharkList(data []byte) ([]surfsharkPlace, error) {
-	var entries []surfsharkEntry
-	if json.Unmarshal(data, &entries) != nil {
+	var raw []json.RawMessage
+	if json.Unmarshal(data, &raw) != nil {
 		return nil, errors.New("not the expected JSON")
+	}
+	var entries []surfsharkEntry
+	for _, r := range raw { // one by one: a bad entry does not lose the others
+		var e surfsharkEntry
+		if json.Unmarshal(r, &e) == nil {
+			entries = append(entries, e)
+		}
 	}
 	slices.SortStableFunc(entries, func(a, b surfsharkEntry) int { return cmp.Compare(a.Load, b.Load) })
 	var list []surfsharkPlace
@@ -208,7 +220,7 @@ func (s *surfshark) askServers(ctx context.Context) ([]surfsharkPlace, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, body, err := fetch(s.web, req, surfsharkMaxList, s.now())
+	resp, body, err := fetch(s.web, req, surfsharkMaxList, s.now)
 	if err != nil {
 		return nil, fmt.Errorf("Surfshark list: %w", err)
 	}
@@ -269,10 +281,12 @@ func surfsharkAt(list []surfsharkPlace, loc Location) []surfsharkPlace {
 }
 
 // locate looks the names up, all at once, and leaves out the places without an
-// address that can be a server's.
+// address that can be a server's. It ends surfsharkLookupRest after the first
+// one that has some.
 func (s *surfshark) locate(ctx context.Context, places []surfsharkPlace, own ownNetworks) []surfsharkPlace {
 	ctx, cancel := context.WithTimeout(ctx, surfsharkLookupTimeout)
 	defer cancel()
+	enough := sync.OnceFunc(func() { time.AfterFunc(surfsharkLookupRest, cancel) })
 	res := slices.Clone(places) // the list is shared
 	eachAtOnce(places, surfsharkMaxLookups, func(i int, p surfsharkPlace) {
 		found, err := s.lookup(ctx, "ip4", p.host)
@@ -281,8 +295,9 @@ func (s *surfshark) locate(ctx context.Context, places []surfsharkPlace, own own
 		}
 		for _, a := range found {
 			// Also a filter that answers with its own address.
-			if a = a.Unmap(); a.Is4() && checkHost(a) == nil && !own.reach(a) && !slices.Contains(res[i].addrs, a) {
+			if a = a.Unmap(); a.Is4() && isPublic(a) && !own.reach(a) && !slices.Contains(res[i].addrs, a) {
 				res[i].addrs = append(res[i].addrs, a)
+				enough()
 			}
 		}
 	})
@@ -332,11 +347,15 @@ func (s *surfshark) Tunnels(ctx context.Context, c Credentials, loc Location, fa
 	places = nearest(ctx, places, func(p surfsharkPlace) netip.AddrPort {
 		return netip.AddrPortFrom(p.addrs[0], surfsharkProbePort)
 	}, s.latency)
+	most := 0
+	for _, p := range places {
+		most = max(most, len(p.addrs))
+	}
 	var res []TunnelConfig
-	for i := range maxCandidates {
+	for i := range most { // all of them: the first ones may have failed
 		for _, p := range places {
 			if i < len(p.addrs) {
-				res = append(res, TunnelConfig{PrivateKey: key, PeerKey: p.key, Endpoint: netip.AddrPortFrom(p.addrs[i], surfsharkPort),
+				res = append(res, TunnelConfig{SharedName: true, PrivateKey: key, PeerKey: p.key, Endpoint: netip.AddrPortFrom(p.addrs[i], surfsharkPort),
 					Address: netip.PrefixFrom(address, address.BitLen()), DNS: dns, Server: p.host, Country: p.country, City: p.city})
 			}
 		}

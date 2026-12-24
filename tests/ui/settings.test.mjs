@@ -294,7 +294,7 @@ test("a private key: the card, then a form that sends the key and never shows it
   assert.match(ctx.html, /<b title="Surfshark">Surfshark<\/b><span class="muted small" title="Signed in with a private key">Signed in with a private key<\/span>.*>Update key<\/button>/);
   ctx.click("update-credentials");
   assert.match(ctx.html, /<label for="new-key">New private key<\/label>/);
-  assert.match(input(ctx, "new-key"), /type="password" autocomplete="off".*aria-describedby="key-help"/);
+  assert.match(input(ctx, "new-key"), /type="password" autocomplete="new-password".*aria-describedby="key-help"/);
   assert.match(plain(ctx.html), /Your apps and location stay the same\. Where to create it: your Surfshark account ›/);
   assert.doesNotMatch(ctx.html, / name=| value=/);
   assert.ok(ctx.field("new-key").focused);
@@ -318,7 +318,7 @@ test("a private key: the card, then a form that sends the key and never shows it
 });
 
 test("a private key of the wrong form is said under the field, and the current one stays in use", async () => {
-  const wrong = "This is not a WireGuard private key. Copy it again from Surfshark.";
+  const wrong = "This is not a WireGuard private key. Check it, or create a new one at Surfshark.";
   const ctx = setupKey({ fail: failure(wrong, "invalid_key") });
   ctx.click("update-credentials");
   await ctx.saveKey(KEY);

@@ -509,6 +509,25 @@ func TestPIARefusesAServerWhoseOnlyDNSIsTheNASItself(t *testing.T) {
 	if list := piaTunnels(t, p, Location{}); !slices.Equal(serverNames(list), []string{"paris2"}) || list[0].DNS.String() != "10.0.0.241" {
 		t.Errorf("got %+v", list)
 	}
+	f.change(func() { f.addKey = func(piaRequest) (int, string) { return 200, piaAccepted } })
+	if _, err := p.Tunnels(context.Background(), piaUser, Location{}, nil); !errors.Is(err, errOwnNetwork) || errors.Is(err, ErrProviderDown) {
+		t.Errorf("every DNS: %v", err)
+	}
+	p.networks = func() (ownNetworks, error) { return ownNetworks{netip.MustParsePrefix("10.10.0.1/16")}, nil }
+	if _, err := p.Tunnels(context.Background(), piaUser, Location{}, nil); !errors.Is(err, errOwnNetwork) || errors.Is(err, ErrProviderDown) {
+		t.Errorf("every address: %v", err)
+	}
+	f.change(func() {
+		f.addKey = func(q piaRequest) (int, string) {
+			if q.server == "paris1" {
+				return 503, ""
+			}
+			return 200, piaAccepted
+		}
+	})
+	if _, err := p.Tunnels(context.Background(), piaUser, Location{}, nil); !errors.Is(err, ErrProviderDown) || errors.Is(err, errOwnNetwork) {
+		t.Errorf("one server is down: %v", err)
+	}
 	p.networks = func() (ownNetworks, error) { return nil, errors.New("x") }
 	if _, err := p.Tunnels(context.Background(), piaUser, Location{}, nil); !errors.Is(err, ErrProviderDown) {
 		t.Errorf("addresses not known: %v", err)

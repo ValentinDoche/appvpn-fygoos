@@ -86,7 +86,7 @@ test("no page speaks of a token nor of a password to a user who signed in with a
       Object.assign(ui.settings, change);
       return ["overview", "location", "apps", "settings"].map((id) => frameHTML(state, ui, id) + mainHTML(state, ui, id));
     });
-    assert.doesNotMatch(all.join("").replaceAll('type="password"', "") + dialogHTML(signOutDialog(state)), /token|password/i, name);
+    assert.doesNotMatch(all.join("").replace(/(type|autocomplete)="(new-)?password"/g, "") + dialogHTML(signOutDialog(state)), /token|password/i, name);
   }
 });
 
@@ -184,7 +184,7 @@ test("without the name of the provider, its id is shown, never undefined nor not
     for (const providerName of [undefined, null, ""]) {
       const state = { ...readState(name), providerName, account: undefined }, ui = newUI();
       for (const page of ["overview", "location", "apps", "settings"]) checkHTML(mainHTML(state, ui, page), name + ", " + page);
-      assert.match(mainHTML(state, ui, "overview"), new RegExp(`<span class="muted">${id}[< ]`));
+      assert.match(mainHTML(state, ui, "overview"), new RegExp(`<span class="muted provider">${id}[< ]`));
       assert.match(mainHTML(state, ui, "settings"), new RegExp(`<b[^>]*>${id}</b>`));
       Object.assign(ui.location, { countries: null, noAnswer: true });
       assert.match(mainHTML(state, ui, "location"), new RegExp(id === "wireguard" ? "<b>wireguard</b>" : ">nordvpn did not send the list"));

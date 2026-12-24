@@ -51,15 +51,16 @@ func directClient(roots *x509.CertPool, name string, addr netip.AddrPort) *http.
 }
 
 // fetch sends the request and returns the status and the body, cut at limit.
-// Its errors have a fixed text: one of the HTTP client quotes the URL.
-func fetch(client *http.Client, req *http.Request, limit int64, now time.Time) (*http.Response, []byte, error) {
+// Its errors have a fixed text: one of the HTTP client quotes the URL. now is
+// read once the answer is there, for the date of a Retry-After.
+func fetch(client *http.Client, req *http.Request, limit int64, now func() time.Time) (*http.Response, []byte, error) {
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, nil, fmt.Errorf("no answer: %w", ErrProviderDown)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return nil, nil, &rateLimitError{parseRetryAfter(resp.Header.Get("Retry-After"), now)}
+		return nil, nil, &rateLimitError{parseRetryAfter(resp.Header.Get("Retry-After"), now())}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if err != nil {

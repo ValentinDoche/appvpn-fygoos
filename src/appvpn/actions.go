@@ -143,7 +143,9 @@ func (m *Manager) SetLocation(loc Location) error {
 func (m *Manager) Reconnect() error {
 	m.mu.Lock()
 	m.startOverLocked()
-	m.serverFailedLocked(m.status.Server)
+	if m.tunnel != nil && m.status.Server != "" { // not one that is already being replaced
+		m.serverFailedLocked(m.tunnel.TunnelConfig)
+	}
 	asked := m.connectLocked()
 	m.mu.Unlock()
 	return wait(asked)

@@ -144,7 +144,7 @@ func (p *pia) askToken(ctx context.Context, c Credentials) (string, error) {
 		return "", err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
-	resp, body, err := fetch(p.web, req, piaMaxAnswer, p.now())
+	resp, body, err := fetch(p.web, req, piaMaxAnswer, p.now)
 	if err != nil {
 		return "", fmt.Errorf("PIA token: %w", err)
 	}
@@ -398,7 +398,7 @@ func (p *pia) askServers(ctx context.Context) (*piaList, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, body, err := fetch(p.web, req, piaMaxList, p.now())
+	resp, body, err := fetch(p.web, req, piaMaxList, p.now)
 	if err != nil {
 		return nil, fmt.Errorf("PIA list: %w", err)
 	}
@@ -480,7 +480,7 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 	servers = orderCandidates(servers, failed)
 
 	var res []TunnelConfig
-	var refused, limited, last error
+	var refused, limited, own, last error
 	limit := p.keyTimeout
 	for _, s := range servers[:min(len(servers), piaTries)] {
 		tc, err := p.register(ctx, s, token, limit)
@@ -500,6 +500,8 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 			refused = err
 		case errors.Is(err, ErrRateLimited):
 			limited = err
+		case errors.Is(err, errOwnNetwork):
+			own = err
 		default:
 			last = err
 		}
@@ -517,6 +519,9 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 		return nil, refused
 	}
 	p.noneAnswered()
+	if last == nil { // they all gave such an address
+		last = own
+	}
 	return nil, fmt.Errorf("no server accepts a key, the last one: %w", last)
 }
 
@@ -537,7 +542,7 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 	if err != nil {
 		return fail("bad name", ErrProviderDown) // the error quotes the URL
 	}
-	resp, body, err := fetch(directClient(p.roots, s.Server, s.Endpoint), req, piaMaxAnswer, p.now())
+	resp, body, err := fetch(directClient(p.roots, s.Server, s.Endpoint), req, piaMaxAnswer, p.now)
 	if err != nil {
 		return fail("key", err)
 	}
@@ -576,7 +581,7 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 		return fail("the addresses of the NAS cannot be read", ErrProviderDown)
 	}
 	if own.reach(addr) {
-		return fail("its address for us is in a network of the NAS", ErrProviderDown)
+		return fail("its address for us", errOwnNetwork)
 	}
 	s.PrivateKey, s.PeerKey = key.Bytes(), peer
 	s.Endpoint = netip.AddrPortFrom(s.Endpoint.Addr(), got.Port)
@@ -589,5 +594,5 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 			return s, nil
 		}
 	}
-	return fail("its DNS is an address of the NAS", ErrProviderDown)
+	return fail("its DNS", errOwnNetwork)
 }

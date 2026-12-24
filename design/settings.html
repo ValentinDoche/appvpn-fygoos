@@ -179,7 +179,7 @@
       <h2 class="lbl" id="account-update">Account</h2>
       <form class="field" data-form="update-token" novalidate>
         <label for="token-update">New access token</label>
-        <div class="line"><input class="input grow" id="token-update" type="password" autocomplete="off" spellcheck="false" aria-describedby="token-help-update"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <div class="line"><input class="input grow" id="token-update" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="token-help-update"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
         <p class="help" id="token-help-update">Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p>
       </form>
     </section>
@@ -230,7 +230,7 @@
       <h2 class="lbl" id="account-updrej">Account</h2>
       <form class="field" data-form="update-token" novalidate>
         <label for="token-updrej">New access token</label>
-        <div class="line"><input class="input grow" id="token-updrej" type="password" value="mock-token-not-a-real-one-0000" autocomplete="off" spellcheck="false" aria-describedby="token-error-updrej token-help-updrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <div class="line"><input class="input grow" id="token-updrej" type="password" value="mock-token-not-a-real-one-0000" autocomplete="new-password" spellcheck="false" aria-describedby="token-error-updrej token-help-updrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
         <p class="error" id="token-error-updrej" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>NordVPN did not accept this token. Check it or create a new one. Your current token is still in use.</span></p>
         <p class="help" id="token-help-updrej">Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p>
       </form>
@@ -491,7 +491,7 @@
       <h2 class="lbl" id="account-updkey">Account</h2>
       <form class="field" data-form="update-key" novalidate>
         <label for="key-updkey">New private key</label>
-        <div class="line"><input class="input grow" id="key-updkey" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-help-updkey"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <div class="line"><input class="input grow" id="key-updkey" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="key-help-updkey"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
         <p class="help" id="key-help-updkey">Your apps and location stay the same. Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
       </form>
     </section>
@@ -542,8 +542,8 @@
       <h2 class="lbl" id="account-keyrej">Account</h2>
       <form class="field" data-form="update-key" novalidate>
         <label for="key-keyrej">New private key</label>
-        <div class="line"><input class="input grow" id="key-keyrej" type="password" value="mock-private-key-not-a-real-one" autocomplete="off" spellcheck="false" aria-describedby="key-error-keyrej key-help-keyrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
-        <p class="error" id="key-error-keyrej" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This is not a WireGuard private key. Copy it again from Surfshark. Your current key is still in use.</span></p>
+        <div class="line"><input class="input grow" id="key-keyrej" type="password" value="mock-private-key-not-a-real-one" autocomplete="new-password" spellcheck="false" aria-describedby="key-error-keyrej key-help-keyrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <p class="error" id="key-error-keyrej" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This is not a WireGuard private key. Check it, or create a new one at Surfshark. Your current key is still in use.</span></p>
         <p class="help" id="key-help-keyrej">Your apps and location stay the same. Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
       </form>
     </section>

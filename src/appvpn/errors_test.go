@@ -11,10 +11,12 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -45,7 +47,7 @@ func TestEachErrorHasItsCodeAndItsSentence(t *testing.T) {
 		{errFileTooLarge, "file_too_large", "This file is too large"},
 		{fmt.Errorf("Surfshark: %w", errPrivateKeyInvalid), "invalid_key", "This is not a WireGuard private key."},
 		{fmt.Errorf("Surfshark: %w", errPrivateKeyMissing), "bad_credentials", "Your NordVPN private key is missing."},
-		{errOwnNetwork, "", "Something went wrong."},
+		{errOwnNetwork, "", "Your home network uses the same addresses as NordVPN's VPN."},
 	} {
 		if got := errorCode(c.err); got != c.code {
 			t.Errorf("%v: code %q, want %q", c.err, got, c.code)
@@ -77,7 +79,7 @@ func TestEachFailedConnectionHasItsCodeAndItsSentence(t *testing.T) {
 		{errNoHandshake, key, "no_handshake", "The VPN server does not answer. If it lasts, your private key may be wrong or deleted."},
 		{errPrivateKeyMissing, key, "bad_credentials", "Your Surfshark private key is missing."},
 		{errPrivateKeyInvalid, key, "invalid_key", "This is not a WireGuard private key."},
-		{errOwnNetwork, key, "", "The VPN could not start."},
+		{errOwnNetwork, key, "", "Your home network uses the same addresses as Surfshark's VPN."},
 		{fmt.Errorf("endpoint: %w", errEndpointIPv6), file, "invalid_file", "The server of this file uses IPv6"},
 		{errTunnelLost, oneApp(), "", "The VPN connection was lost."},
 		{errors.New("detail"), oneApp(), "", "The VPN could not start."},
@@ -113,7 +115,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 			if got := message(c.err, c.cfg); got != c.text || errorCode(c.err) != c.code {
 				t.Errorf("%s, %v: %q %q, want %q %q", where, c.err, errorCode(c.err), got, c.code, c.text)
 			}
-			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules, "NordVPN", provider).Replace(c.text)
+			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules, "NordVPN", provider,
+				"as Private Internet Access's VPN", "as Surfshark's VPN").Replace(c.text)
 			if errors.Is(c.err, ErrTunnelKept) {
 				_, written, _ = strings.Cut(written, ". ")
 			}
@@ -139,8 +142,10 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		sentence{ErrProviderDown, nord, "provider_down", "The request to NordVPN failed. Check the internet connection of your NAS."},
 		sentence{errServerNotFound, file, "provider_down", "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."},
 		sentence{errNoAccountKey, nord, "", "NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again."},
-		sentence{errPrivateKeyInvalid, key, "invalid_key", "This is not a WireGuard private key. Copy it again from Surfshark."},
+		sentence{errPrivateKeyInvalid, key, "invalid_key", "This is not a WireGuard private key. Check it, or create a new one at Surfshark."},
 		sentence{errPrivateKeyMissing, key, "bad_credentials", "Your Surfshark private key is missing. Enter it again in Settings."},
+		sentence{errOwnNetwork, key, "", "Your home network uses the same addresses as Surfshark's VPN. App VPN can't connect from this network."},
+		sentence{fmt.Errorf("PIA server: %w", errOwnNetwork), login, "", "Your home network uses the same addresses as Private Internet Access's VPN. App VPN can't connect from this network."},
 		sentence{errSubscription, login, "", "Your Private Internet Access subscription has expired. Renew it, then try again."},
 		sentence{errKeyRefused, login, "", "Private Internet Access did not accept the key of this NAS. Check your subscription, then try again."})
 	check("form", append(both[:len(both):len(both)], []sentence{
@@ -585,7 +590,7 @@ func TestAPrivateKeyIsCheckedCleanedAndSavedAndCanBeUpdatedWhileSignedIn(t *test
 			t.Errorf("%d %s, want %s", code, answer, want)
 		}
 	}
-	const invalid = `{"error":"This is not a WireGuard private key. Copy it again from Surfshark.","code":"invalid_key"}`
+	const invalid = `{"error":"This is not a WireGuard private key. Check it, or create a new one at Surfshark.","code":"invalid_key"}`
 	signIn("canary", invalid)
 	signIn("", invalid)
 	if m.config().Provider != ProviderNordVPN || f.requests() != 0 {
@@ -599,7 +604,7 @@ func TestAPrivateKeyIsCheckedCleanedAndSavedAndCanBeUpdatedWhileSignedIn(t *test
 	if err := m.SetLocation(Location{Country: "FR", City: "Paris"}); err != nil {
 		t.Fatal(err)
 	}
-	signIn(second, "")
+	signIn("\t"+second+" ", "")
 	signIn(surfsharkKey("fr-par.prod.surfshark.com"), invalid) // the key of a server
 	saved, err := loadConfig(m.opts.StateDir)
 	if want := (Credentials{Key: second}); err != nil || saved.Credentials != want || saved.Country != "FR" || saved.Version != 1 {
@@ -701,6 +706,64 @@ func TestThePasswordIsKeptAsItWasTypedAndCanBeUpdatedWhileSignedIn(t *testing.T)
 	if asked.Username != want.Username || asked.Password != want.Password {
 		t.Errorf("checked %+v", asked)
 	}
+}
+
+func TestTheCredentialsArriveTrimmedAtTheProvider(t *testing.T) {
+	for provider, given := range map[string]Credentials{ProviderNordVPN: {Token: "\tabc \n"}, ProviderSurfshark: {Key: "\tabc \n"}} {
+		m, net := fakeManager(t, oneApp().withoutCredentials())
+		var asked Credentials
+		m.providers[provider] = keepingProvider{fakeProvider{net}, &asked}
+		if err := m.SignIn(context.Background(), provider, given); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if saved := m.config().Credentials; asked.Token+asked.Key != "abc" || saved.Token+saved.Key != "abc" {
+			t.Errorf("%s: checked %+v, saved %+v", provider, asked, saved)
+		}
+	}
+}
+
+func TestAReconnectionToACityTriesEachOfItsAddresses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := oneApp()
+		cfg.Provider, cfg.Token, cfg.Key, cfg.Country, cfg.City = ProviderSurfshark, "", surfsharkUser.Key, "FR", "Paris"
+		m, net := fakeManager(t, cfg)
+		const paris = "fr-par.prod.surfshark.com"
+		s := newSurfshark()
+		s.list, s.renew = []surfsharkPlace{{code: "FR", host: paris, country: "France", city: "Paris", key: []byte("k")}}, time.Now().Add(time.Hour)
+		s.networks = func() (ownNetworks, error) { return nil, nil }
+		s.lookup = func(context.Context, string, string) (list []netip.Addr, _ error) {
+			for i := range byte(7) {
+				list = append(list, netip.AddrFrom4([4]byte{198, 51, 100, i + 1}))
+			}
+			return list, nil
+		}
+		m.providers[ProviderSurfshark] = s
+		at := func() string { return m.tunnel.Endpoint.Addr().String() }
+		round(m)
+		first := at()
+		if err := m.Reconnect(); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if first != "198.51.100.1" || at() != "198.51.100.2" {
+			t.Errorf("connected to %s, then to %s", first, at())
+		}
+
+		// Silent: three at each attempt, until all have been tried.
+		net.change(func() { net.silent = map[string]bool{paris: true} })
+		m.failed = nil
+		for want := 3; want <= 7; want += 3 {
+			round(m)
+			if len(m.failed) != want {
+				t.Errorf("tried %q, want %d addresses", m.failed, want)
+			}
+		}
+		round(m)
+		if len(m.failed) != 7 {
+			t.Errorf("tried %q, want all 7", m.failed)
+		}
+	})
 }
 
 func TestTheSentencesNameTheProviderInUse(t *testing.T) {

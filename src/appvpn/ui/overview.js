@@ -122,11 +122,9 @@ function leakCard(state, ui) {
     (v.rows ? `<dl>${v.rows.map(([name, value, bad]) => `<dt>${name}</dt><dd${bad ? ' class="bad"' : ""}>${bad ? icon("warning", 16) : ""}${esc(value)}</dd>`).join("")}</dl>` : "");
 }
 
-// provider is the end of the header. A name that would take more than two lines
-// beside the title has the class long, see app.css.
+// provider is the end of the header, under the title in a narrow window.
 function provider(state) {
-  const name = providerName(state);
-  return `<span class="muted${name.length > 16 ? " long" : ""}">${esc(name)}${isFile(state) && !isBrand(state) ? "" : " · WireGuard"}</span>`;
+  return `<span class="muted provider">${esc(providerName(state))}${isFile(state) && !isBrand(state) ? "" : " · WireGuard"}</span>`;
 }
 
 export const overview = {

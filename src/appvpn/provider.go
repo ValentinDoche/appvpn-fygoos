@@ -167,6 +167,16 @@ type TunnelConfig struct {
 	DNS                               netip.Addr // resolver reached through the tunnel
 	MTU                               int        // 0: defaultMTU
 	Server, Country, City             string
+	SharedName                        bool // several servers are called Server, see id
+}
+
+// id tells a server that failed from the others: its name, or its address when
+// other servers have the same name.
+func (tc TunnelConfig) id() string {
+	if tc.SharedName {
+		return tc.Endpoint.Addr().String()
+	}
+	return tc.Server
 }
 
 // Country and City list where a provider has servers.
@@ -198,7 +208,7 @@ type Provider interface {
 	// Verify checks the credentials, without connecting.
 	Verify(ctx context.Context, c Credentials) error
 	// Tunnels returns the servers to try at loc, best first: at least one, at
-	// most maxCandidates. The servers named in failed come last, never left out.
+	// most maxCandidates. The servers whose id is in failed come last, never left out.
 	Tunnels(ctx context.Context, c Credentials, loc Location, failed []string) ([]TunnelConfig, error)
 	// Countries lists the locations; nil when the provider has no choice.
 	Countries(ctx context.Context) ([]Country, error)
@@ -214,7 +224,7 @@ func orderCandidates(servers []TunnelConfig, failed []string) []TunnelConfig {
 	res := make([]TunnelConfig, 0, len(servers))
 	var last []TunnelConfig
 	for _, s := range servers {
-		if slices.Contains(failed, s.Server) {
+		if slices.Contains(failed, s.id()) {
 			last = append(last, s)
 		} else {
 			res = append(res, s)

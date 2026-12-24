@@ -47,10 +47,11 @@ test("connected", () => {
   assert.doesNotMatch(v.html, /Port forwarding|Disconnect|Pause/);
 });
 
-test("only a long provider name may go under the title", () => {
-  const long = (name) => /<span class="muted long">/.test(show(name).raw.header);
+test("every provider name goes under the title in a narrow window", () => {
+  for (const name of ["signed-in-login", "connected", "wireguard", "signed-in-key", "signed-in-brand-file"]) {
+    assert.match(show(name).raw.header, /<span class="muted provider">/, name);
+  }
   assert.equal(show("signed-in-login").header, "Overview Private Internet Access · WireGuard Reconnect");
-  assert.deepEqual(["signed-in-login", "connected", "wireguard"].map(long), [true, false, false]);
 });
 
 test("one app, or none that runs", () => {

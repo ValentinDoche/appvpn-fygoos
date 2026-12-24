@@ -25,7 +25,7 @@ Last nav item, after Apps: `href="#settings"`, `aria-label="Settings"`, `title="
 - The logos have one colour, the one of the text: the brand colours do not have enough contrast on our cards in both themes.
 - The same logo, at 32 px, is beside the title in step 2, in the Account card of Settings and in the file card of Location. A provider without a logo has its letters, at the same size.
 - Step 2 opens with focus on the token field, the username or the file input. After an error, focus goes back there: with a login, to the password, unless the username is missing.
-- Username and password: `autocomplete="off"` and `new-password`, no `name`. The window has the address of FygoOS, and a browser would fill in the account of the NAS.
+- Username: `autocomplete="off"`. Password, token and private key: `new-password`. No `name`. The window has the address of FygoOS, and a browser would fill in the account of the NAS.
 - The form has `novalidate`: Enter and the button show the same error.
 - Clear the error when the user types or chooses another file.
 - A refused token stays in the field, so a bad paste can be fixed.

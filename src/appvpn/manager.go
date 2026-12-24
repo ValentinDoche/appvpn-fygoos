@@ -94,7 +94,7 @@ type Manager struct {
 	// Until then the tunnel is in its hands.
 	cancelAttempt context.CancelFunc
 	attempts      int      // since the last success
-	failed        []string // servers that failed since the last success: tried last
+	failed        []string // id of the servers that failed since the last success: tried last
 	backoff       backoff
 	connectErr    string // last connection error logged
 }
