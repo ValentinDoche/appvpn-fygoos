@@ -2,23 +2,31 @@
 . "$(dirname "$0")/common"
 umask 077 # the log and the PID file are for root only
 
+# What identifies the socket: a server that was killed leaves its own behind.
+socket_id() { [ -S "${TRIM_APPDEST}/app.sock" ] && stat -c '%i %z' "${TRIM_APPDEST}/app.sock"; }
+
 start() {
   server_pid >/dev/null && return 0
-  local bin; bin="$(server_bin)"
+  local bin old_socket new_socket; bin="$(server_bin)"
   [ -x "$bin" ] || fail "Unsupported architecture: $(uname -m)."
   mkdir -p "${TRIM_PKGVAR}"
   chmod 700 "${TRIM_PKGVAR}"
   mkdir -p "$BOOT_DIR" && chmod 700 "$BOOT_DIR" # the server writes there
+  old_socket="$(socket_id)"
   # No port: App VPN only opens in the FygoOS window (socket).
   nohup "$bin" -socket "${TRIM_APPDEST}/app.sock" -prefix "$PREFIX" \
     -settings /dev/null -state "${TRIM_PKGVAR}" -boot-block "$BOOT_BLOCK" >> "${LOG_FILE}" 2>&1 &
   echo $! > "${PID_FILE}"
-  # Again at each start: an update of FygoOS may have dropped it. After the server,
-  # which protects the apps now.
-  install_boot_block
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    [ -S "${TRIM_APPDEST}/app.sock" ] && return 0
     kill -0 "$(cat "${PID_FILE}")" 2>/dev/null || break
+    new_socket="$(socket_id)"
+    if [ -n "$new_socket" ] && [ "$new_socket" != "$old_socket" ]; then
+      # Again at each start: an update of FygoOS may have dropped it. Only for a
+      # server that works: one that crashes must neither replace the copy that
+      # does, nor enable again what the user disabled.
+      install_boot_block
+      return 0
+    fi
     sleep 1
   done
   fail "App VPN did not start. See ${LOG_FILE}."

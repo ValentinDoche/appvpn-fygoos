@@ -24,6 +24,7 @@ boot_roots() { # folder
 #!/bin/bash
 echo "$*" >> "$0.log"
 [ ! -e "$0.fails" ] || exit 1
+[ ! -e "$0.hangs" ] || exec sleep 60
 if [ "$1" = enable ]; then
   mkdir -p "$APPVPN_UNIT_DIR/multi-user.target.wants" && ln -sf "$APPVPN_UNIT_DIR/$2" "$APPVPN_UNIT_DIR/multi-user.target.wants/$2"
 fi
@@ -41,6 +42,9 @@ boot_block() {
   echo "copy=$copy unit=$unit enabled=$enabled"
 }
 boot_left() { find "$APPVPN_BOOT_DIR" "$APPVPN_UNIT_DIR" ! -type d 2>/dev/null | wc -l; }
+# unit_lines: what the unit of the package says for a key, one line after the other.
+unit_lines() { sed -n "s/^$1=//p" "$TRIM_APPDEST/systemd/$BOOT_UNIT" | paste -sd '|'; }
+same() { [ "$1" = "$2" ] && echo yes || echo "$1"; }
 asked() { cat "$APPVPN_SYSTEMCTL.log" 2>/dev/null | grep -c -- "$1"; }
 
 # ---------- In the network namespace: integration.sh --network <folder> ----------
@@ -112,7 +116,7 @@ upgrade() {
   unset TRIM_APP_STATUS TRIM_OLD_APPVER
 }
 network_checks() {
-  local config watch
+  local config watch command
   ip link set lo up
   ip link add home0 type veth peer name home1 && ip link set home0 up && ip link set home1 up &&
     ip addr add 192.168.1.2/24 dev home0 && ip route add default via 192.168.1.1
@@ -168,7 +172,9 @@ network_checks() {
   "$W/app/bin/appvpn-$ARCH" -cleanup >/dev/null 2>&1
   check "no rule after the restart" "$OPEN" "$(protection)"
   cp "$W/block.json" "$APPVPN_BOOT_DIR/block.json"
-  check "the command of the unit" 0 "$("$APPVPN_BOOT_DIR/appvpn" -boot "$APPVPN_BOOT_DIR/block.json" >/dev/null 2>&1; echo $?)"
+  # The command itself, as systemd reads it, in the folder of the test.
+  read -ra command <<< "$(unit_lines ExecStart | sed "s|/var/lib/appvpn/|$APPVPN_BOOT_DIR/|g")"
+  check "the command of the unit" 0 "$("${command[@]}" >/dev/null 2>&1; echo $?)"
   check "the app is blocked without App VPN" "$BLOCKED" "$(protection)"
   check "another app is not blocked" yes "$(reaches_home "$OTHER_UID" && echo yes)"
 
@@ -239,6 +245,9 @@ else
   echo "note systemd-analyze not found: unit not verified"
 fi
 check "the unit never holds the start of the NAS" yes "$(grep -q '^TimeoutStartSec=[0-9]*$' "$W/app/systemd/$BOOT_UNIT" && ! grep -qE '^(Requires|RequiredBy|BindsTo|ExecStop)' "$W/app/systemd/$BOOT_UNIT" && echo yes)"
+check "the unit comes before the network" yes "$(same "$(unit_lines Before)" "network-pre.target shutdown.target")"
+check "the unit asks for the target it comes before" yes "$(same "$(unit_lines Wants)" "network-pre.target")"
+check "the unit is for an installed package with apps to block" yes "$(same "$(unit_lines ConditionPathExists)" "/var/apps/appvpn/manifest|/var/lib/appvpn/block.json")"
 check status 0 "$(cmd main status)"
 sleep 2
 pid="$(cat "$W/var/server.pid")"
@@ -286,9 +295,42 @@ check "stop after the repair" 0 "$(cmd main stop)"
 rm -r "$APPVPN_BOOT_DIR" "$APPVPN_UNIT_DIR"; touch "$APPVPN_BOOT_DIR" "$APPVPN_UNIT_DIR" "$APPVPN_SYSTEMCTL.fails"
 check "install_callback when the block can't be installed" 0 "$(cmd install_callback)"
 check "start when the block can't be installed" 0 "$(cmd main start)"
-check "the log says it" yes "$(grep -q 'boot block: cannot copy' "$W/var/server.log" && grep -q 'boot block: cannot write' "$W/var/server.log" && grep -q 'boot block: systemctl enable failed' "$W/var/server.log" && echo yes)"
+check "the log says it" yes "$(grep -q 'boot block: cannot copy' "$W/var/server.log" && echo yes)"
 check "stop when the block can't be installed" 0 "$(cmd main stop)"
-rm "$APPVPN_BOOT_DIR" "$APPVPN_UNIT_DIR" "$APPVPN_SYSTEMCTL.fails"; mkdir "$APPVPN_UNIT_DIR"
+rm "$APPVPN_BOOT_DIR" "$APPVPN_UNIT_DIR"; mkdir "$APPVPN_UNIT_DIR"
+
+# A folder where the program goes: no copy, so no unit either.
+mkdir -p "$APPVPN_BOOT_DIR/appvpn"; : > "$APPVPN_SYSTEMCTL.log"
+check "install_callback with a folder in place of the program" 0 "$(cmd install_callback)"
+check "no unit without the program" "$BOOT_GONE left=0 asked=0" "$(boot_block) left=$(boot_left) asked=$(asked .)"
+rm -r "$APPVPN_BOOT_DIR"
+mkdir "$APPVPN_UNIT_DIR/$BOOT_UNIT"
+check "install_callback with a folder in place of the unit, systemctl failing" 0 "$(cmd install_callback)"
+check "the program is there, nothing went into the folder" "copy=yes unit=no enabled=no left=1" "$(boot_block) left=$(boot_left)"
+check "the log says it too" yes "$(grep -q 'boot block: cannot write' "$W/var/server.log" && grep -q 'boot block: systemctl enable failed' "$W/var/server.log" && echo yes)"
+rm -r "$APPVPN_BOOT_DIR" "$APPVPN_UNIT_DIR" "$APPVPN_SYSTEMCTL.fails"; mkdir "$APPVPN_UNIT_DIR"
+
+touch "$APPVPN_SYSTEMCTL.hangs"; SECONDS=0
+check "install_callback with a systemctl that hangs" 0 "$(cmd install_callback)"
+check "it is not waited for" yes "$([ "$SECONDS" -lt 40 ] && echo yes || echo "$SECONDS s")"
+rm "$APPVPN_SYSTEMCTL.hangs"
+
+# The way out of the README: the user disabled the service because App VPN does
+# not start any more. The socket of the server that was killed is still there.
+check "start of a server that works" 0 "$(cmd main start)"
+check "in place with it" "$BOOT_READY" "$(boot_block)"
+kill -KILL "$(cat "$W/var/server.pid")"; sleep 1
+rm "$APPVPN_UNIT_DIR/multi-user.target.wants/$BOOT_UNIT"
+mv "$W/app/bin/appvpn-$ARCH" "$W/good"
+printf '#!/bin/bash\nexit 1\n' > "$W/app/bin/appvpn-$ARCH"; chmod 755 "$W/app/bin/appvpn-$ARCH"
+check "the socket of the killed server is still there" yes "$([ -S "$W/app/app.sock" ] && echo yes)"
+check "start of a server that crashes" 1 "$(cmd main start)"
+check "it does not replace the copy that works" yes "$(cmp -s "$W/good" "$APPVPN_BOOT_DIR/appvpn" && echo yes)"
+check "it does not enable the service again" no "$([ -L "$APPVPN_UNIT_DIR/multi-user.target.wants/$BOOT_UNIT" ] && echo yes || echo no)"
+mv "$W/good" "$W/app/bin/appvpn-$ARCH"
+check "start of a server that works again" 0 "$(cmd main start)"
+check "it enables the service again" "$BOOT_READY" "$(boot_block)"
+check "stop after the crash" 0 "$(cmd main stop)"
 
 check "install before the uninstall" 0 "$(cmd install_callback)"
 check "in place before the uninstall" "$BOOT_READY" "$(boot_block)"
