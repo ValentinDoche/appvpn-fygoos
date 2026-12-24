@@ -346,5 +346,12 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 @media (max-width: 900px) {
   .grid2, .cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .content.fit { overflow: auto; }
+  /* One column: each card has the height of its content and the page scrolls. The cards would cut their last rows. */
+  .content.fit > .grid2 { flex: none; min-height: 0; }
+  .grid2 .chart, .grid2 .skel.fill { flex: none; height: 96px; }
+  .grid2 .applist { max-height: 238px; }
+  .content.fit > .cols { flex: none; }
+  .cols > .card > .list, .cols > .card > .options { flex: none; max-height: 252px; }
 }
+@media (max-width: 519px) { .grid2 dl { grid-template-columns: 112px minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } .spin { animation: none; } }
