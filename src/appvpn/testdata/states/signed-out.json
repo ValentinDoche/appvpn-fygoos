@@ -10,6 +10,11 @@
       "sign": "token"
     },
     {
+      "id": "pia",
+      "name": "Private Internet Access",
+      "sign": "login"
+    },
+    {
       "id": "wireguard",
       "name": "WireGuard file",
       "sign": "file"
@@ -24,12 +29,6 @@
       "id": "surfshark",
       "name": "Surfshark",
       "sign": "key",
-      "soon": true
-    },
-    {
-      "id": "pia",
-      "name": "Private Internet Access",
-      "sign": "login",
       "soon": true
     }
   ],

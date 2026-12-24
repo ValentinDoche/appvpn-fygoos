@@ -16,8 +16,8 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 ## Features
 
 - **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
-- **Providers**: NordVPN (access token, NordLynx) and any WireGuard `.conf` file. Proton VPN, Surfshark and Private Internet Access are shown as coming soon.
-- **Location**: country and city, or the least busy server (NordVPN).
+- **Providers**: NordVPN (access token, NordLynx), Private Internet Access (username and password, WireGuard) and any WireGuard `.conf` file. Proton VPN and Surfshark are shown as coming soon.
+- **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access, whose virtual locations say so).
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
@@ -33,6 +33,7 @@ You need **FygoOS 1.2.1010 or later** (System Settings → Device Information sh
 2. In FygoOS, open **App Center → Manual install** and pick the file. The package is unsigned, so FygoOS shows a warning. From 0.2.0 on, you can check first that the file was built from this repository, with the [GitHub CLI](https://cli.github.com): `gh attestation verify appvpn.fpk --repo ValentinDoche/appvpn-fygoos`.
 3. Open **App VPN** from the desktop, choose your provider and sign in:
    - **NordVPN**: Nord Account › NordVPN › Set up NordVPN manually › Access token.
+   - **Private Internet Access**: your username (it looks like `p1234567`) and your password. App VPN saves them on your NAS, to connect again by itself.
    - **WireGuard file**: a `.conf` file from your provider.
 4. In **Apps**, turn on the apps that should use the VPN.
 

@@ -90,12 +90,7 @@ func (c Config) withCredentials(provider string, cr Credentials) Config {
 	if provider != before {
 		c.Country, c.City = "", ""
 	}
-	if findProvider(provider).sign == signFile {
-		cr.ConfName = cleanFileName(cr.ConfName)
-	} else {
-		cr.ConfName = ""
-	}
-	c.Provider, c.Credentials, c.LocationOf = provider, cr, ""
+	c.Provider, c.Credentials, c.LocationOf = provider, cr.of(findProvider(provider).sign), ""
 	return c
 }
 
@@ -136,6 +131,9 @@ func cleanFileName(name string) string {
 
 // providerName is the name to show of the current provider.
 func (c Config) providerName() string { return findProvider(c.Provider).name }
+
+// asksLogin: the current provider asks for a user name and a password.
+func (c Config) asksLogin() bool { return findProvider(c.Provider).sign == signLogin }
 
 func (c Config) location() Location { return Location{Country: c.Country, City: c.City} }
 

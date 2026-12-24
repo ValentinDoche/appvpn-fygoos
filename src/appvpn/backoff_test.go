@@ -47,3 +47,15 @@ func TestALongerRetryAfterWinsUpToItsMaximum(t *testing.T) {
 		}
 	}
 }
+
+func TestARefusedPasswordIsTriedAgainOnceAnHour(t *testing.T) {
+	var b backoff
+	for range 3 {
+		if got := b.next(fmt.Errorf("PIA: %w", errLoginRefused)); got != time.Hour {
+			t.Errorf("wait %s, want 1h", got)
+		}
+	}
+	if got := b.next(ErrProviderDown); got != 5*time.Minute {
+		t.Errorf("another failure: wait %s, want 5m", got)
+	}
+}

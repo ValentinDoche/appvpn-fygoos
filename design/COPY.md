@@ -454,6 +454,8 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | --- | --- | --- | --- |
 | `bad_credentials` | form | NordVPN did not accept this token. Check it or create a new one. | "The provider refused these credentials." |
 | `bad_credentials` | status | NordVPN refused your token. Update it to connect again. | "The provider refused your sign-in. Disconnect and sign in again." |
+| `bad_credentials` | form, username and password | Private Internet Access did not accept this username or password. Check both, then try again. | New |
+| `bad_credentials` | status, username and password | Private Internet Access refused your username or password. Update your password to connect again. | New |
 | `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
 | `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
 | `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |
@@ -475,7 +477,7 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `bad_request` | app not in the list: removed, not readable, or run by the system | This app can't use the VPN now. Reload the window. | "This app is not installed." |
 | `bad_request` | Docker app | Docker apps can't use the VPN yet. Choose another app. | "Apps that run in Docker cannot use the VPN yet." |
 | `bad_request` | unknown location | This location does not exist. Choose another one. | "Unknown location." |
-| `bad_request` | unknown provider | This provider is not supported. Choose NordVPN or a WireGuard file. | "This provider is not supported yet." |
+| `bad_request` | unknown provider | This provider is not supported. Choose another one. | "This provider is not supported yet." |
 
 {place} for `no_server`: the server only knows the country code. The window takes the name from the country list and the city from the state. Without the list, it shows the sentence of the server.
 
@@ -490,6 +492,8 @@ No code is sent for these: the window shows the sentence as it comes and does no
 | VPN lost | The VPN connection was lost. App VPN keeps trying. | "The tunnel was lost." |
 | VPN could not start | The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings. | "The tunnel could not start." |
 | No NordVPN key | NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again. | "This WireGuard file can't be used: ..." (wrong, there is no file) |
+| Subscription expired (username and password) | Your Private Internet Access subscription has expired. Renew it, then try again. | New |
+| Key refused by the servers, with a new sign-in | Private Internet Access did not accept the key of this NAS. Check your subscription, then try again. | New |
 | Save failed | Your change could not be saved. The storage of your NAS may be full. Check it, then try again. | "Something went wrong: save settings: ..." |
 | Not an admin (HTTP 403) | Open App VPN from the FygoOS desktop, as an admin. | |
 | Anything else | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |

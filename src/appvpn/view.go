@@ -19,9 +19,11 @@ type AppView struct {
 
 // Account is the sign-in as the window may show it.
 type Account struct {
-	Provider string `json:"provider"`
-	TokenEnd string `json:"tokenEnd,omitempty"` // last 4 characters of a long token
-	FileName string `json:"fileName,omitempty"`
+	Provider string   `json:"provider"`
+	Sign     signKind `json:"sign"`               // token, file, key or login; "" for a provider we don't know
+	Username string   `json:"username,omitempty"` // of a login. The password is never sent
+	TokenEnd string   `json:"tokenEnd,omitempty"` // last 4 characters of a long token
+	FileName string   `json:"fileName,omitempty"`
 }
 
 // minShownToken: the end of a shorter token would say too much of it.
@@ -32,8 +34,10 @@ func (c Config) account() *Account {
 	if !c.signedIn() {
 		return nil
 	}
-	a := &Account{Provider: c.Provider}
-	switch findProvider(c.Provider).sign { // nothing of a key or a password
+	a := &Account{Provider: c.Provider, Sign: findProvider(c.Provider).sign}
+	switch a.Sign { // nothing of a key or a password
+	case signLogin:
+		a.Username = c.Username
 	case signFile:
 		a.FileName = c.ConfName
 	case signToken:

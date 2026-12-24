@@ -287,6 +287,14 @@ func TestTheServerOfAFileIsHiddenEvenWhenItIsAlsoItsDNS(t *testing.T) {
 	}
 }
 
+func TestAPasswordThatHoldsTheUserNameIsHiddenWhole(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Username, cfg.Password = "p1234567", "x-p1234567-y"
+	if got := scrubbed(cfg, "", "", "log: x-p1234567-y p1234567"); got != "log: <secret> <secret>" {
+		t.Errorf("got %s", got)
+	}
+}
+
 // A new field of Credentials is hidden by secrets, or listed here with the reason.
 func TestEveryCredentialIsHiddenInTheDiagnostics(t *testing.T) {
 	notSecret := map[string]string{"ConfName": "only a name, never written to the log"}

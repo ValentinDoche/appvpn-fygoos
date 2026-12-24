@@ -16,6 +16,7 @@ import (
 // Provider ids, as saved in the config and sent by the UI: never changed.
 const (
 	ProviderNordVPN   = "nordvpn"
+	ProviderPIA       = "pia"
 	ProviderWireGuard = "wireguard"
 )
 
@@ -51,7 +52,7 @@ var registry = [...]providerInfo{
 	{id: "surfshark", name: "Surfshark", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: "expressvpn", name: "ExpressVPN", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: ProviderNordVPN, name: "NordVPN", sign: signToken, protocols: []string{protocolWireGuard, protocolOpenVPN}},
-	{id: "pia", name: "Private Internet Access", sign: signLogin, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: ProviderPIA, name: "Private Internet Access", sign: signLogin, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: "ipvanish", name: "IPVanish", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: "cyberghost", name: "CyberGhost", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: ProviderWireGuard, name: "WireGuard file", sign: signFile, protocols: []string{protocolWireGuard}},
@@ -62,6 +63,7 @@ var registry = [...]providerInfo{
 func newProviders(client *http.Client) map[string]Provider {
 	return map[string]Provider{
 		ProviderNordVPN:   newNordVPN(client),
+		ProviderPIA:       newPIA(),
 		ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
 	}
 }
@@ -110,18 +112,36 @@ var (
 	ErrInvalidWireGuard = errors.New("invalid WireGuard configuration")
 )
 
-// Credentials are what the user gives at sign-in: a token or a file. They are
-// saved as fields of Config. Strings only, they are compared; a new field also
-// goes into secrets.
+// Credentials are what the user gives at sign-in: a token, a user name and a
+// password, or a file. They are saved as fields of Config. Strings only, they
+// are compared; a new field also goes into secrets and of.
 type Credentials struct {
-	Token string `json:"token,omitempty"`
-	Conf  string `json:"conf,omitempty"`
+	Token    string `json:"token,omitempty"`
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
+	Conf     string `json:"conf,omitempty"`
 	// ConfName is the name of the file, only to show it.
 	ConfName string `json:"confName,omitempty"`
 }
 
 // secrets are the values that the diagnostics must never show.
-func (c Credentials) secrets() []string { return []string{c.Token, c.Conf} }
+func (c Credentials) secrets() []string {
+	return []string{c.Token, c.Username, c.Password, c.Conf}
+}
+
+// of keeps only what this kind of sign-in needs.
+func (c Credentials) of(sign signKind) Credentials {
+	switch sign {
+	case signToken:
+		return Credentials{Token: c.Token}
+	case signLogin:
+		return Credentials{Username: c.Username, Password: c.Password}
+	case signFile:
+		return Credentials{Conf: c.Conf, ConfName: cleanFileName(c.ConfName)}
+	}
+	c.ConfName = ""
+	return c
+}
 
 // Location is the chosen country (code) and city; empty means any.
 type Location struct {
