@@ -57,7 +57,7 @@ func configureLink(tc TunnelConfig) error {
 	if mtu == 0 {
 		mtu = defaultMTU
 	}
-	if err := guardSource(tc.Address.Addr()); err != nil {
+	if err := guardAddress(tc.Address.Addr()); err != nil {
 		return err
 	}
 	var b batch
@@ -114,7 +114,7 @@ func tunnelDown() {
 	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", appsTable)
 	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", dnsTable)
 	remove("ip", "link", "del", tunnelIf)
-	unguardSource()
+	unguardAddress()
 }
 
 // tunnelState is what the kernel says of the tunnel, and the client for OpenVPN.

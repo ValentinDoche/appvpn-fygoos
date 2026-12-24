@@ -34,7 +34,7 @@ func golden(t *testing.T, name, got string) {
 func testRules() firewallRules {
 	return firewallRules{
 		uids: []int{1002, 1001}, dns: netip.MustParseAddr("103.86.96.100"), killSwitch: true, blockIPv6: true,
-		source: netip.MustParseAddr("10.5.0.2"), tunnel: "appvpn0", encryptedMark: "0x5c1/0xfff", prefixes6: []string{"2001:db8:1::/64"},
+		address: netip.MustParseAddr("10.5.0.2"), source: netip.MustParseAddr("10.5.0.2"), tunnel: "appvpn0", encryptedMark: "0x5c1/0xfff", prefixes6: []string{"2001:db8:1::/64"},
 	}
 }
 
@@ -49,7 +49,7 @@ func TestRulesetMatchesTheGoldenFile(t *testing.T) {
 		"kill_switch_off":               func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6 = false, false },
 		"kill_switch_on_ipv6_block_off": func(fr *firewallRules) { fr.blockIPv6 = false },
 		"kill_switch_off_tunnel_down": func(fr *firewallRules) {
-			fr.killSwitch, fr.blockIPv6, fr.dns, fr.source = false, false, netip.Addr{}, netip.Addr{}
+			fr.killSwitch, fr.blockIPv6, fr.dns, fr.address, fr.source = false, false, netip.Addr{}, netip.Addr{}, netip.Addr{}
 		},
 		"private_dns": func(fr *firewallRules) { fr.uids, fr.dns = []int{1001}, netip.MustParseAddr("10.2.0.1") },
 	} {
@@ -96,16 +96,21 @@ func TestTheKillSwitchTableIsLoadedFirst(t *testing.T) {
 }
 
 func TestTheAddressOfTheTunnelIsGuardedAloneBeforeTheInterfaceHasIt(t *testing.T) {
-	fr := firewallRules{tunnel: "appvpn0", source: netip.MustParseAddr("10.5.0.2")}
+	address := netip.MustParseAddr("10.5.0.2")
+	fr := firewallRules{tunnel: "appvpn0", address: address, source: address}
 	const want = `*mangle
 :APPVPN_SRC - [0:0]
+:APPVPN_DST - [0:0]
 -A APPVPN_SRC -o appvpn0 -j RETURN
 -A APPVPN_SRC -o lo -j RETURN
 -A APPVPN_SRC -s 10.5.0.2 -j DROP
 -A APPVPN_SRC -m conntrack --ctrepldst 10.5.0.2 -j DROP
+-A APPVPN_DST ! -i appvpn0 -j RETURN
+-A APPVPN_DST -d 10.5.0.2 -j RETURN
+-A APPVPN_DST -j DROP
 COMMIT
 `
-	if got := fr.ruleset([]firewallChain{sourceChain}); got != want {
+	if got := fr.ruleset([]firewallChain{sourceChain, destinationChain}); got != want {
 		t.Errorf("got:\n%s", got)
 	}
 }

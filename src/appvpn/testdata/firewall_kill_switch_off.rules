@@ -22,6 +22,7 @@ COMMIT
 :APPVPN_MARK - [0:0]
 :APPVPN_POST - [0:0]
 :APPVPN_SRC - [0:0]
+:APPVPN_DST - [0:0]
 -A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
 -A APPVPN_MARK -m owner --uid-owner 1001 -p udp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
 -A APPVPN_MARK -m owner --uid-owner 1001 -p tcp --dport 53 -j MARK --set-xmark 0x5c0/0xfff
@@ -31,6 +32,9 @@ COMMIT
 -A APPVPN_SRC -o lo -j RETURN
 -A APPVPN_SRC -s 10.5.0.2 -j DROP
 -A APPVPN_SRC -m conntrack --ctrepldst 10.5.0.2 -j DROP
+-A APPVPN_DST ! -i appvpn0 -j RETURN
+-A APPVPN_DST -d 10.5.0.2 -j RETURN
+-A APPVPN_DST -j DROP
 COMMIT
 *nat
 :APPVPN_DNS - [0:0]

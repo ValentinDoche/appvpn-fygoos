@@ -40,6 +40,7 @@ var removeTunnel = []string{
 	"ip link del appvpn0",
 	// Then what guards its address.
 	"iptables -w 5 -t mangle -F APPVPN_SRC",
+	"iptables -w 5 -t mangle -F APPVPN_DST",
 	"ip -4 rule show",
 }
 
@@ -58,6 +59,7 @@ func TestTheInterfaceGetsASingleAddressWhateverThePrefixOfTheFile(t *testing.T) 
 		}
 		expectCalls(t, "configure", lines(calls()),
 			"iptables-restore -w 5 --noflush", "iptables -w 5 -t mangle -C POSTROUTING -j APPVPN_SRC",
+			"iptables -w 5 -t mangle -C PREROUTING -j APPVPN_DST",
 			"ip -4 rule show", "ip -4 rule add priority 5098 from 192.168.1.50 lookup 5181",
 			"ip addr replace 192.168.1.50/32 dev appvpn0", "ip link set appvpn0 mtu "+want+" up")
 	}

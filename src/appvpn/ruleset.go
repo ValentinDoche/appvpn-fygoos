@@ -25,6 +25,10 @@ import (
 //     whoever sends it, even without the kill switch. The kernel answers for
 //     the closed connections of an app (TCP resets, ICMP errors) as no user:
 //     only the address tells that they are the app's.
+//   - APPVPN_DST: what enters by the tunnel is addressed to it, or dropped. It is
+//     looked at before the source NAT is undone: after it, an answer to an app and
+//     a packet that the VPN server forges for a connection between the NAS and the
+//     home network look the same, and both are of a known connection.
 //   - APPVPN_NAT: source NAT on the tunnel.
 //   - APPVPN_KILL6: IPv6 block, local prefixes allowed. Always on with the
 //     kill switch: the tunnel is IPv4 only.
@@ -40,12 +44,18 @@ var chains = []firewallChain{
 	{"iptables", "mangle", "OUTPUT", "APPVPN_MARK"},
 	{"iptables", "mangle", "POSTROUTING", "APPVPN_POST"},
 	sourceChain,
+	destinationChain,
 	{"iptables", "nat", "OUTPUT", "APPVPN_DNS"},
 	{"iptables", "nat", "POSTROUTING", "APPVPN_NAT"},
 	{"ip6tables", "filter", "OUTPUT", "APPVPN_KILL6"},
 }
 
-var sourceChain = firewallChain{"iptables", "mangle", "POSTROUTING", "APPVPN_SRC"}
+// sourceChain and destinationChain need the tunnel's address: they are also
+// loaded alone, before the interface gets it.
+var (
+	sourceChain      = firewallChain{"iptables", "mangle", "POSTROUTING", "APPVPN_SRC"}
+	destinationChain = firewallChain{"iptables", "mangle", "PREROUTING", "APPVPN_DST"}
+)
 
 // anyUser matches the packets of every process. Those of the kernel, and of a
 // socket that its process has closed, have no user.
@@ -62,8 +72,9 @@ type firewallRules struct {
 	blockIPv6  bool
 
 	// Set by applyRules and applyFirewall.
-	source        netip.Addr // the tunnel's address; invalid: none to guard
-	keepSource    bool       // the address could not be read: leave its guard
+	address       netip.Addr // the tunnel's address; invalid: no tunnel
+	source        netip.Addr // the same; invalid: none to guard, see ownSource
+	keepAddress   bool       // the address could not be read: leave what depends on it
 	tunnel        string     // tunnel interface
 	encryptedMark string     // mark of the tunnel's own packets
 	prefixes6     []string   // the home network's global IPv6 prefixes
@@ -148,6 +159,12 @@ func (fr firewallRules) chainRules() map[string][]string {
 		// The same after the source NAT, which comes later: the answers of a
 		// connection made through a local stub come back to the tunnel's address.
 		add("APPVPN_SRC", "-m conntrack --ctrepldst %s -j DROP", fr.source)
+	}
+
+	if fr.address.IsValid() {
+		add("APPVPN_DST", "! -i %s -j RETURN", fr.tunnel)
+		add("APPVPN_DST", "-d %s -j RETURN", fr.address)
+		add("APPVPN_DST", "-j DROP")
 	}
 
 	if fr.killSwitch {

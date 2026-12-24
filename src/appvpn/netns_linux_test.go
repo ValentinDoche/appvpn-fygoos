@@ -3,6 +3,7 @@ package appvpn
 import (
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -39,6 +41,11 @@ func TestMain(m *testing.M) {
 		fmt.Print(ask(os.Args[1], os.Args[2], ""))
 	case "askfrom":
 		fmt.Print(ask(os.Args[1], os.Args[2], os.Args[3]))
+	case "forge":
+		if err := forge(os.Args[1], os.Args[2]); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
 	case "count":
 		countPackets()
 	case "traffic":
@@ -132,6 +139,39 @@ func ask(network, addr, from string) string {
 		return "blocked"
 	}
 	return string(buf[:n])
+}
+
+// forge sends a UDP packet from an address that this namespace has, whatever
+// listens on the port.
+func forge(from, to string) error {
+	src, err := netip.ParseAddrPort(from)
+	if err != nil {
+		return err
+	}
+	dst, err := netip.ParseAddrPort(to)
+	if err != nil {
+		return err
+	}
+	const text = "forged"
+	packet := binary.BigEndian.AppendUint16(nil, src.Port())
+	packet = binary.BigEndian.AppendUint16(packet, dst.Port())
+	packet = binary.BigEndian.AppendUint16(packet, uint16(8+len(text)))
+	packet = append(append(packet, 0, 0), text...) // the length is even
+	sum := uint32(syscall.IPPROTO_UDP + len(packet))
+	for covered := slices.Concat(src.Addr().AsSlice(), dst.Addr().AsSlice(), packet); len(covered) > 0; covered = covered[2:] {
+		sum += uint32(binary.BigEndian.Uint16(covered))
+	}
+	for sum > 0xffff {
+		sum = sum>>16 + sum&0xffff
+	}
+	binary.BigEndian.PutUint16(packet[6:], ^uint16(sum))
+	conn, err := net.DialIP("ip:udp", &net.IPAddr{IP: src.Addr().AsSlice()}, &net.IPAddr{IP: dst.Addr().AsSlice()})
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write(packet)
+	return err
 }
 
 // helper prepares this test binary as a helper process.
@@ -493,11 +533,16 @@ func wireGuardDevice(port uint16, private, client []byte) error {
 	if err != nil {
 		return err
 	}
-	var ip, allowed, peer, peers, d attrs
+	var ip, ip6, allowed, peer, peers, d attrs
 	ip.u16(wgallowedFamily, syscall.AF_INET)
 	ip.add(wgallowedAddr, []byte{0, 0, 0, 0})
 	ip.add(wgallowedCidr, []byte{0})
 	allowed.nested(0, ip)
+	// Its client refuses IPv6 by itself.
+	ip6.u16(wgallowedFamily, syscall.AF_INET6)
+	ip6.add(wgallowedAddr, make([]byte, 16))
+	ip6.add(wgallowedCidr, []byte{0})
+	allowed.nested(0, ip6)
 	peer.add(wgpeerPublicKey, client)
 	peer.nested(wgpeerAllowedIPs, allowed)
 	peers.nested(0, peer)
