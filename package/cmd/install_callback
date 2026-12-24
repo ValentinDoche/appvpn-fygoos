@@ -1,8 +1,11 @@
 #!/bin/bash
+# Install the block of the start of the NAS (common).
 # During an upgrade, block the selected apps again as soon as the new binary is
 # there: the uninstall script of versions up to 0.2.0-1 has just removed the
 # rules, and FygoOS starts App VPN some seconds later. Never fails the upgrade.
 . "$(dirname "$0")/common"
 umask 077 # as in main: the log is for root only
 if upgrading; then take_down; fi
+# After the rules: the copy takes time.
+install_boot_block
 exit 0
