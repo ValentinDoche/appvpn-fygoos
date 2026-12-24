@@ -45,7 +45,7 @@ function portSays(state, ui) {
     default: return "";
   }
   return `<div class="line"><p class="num" data-live="polite"><b>Port ${esc(port)}</b></p>${copyButton(ui.settings)}</div>` +
-    (taken ? line("Another program uses this port, so it is kept closed. Choose it in Apps, or turn this off and on for another port.", { tone: "warn", action: link("apps", "Choose apps") })
+    (taken ? line("Another program uses this port, so it is kept closed. Turn this off and on for another port.", { tone: "warn", action: link("apps", "Choose apps") })
       : app ? line(app + " uses this port.", { tone: "ok" })
         : qbittorrent.on ? "" : line("No app uses this port yet. Enter it in your app."));
 }
@@ -55,11 +55,11 @@ function qbtSays({ state: now }, { app, taken }) {
   switch (now) {
     case "setting": return line("Setting the port in qBittorrent…");
     case "set": return app || taken ? "" : line("The port is set in qBittorrent.", { tone: "ok" });
-    case "no_answer": return line("qBittorrent does not answer. Check the address, and that it is running. App VPN keeps trying.", { tone: "warn" });
+    case "no_answer": return line("qBittorrent does not answer. Check the address, and that it is running.", { tone: "warn" });
     case "login_needed": return line("qBittorrent asks for a password, which App VPN can't give. Enter the port by hand: " +
       "Tools › Options › Connection › Port used for incoming connections.", { tone: "warn" });
     case "not_qbittorrent": return line("This address is not the one of qBittorrent.", { tone: "warn" });
-    case "not_chosen": return line("The program at this address is not a chosen app. Check the address, or choose qBittorrent in Apps.",
+    case "not_chosen": return line("The program at this address is not a chosen app.",
       { tone: "warn", action: taken ? "" : link("apps", "Choose apps") });
     default: return "";
   }
@@ -96,17 +96,17 @@ export const copyPort = (page) => async (el, ctx) => {
 };
 
 async function saveAddress(ctx) {
-  const mine = ctx.ui.settings, address = control("qbt-address").value.trim();
+  const mine = ctx.ui.settings, typed = () => control("qbt-address")?.value.trim(), address = typed(); // it may change during the request
   if (ctx.ui.busy || !mine.addressChanged) return; // Enter in a field that has not changed
   mine.addressError = address ? "" : "Enter the address of qBittorrent.";
   if (address) {
     try {
       await ctx.send("qbittorrent", { on: true, address });
       const field = control("qbt-address"), saved = ctx.state?.portForward?.qbittorrent.address;
-      if (field && saved) field.value = saved; // as the server wrote it
-      mine.addressChanged = false;
+      if (field && saved && typed() === address) field.value = saved; // as the server wrote it
+      mine.addressChanged = !!saved && typed() !== saved;
     } catch (e) {
-      mine.addressError = e.message;
+      if (typed() === address) mine.addressError = e.message; // else it is about what is no longer there
       ctx.refresh(); // without an answer, it may be saved all the same
     }
   }
@@ -114,20 +114,20 @@ async function saveAddress(ctx) {
   focusBack("qbt-address", ["save-qbt"]); // Save is gone, or the field has an error
 }
 
-// forgetAddress: the field is new when its switch is turned on again.
-const forgetAddress = (ctx) => Object.assign(ctx.ui.settings, { addressChanged: false, addressError: "" });
+// turn sends a switch of the card. What is typed goes with the field, once the
+// change worked: after a failure both are still there.
+async function turn(ctx, path, body) {
+  const mine = ctx.ui.settings;
+  if (!await ctx.change(path, body)) return;
+  Object.assign(mine, { addressChanged: false, addressError: "" });
+  ctx.render();
+}
 
 // portActions are those of the card, for the "on" of Settings.
 export const portActions = {
   click: {
-    portForward(el, ctx) {
-      forgetAddress(ctx);
-      ctx.change("options", { portForward: !ctx.state.portForward?.on });
-    },
-    qbittorrent(el, ctx) {
-      forgetAddress(ctx);
-      ctx.change("qbittorrent", { on: !ctx.state.portForward?.qbittorrent.on });
-    },
+    portForward(el, ctx) { return turn(ctx, "options", { portForward: !ctx.state.portForward?.on }); },
+    qbittorrent(el, ctx) { return turn(ctx, "qbittorrent", { on: !ctx.state.portForward?.qbittorrent.on }); },
     reconnect(el, ctx) { ctx.change("reconnect"); },
     "copy-port": copyPort("settings")
   },

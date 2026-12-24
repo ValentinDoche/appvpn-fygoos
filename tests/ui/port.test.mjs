@@ -13,7 +13,7 @@ const PIA = "Private Internet Access", AT = "127.0.0.1:8080";
 const FAILED = PIA + " refused to give a port. App VPN keeps trying.";
 const UNUSED = "No app uses this port yet. Enter it in your app.", NOT_HERE = "Port forwarding is not available at this location.";
 const LOGIN = "qBittorrent asks for a password, which App VPN can't give. Enter the port by hand: Tools › Options › Connection › Port used for incoming connections.";
-const TAKEN = "Another program uses this port, so it is kept closed. Choose it in Apps, or turn this off and on for another port.";
+const TAKEN = "Another program uses this port, so it is kept closed. Turn this off and on for another port.";
 
 // The sentences of each state: those read by a screen reader, in their order.
 const SAYS = {
@@ -29,10 +29,10 @@ const SAYS = {
   "pf-qbt-setting": ["Port 47047", "Setting the port in qBittorrent…"],
   "pf-qbt-set": ["Port 47047", "qBittorrent uses this port."],
   "pf-qbt-set-only": ["Port 47047", "The port is set in qBittorrent."],
-  "pf-qbt-no-answer": ["Port 47047", "qBittorrent does not answer. Check the address, and that it is running. App VPN keeps trying."],
+  "pf-qbt-no-answer": ["Port 47047", "qBittorrent does not answer. Check the address, and that it is running."],
   "pf-qbt-login": ["Port 47047", LOGIN],
   "pf-qbt-other": ["Port 47047", "This address is not the one of qBittorrent."],
-  "pf-qbt-not-chosen": ["Port 47047", TAKEN, "The program at this address is not a chosen app. Check the address, or choose qBittorrent in Apps."]
+  "pf-qbt-not-chosen": ["Port 47047", TAKEN, "The program at this address is not a chosen app."]
 };
 
 const plain = (html) => html.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]*>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
@@ -148,11 +148,32 @@ test("Save is there only while the field has another address", async () => {
     ctx.type(typed);
     assert.equal(shown(), expected, typed);
   }
+});
+
+test("a switch forgets the address typed once it is turned, and keeps it with Save when that failed", async () => {
   for (const action of ["qbittorrent", "portForward"]) {
-    ctx.type("x");
-    ctx.click(action);
-    ctx.render();
-    assert.ok(!shown(), action);
+    for (const fail of [undefined, new Error("No.")]) {
+      const ctx = setup("pf-qbt-set", "settings", { fail });
+      ctx.type("127.0.0.1:48080");
+      await ctx.click(action);
+      ctx.render();
+      assert.equal(!!button(ctx.card, "save-qbt"), !!fail, action);
+      if (!fail) continue;
+      ctx.calls.length = 0;
+      await ctx.save("127.0.0.1:48080"); // Enter still sends it
+      assert.deepEqual(ctx.calls[0], ["qbittorrent", { on: true, address: "127.0.0.1:48080" }], action);
+    }
+  }
+});
+
+test("what is typed while an address is saved stays, with Save", async () => {
+  for (const fail of [undefined, new Error("Refused.")]) {
+    const ctx = setup("pf-qbt-set", "settings", { fail }), saving = ctx.save("127.0.0.1:1"), later = "127.0.0.1:2";
+    ctx.type(later);
+    await saving;
+    assert.equal(ctx.field("qbt-address").value, later);
+    assert.match(button(ctx.card, "save-qbt"), /type="submit"/);
+    assert.doesNotMatch(ctx.card, /Refused|aria-invalid/, "it was about the other address");
   }
 });
 

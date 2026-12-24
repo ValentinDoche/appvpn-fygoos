@@ -494,7 +494,7 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | port.active | Port {port} | port-active, with "Copy" | New |
 | port.unused | No app uses this port yet. Enter it in your app. | port-active, no `app`, the qBittorrent switch off | New |
 | port.used | {app} uses this port. | port-used, `app` | New |
-| port.taken | Another program uses this port, so it is kept closed. Choose it in Apps, or turn this off and on for another port. | port-taken, link "Choose apps" | New |
+| port.taken | Another program uses this port, so it is kept closed. Turn this off and on for another port. | port-taken, link "Choose apps" | New |
 | port.none | Not available at this location. | port-unavailable, a country is chosen, link "Change location" | New |
 | port.noneany | This server can't give a port. | same, any country, button "Reconnect" | New |
 | port.failed | see 4: the sentence of the server | port-failed | New |
@@ -505,10 +505,10 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | qbt.address.refused | see 4, `invalid_address` | port-address-error, under the field | New |
 | qbt.setting | Setting the port in qBittorrent… | qbt-setting | New |
 | qbt.set | The port is set in qBittorrent. | set, no `app` yet. Then `port.used` says it alone: one line when all is well | New |
-| qbt.noanswer | qBittorrent does not answer. Check the address, and that it is running. App VPN keeps trying. | qbt-no-answer | New |
+| qbt.noanswer | qBittorrent does not answer. Check the address, and that it is running. | qbt-no-answer | New |
 | qbt.login | qBittorrent asks for a password, which App VPN can't give. Enter the port by hand: Tools › Options › Connection › Port used for incoming connections. | qbt-login. No field for a username nor a password | New |
 | qbt.other | This address is not the one of qBittorrent. | qbt-other | New |
-| qbt.notchosen | The program at this address is not a chosen app. Check the address, or choose qBittorrent in Apps. | qbt-not-chosen, link "Choose apps" (not twice in the card) | New |
+| qbt.notchosen | The program at this address is not a chosen app. | qbt-not-chosen, link "Choose apps" (not twice in the card) | New |
 | set.diag | Diagnostics | all | |
 | set.report | The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed. | all | M: "A report has the version, VPN state, last handshake, last errors and network rules. ..."; S: "A text file for a bug report. ..." |
 | set.copy | Copy diagnostics | all | |
