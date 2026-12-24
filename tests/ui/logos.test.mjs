@@ -35,6 +35,8 @@ test("in the dark theme every logo has the same light plate", () => {
   const css = readFileSync(new URL("../../src/appvpn/ui/app.css", import.meta.url), "utf8");
   assert.match(css, /^:root\.dark \.mark \{ padding: 4px; background: var\(--plate\); \}$/m);
   assert.match(css.slice(css.indexOf(":root.dark {")), /--plate: #FFFFFF;/);
+  // "Soon": dimmed, the letters too, and after the rule of the light theme.
+  assert.match(css, /^\.choice\.soon \.mark \{ filter: grayscale\(1\); \}\n.*\n:root\.dark \.choice\.soon :is\(\.mark, \.mono\) \{ filter: grayscale\(1\) brightness\(0\.\d\); \}$/m);
 });
 
 test("an id without a mark falls back to the letters of the name, never an error", () => {

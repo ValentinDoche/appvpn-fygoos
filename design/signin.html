@@ -28,7 +28,7 @@
   <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 1 of 2: provider</p></div>
   <div class="center">
     <div class="providers">
-      <h1 id="providers-title">Choose your VPN provider</h1>
+      <div class="title"><h1 id="providers-title">Choose your VPN provider</h1><p class="muted">Another provider? Use its WireGuard or OpenVPN file.</p></div>
       <ul class="choices" role="list" aria-labelledby="providers-title">
         <li><button type="button" class="choice" data-action="provider" data-id="protonvpn"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><b>Proton VPN</b></button></li>
         <li><button type="button" class="choice" data-action="provider" data-id="surfshark"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-surfshark"></use></svg><b>Surfshark</b></button></li>
@@ -51,7 +51,7 @@
   <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 1 of 2: provider</p></div>
   <div class="center">
     <div class="providers">
-      <h1 id="providers-title-8">Choose your VPN provider</h1>
+      <div class="title"><h1 id="providers-title-8">Choose your VPN provider</h1></div>
       <ul class="choices" role="list" aria-labelledby="providers-title-8">
         <li><button type="button" class="choice" data-action="provider" data-id="protonvpn"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><b>Proton VPN</b></button></li>
         <li><button type="button" class="choice" data-action="provider" data-id="surfshark"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-surfshark"></use></svg><b>Surfshark</b></button></li>
@@ -73,7 +73,7 @@
   <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 1 of 2: provider</p></div>
   <div class="center">
     <div class="providers">
-      <h1 id="providers-title-6">Choose your VPN provider</h1>
+      <div class="title"><h1 id="providers-title-6">Choose your VPN provider</h1></div>
       <ul class="choices" role="list" aria-labelledby="providers-title-6">
         <li><button type="button" class="choice" data-action="provider" data-id="protonvpn"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><b>Proton VPN</b></button></li>
         <li><button type="button" class="choice" data-action="provider" data-id="surfshark"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-surfshark"></use></svg><b>Surfshark</b></button></li>
@@ -532,7 +532,7 @@
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-cyberghost"></use></svg><h1>CyberGhost</h1></div>
       <div class="field">
         <label class="drop"><input type="file" class="sr" id="file-ghost" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-help-ghost"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose files</span></label>
-        <p class="help" id="file-help-ghost">CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.</p>
+        <p class="help" id="file-help-ghost">CyberGhost gives you this file. If the download is a ZIP file, extract it first, then add all its files together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ghost">Username</label>
@@ -560,7 +560,7 @@
       <div class="field">
         <label class="drop chosen more"><input type="file" class="sr" id="file-ghostfiles" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-help-ghostfiles"><span class="muted grow">Drop more files here</span><span class="btn">Add files</span></label>
         <ul class="files" role="list" aria-label="Files chosen"><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">openvpn.ovpn</span><button type="button" class="link" data-action="remove-file" aria-label="Remove openvpn.ovpn">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">ca.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove ca.crt">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">client.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove client.crt">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">client.key</span><button type="button" class="link" data-action="remove-file" aria-label="Remove client.key">Remove</button></li></ul>
-        <p class="help" id="file-help-ghostfiles">CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.</p>
+        <p class="help" id="file-help-ghostfiles">CyberGhost gives you this file. If the download is a ZIP file, extract it first, then add all its files together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ghostfiles">Username</label>
@@ -588,8 +588,8 @@
       <div class="field">
         <label class="drop chosen more"><input type="file" class="sr" id="file-ghostinvalid" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-error-ghostinvalid file-help-ghostinvalid" aria-invalid="true"><span class="muted grow">Drop more files here</span><span class="btn">Add files</span></label>
         <ul class="files" role="list" aria-label="Files chosen"><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">openvpn.ovpn</span><button type="button" class="link" data-action="remove-file" aria-label="Remove openvpn.ovpn">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">ca.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove ca.crt">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">client.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove client.crt">Remove</button></li></ul>
-        <p class="error" id="file-error-ghostinvalid" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This file needs "client.key". Choose both files together.</span></p>
-        <p class="help" id="file-help-ghostinvalid">CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.</p>
+        <p class="error" id="file-error-ghostinvalid" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This file needs "client.key". Add it with the .ovpn file.</span></p>
+        <p class="help" id="file-help-ghostinvalid">CyberGhost gives you this file. If the download is a ZIP file, extract it first, then add all its files together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ghostinvalid">Username</label>

@@ -16,7 +16,7 @@
     "reconnecting": false,
     "protocol": "OpenVPN",
     "code": "bad_credentials",
-    "error": "CyberGhost refused your username or password. Update your password to connect again."
+    "error": "The VPN server refused your username or password. They may differ from those of your account. Update your password to connect again."
   },
   "country": "",
   "city": "",

@@ -306,7 +306,7 @@ test("what is sent follows what the provider asks for", async () => {
   await submit();
   signin.enter(ctx);
   pick("other");
-  chooseFiles(confFile());
+  await chooseFiles(confFile());
   await submit();
   assert.deepEqual(sent.map(([, body]) => body), [{ provider: "mullvad", token: TOKEN }, { provider: "other", conf: CONF, confName: "office-fr.conf" }]);
 });
@@ -476,7 +476,7 @@ test("the file of a brand is sent with the id of the brand", async () => {
   for (const id of ["protonvpn", "ipvanish"]) {
     signin.enter(ctx);
     pick(id);
-    chooseFiles(confFile());
+    await chooseFiles(confFile());
     await submit();
   }
   assert.deepEqual(sent.map(([, body]) => body), ["protonvpn", "ipvanish"].map((provider) => ({ provider, conf: CONF, confName: "office-fr.conf" })));
@@ -497,7 +497,7 @@ test("Back clears both fields of a login and drops the request", async () => {
 
 test("the file is sent with its name, and its content is not kept", async () => {
   pick("wireguard");
-  chooseFiles(confFile());
+  await chooseFiles(confFile());
   assert.equal(ctx.ui.signin.files[0].name, "office-fr.conf");
   refuse("This file has no private key. Download it again from your provider.", "invalid_file");
   await submit();
@@ -509,7 +509,7 @@ test("the file is sent with its name, and its content is not kept", async () => 
 test("what is wrong with the file is said under it, with the sentence of the server", async () => {
   for (const code of ["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"]) {
     pick("wireguard");
-    chooseFiles(confFile());
+    await chooseFiles(confFile());
     refuse("From the server.", code);
     await submit();
     assert.equal(ctx.ui.signin.error, "From the server.", code);
@@ -519,18 +519,18 @@ test("what is wrong with the file is said under it, with the sentence of the ser
 
 test("a file that is too large or can't be read is not sent", async () => {
   pick("wireguard");
-  chooseFiles(confFile(32769));
+  await chooseFiles(confFile(32769));
   assert.match(ctx.ui.signin.error, /too large/);
   await submit();
   assert.match(ctx.ui.signin.error, /too large/);
-  chooseFiles({ name: "folder", size: 0, text: () => Promise.reject(new Error("no")) });
+  await chooseFiles({ name: "folder", size: 0, text: () => Promise.reject(new Error("no")) });
   assert.equal(ctx.ui.signin.error, "");
   await submit();
   assert.equal(ctx.ui.signin.error, "This file could not be read. Choose it again.");
   assert.deepEqual(sent, []);
 });
 
-test("only one file is taken, dropped or chosen", () => {
+test("only one file is taken, dropped or chosen", async () => {
   pick("wireguard");
   const zone = { contains: (el) => el === "inside" }, on = signin.on;
   on.dragover.drop(zone, ctx, { dataTransfer: { types: ["text/plain"] } });
@@ -540,10 +540,10 @@ test("only one file is taken, dropped or chosen", () => {
   assert.equal(ctx.ui.signin.over, true);
   on.dragleave.drop(zone, ctx, { relatedTarget: null });
   assert.equal(ctx.ui.signin.over, false);
-  on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile(), confFile()] } });
+  await on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile(), confFile()] } });
   assert.equal(ctx.ui.signin.files.length, 0);
   assert.equal(ctx.ui.signin.error, "You dropped several files. Drop only one.");
-  on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile()] } });
+  await on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile()] } });
   assert.equal(ctx.ui.signin.files[0].name, "office-fr.conf");
   assert.equal(ctx.ui.signin.error, "");
 });

@@ -86,7 +86,7 @@ test("the form has a file, then a username and a password, with the rules of the
 
 test("each brand has its own help, and the path only where its own page gives it", () => {
   assert.match(words(form("expressvpn")), /Advanced setup › Manual configuration\. Each file is for one location\..*Not the ones of your ExpressVPN account\./);
-  assert.match(words(form("cyberghost")), /\|CyberGhost gives you this file\. If its download has several files, add them all together\. They stay on your NAS\.\|/);
+  assert.match(words(form("cyberghost")), /\|CyberGhost gives you this file\. If the download is a ZIP file, extract it first, then add all its files together\. They stay on your NAS\.\|/);
   assert.doesNotMatch(form("cyberghost"), /›/);
   assert.match(words(form("openvpn")), /\|Only if your VPN provider gave you a username and password for this file\.\|/);
 });
@@ -103,7 +103,7 @@ test("the texts of the form are those of COPY.md", () => {
 
 test("an OpenVPN file alone is enough for the choice OpenVPN file", async () => {
   pick("openvpn");
-  choose(ovpn());
+  await choose(ovpn());
   await submit();
   assert.deepEqual(sent, [["signin", { provider: "openvpn", file: CONF, fileName: "office-nl.ovpn" }]]);
   assert.deepEqual(ctx.pages, ["overview"]);
@@ -114,7 +114,7 @@ test("the username and password go with the file, are cleared, and are never in 
     sent = [];
     ctx.ui.signin = signin.init();
     pick(id);
-    choose(ovpn());
+    await choose(ovpn());
     type(` ${LOGIN.username}\n`, LOGIN.password);
     const done = submit();
     submit(); // a second Enter
@@ -140,7 +140,7 @@ test("what is missing is said under its field: the file first, then the login of
     type("", "");
     await submit();
     assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.at, focused.at(-1)], ["Choose an OpenVPN file.", "file", "file"]);
-    choose(ovpn());
+    await choose(ovpn());
     assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.at], ["", ""]);
     // Half a login is a mistake, even where it is optional.
     const cases = [["typed-user", "", "password"], [" ", "typed", "username"], ...(id === "openvpn" ? [] : [["", "", "username"]])];
@@ -158,7 +158,7 @@ test("a refused file: the sentence of the server under the drop zone, and typing
   const sentence = 'This file uses something outside of itself ("ca ca.crt"), which App VPN can\'t use.';
   for (const code of ["invalid_file", "file_too_large", "file_no_endpoint"]) {
     pick("cyberghost");
-    choose(ovpn());
+    await choose(ovpn());
     type(...Object.values(LOGIN));
     answer = () => Promise.reject(failure(sentence, code));
     await submit();
@@ -167,7 +167,7 @@ test("a refused file: the sentence of the server under the drop zone, and typing
     const h = signin.render(ctx.state, ctx.ui);
     assert.match(h.match(/data-region="file-error">.*?<\/div>/)[0], /This file uses something outside/);
     assert.equal(h.match(/class="error"/g).length, 1);
-    assert.match(tag(h, "file"), /aria-describedby="file-error file-help" aria-invalid="true"/);
+    assert.match(tag(h, "file"), /aria-describedby="file-error file-name-0 file-help" aria-invalid="true"/);
     assert.doesNotMatch(tag(h, "username") + tag(h, "password"), /aria-invalid/);
     assert.deepEqual([fields.username.value, fields.password.value], Object.values(LOGIN)); // nothing to type again
     ctx.ui.signin = signin.init();
@@ -177,7 +177,7 @@ test("a refused file: the sentence of the server under the drop zone, and typing
 test("a login refused, or needed by the file: under the fields, and the file stays chosen", async () => {
   for (const [code, username, focus] of [["bad_credentials", "typed-user", "password"], ["login_needed", "", "username"]]) {
     pick("openvpn");
-    choose(ovpn());
+    await choose(ovpn());
     type(username, username && "typed");
     answer = () => Promise.reject(failure("The sentence.", code));
     await submit();
@@ -194,13 +194,13 @@ test("a login refused, or needed by the file: under the fields, and the file sta
 
 test("a file of 64 KB is sent, a larger one is not", async () => {
   pick("openvpn");
-  choose(ovpn(65536));
+  await choose(ovpn(65536));
   assert.equal(ctx.ui.signin.error, "");
   await submit();
   assert.equal(sent.length, 1);
   ctx.ui.signin = signin.init();
   pick("openvpn");
-  choose(ovpn(65537));
+  await choose(ovpn(65537));
   assert.equal(ctx.ui.signin.error, "This file is too large for an OpenVPN file. Choose another one.");
   await submit();
   assert.equal(sent.length, 1);
@@ -222,7 +222,7 @@ test("a .ovpn file and its files are sent together, in any order, and nothing of
     ctx.ui.signin = signin.init();
     ctx.shown = "";
     pick(id);
-    choose(...three());
+    await choose(...three());
     assert.deepEqual(listed(), ["ca.crt", "office-nl.ovpn", "client.key"]);
     type(...Object.values(LOGIN));
     const done = submit();
@@ -235,13 +235,13 @@ test("a .ovpn file and its files are sent together, in any order, and nothing of
   }
 });
 
-test("files can be dropped, added in several times, replaced by one of the same name, and removed", () => {
+test("files can be dropped, added in several times, replaced by one of the same name, and removed", async () => {
   pick("cyberghost");
-  signin.on.drop.drop({}, ctx, { dataTransfer: { files: [other("ca.crt"), other("client.key")] } });
+  await signin.on.drop.drop({}, ctx, { dataTransfer: { files: [other("ca.crt"), other("client.key")] } });
   assert.deepEqual(error(), ["", ""]); // the .ovpn file may come next
-  choose(ovpn());
+  await choose(ovpn());
   const again = other("CA.crt");
-  choose(again);
+  await choose(again);
   assert.deepEqual(listed(), ["client.key", "office-nl.ovpn", "CA.crt"]);
   assert.equal(ctx.ui.signin.files.at(-1), again);
   remove("client.key");
@@ -254,10 +254,10 @@ test("files can be dropped, added in several times, replaced by one of the same 
 
 test("exactly one .ovpn file: the error is under the zone, and removing one clears it", async () => {
   pick("openvpn");
-  choose(other("ca.crt"));
+  await choose(other("ca.crt"));
   await submit();
   assert.deepEqual(error(), ["Choose the .ovpn file too.", "file"]);
-  choose(ovpn(), new File([CONF], "office-fr.OVPN"));
+  await choose(ovpn(), new File([CONF], "office-fr.OVPN"));
   assert.deepEqual(error(), ["Choose only one .ovpn file.", "file"]);
   await submit();
   assert.deepEqual(sent, []);
@@ -270,27 +270,27 @@ test("exactly one .ovpn file: the error is under the zone, and removing one clea
 
 test("4 other files at most, of 64 KB each", async () => {
   pick("openvpn");
-  choose(ovpn(), ...["1", "2", "3", "4"].map((n) => other(n + ".pem")));
+  await choose(ovpn(), ...["1", "2", "3", "4"].map((n) => other(n + ".pem")));
   assert.deepEqual(error(), ["", ""]);
-  choose(other("5.pem"));
+  await choose(other("5.pem"));
   assert.deepEqual(error(), ["Choose 4 files at most with the .ovpn file.", "file"]);
   await submit();
   remove("5.pem");
   remove("4.pem");
-  choose(other("<b>.key", 65537));
+  await choose(other("<b>.key", 65537));
   assert.deepEqual(error(), ["<b>.key is too large. A certificate or key file has 64 KB at most.", "file"]);
   assert.doesNotMatch(signin.render(ctx.state, ctx.ui), /<b>\.key/);
   await submit();
   assert.deepEqual(sent, []);
   remove("<b>.key");
-  choose(other("ta.key", 65536));
+  await choose(other("ta.key", 65536));
   await submit();
   assert.equal(sent.length, 1);
 });
 
 test("a file that can't be read is named, and nothing is sent", async () => {
   pick("openvpn");
-  choose(ovpn(), { name: "ca.crt", size: 0, text: () => Promise.reject(new Error("no")) });
+  await choose(ovpn(), { name: "ca.crt", size: 0, text: () => Promise.reject(new Error("no")) });
   await submit();
   assert.deepEqual(error(), ["ca.crt could not be read. Choose it again.", "file"]);
   assert.deepEqual(sent, []);
@@ -298,14 +298,14 @@ test("a file that can't be read is named, and nothing is sent", async () => {
 
 test("a missing file, said by the server: under the zone, the list stays, and adding it is enough", async () => {
   pick("cyberghost");
-  choose(ovpn(), other("ca.crt"));
+  await choose(ovpn(), other("ca.crt"));
   type(...Object.values(LOGIN));
-  answer = () => Promise.reject(failure('This file needs "client.key". Choose both files together.', "invalid_file"));
+  answer = () => Promise.reject(failure('This file needs "client.key". Add it with the .ovpn file.', "invalid_file"));
   await submit();
-  assert.deepEqual(error(), ['This file needs "client.key". Choose both files together.', "file"]);
+  assert.deepEqual(error(), ['This file needs "client.key". Add it with the .ovpn file.', "file"]);
   assert.deepEqual(listed(), ["office-nl.ovpn", "ca.crt"]);
   assert.ok(!/BEGIN|typed/.test(ctx.shown + JSON.stringify(ctx.ui)));
-  choose(other("client.key"));
+  await choose(other("client.key"));
   assert.deepEqual(error(), ["", ""]);
   answer = () => Promise.resolve();
   await submit();
@@ -318,7 +318,7 @@ test("Replace file takes the same files, and says at once when they can't be use
   ctx.state = readState("signed-in-openvpn-login");
   ctx.confirm = (c, act) => { [content, run] = [c, act]; };
   const input = { files: three(), value: "x" };
-  settings.on.change["replace-file"](input, ctx);
+  await settings.on.change["replace-file"](input, ctx);
   assert.equal(input.value, "");
   assert.match(words(content(ctx.state).body), /with \|office-nl\.ovpn\| and .*\|Files that come with it: \|ca\.crt, client\.key\|/);
   await run();
@@ -326,7 +326,7 @@ test("Replace file takes the same files, and says at once when they can't be use
   assert.equal(sent[0][1].fileName, "office-nl.ovpn");
 
   for (const [files, why] of [[[other("ca.crt")], "Choose the .ovpn file too."], [[ovpn(), new File([""], "b.ovpn")], "Choose only one .ovpn file."], [[ovpn(65537)], "This file is too large for an OpenVPN file. Choose another one."]]) {
-    settings.on.change["replace-file"]({ files }, ctx);
+    await settings.on.change["replace-file"]({ files }, ctx);
     const h = dialogHTML(content(ctx.state));
     assert.ok(words(h).includes(`|Nothing has changed. Choose the .ovpn file again, with the files that came with it.|${why}|`), why);
     assert.match(h, /data-key="dialog-ok" disabled/);
@@ -334,8 +334,121 @@ test("Replace file takes the same files, and says at once when they can't be use
   assert.equal(sent.length, 1);
 });
 
+// ---------- ZIP and unexpected files, and what screen readers hear ----------
+
+const ZIP = "This is a ZIP file. Extract it, then choose the files inside.";
+const UNEXPECTED = (name) => `${name} can't be used here. Choose a .ovpn file, and its .crt, .cer, .pem or .key files if it has some.`;
+const zip = (name) => new File([new Uint8Array([0x50, 0x4b, 3, 4, 20, 0])], name);
+const chosen = () => ctx.ui.signin.files.map((f) => f.name);
+
+test("a ZIP file, by its name or its first bytes, has its own sentence and is not added", async () => {
+  for (const id of ["wireguard", ...ALL]) {
+    for (const file of [new File(["x"], "Files.ZIP"), zip("nl.ovpn"), zip("nl.conf"), new File([new Uint8Array([0x50, 0x4b, 5, 6])], "ca.crt")]) {
+      ctx.ui.signin = signin.init();
+      pick(id);
+      await choose(file);
+      assert.deepEqual([...error(), chosen()], [ZIP, "file", []], `${id}, ${file.name}`);
+    }
+  }
+  const good = ovpn();
+  await choose(good);
+  assert.deepEqual([...error(), chosen()], ["", "", ["office-nl.ovpn"]]);
+  await choose(zip("more.zip"), other("ca.crt"));
+  assert.deepEqual([...error(), chosen()], [ZIP, "file", ["office-nl.ovpn", "ca.crt"]]);
+  await choose(new File(["PK is a word"], "client.key"));
+  assert.deepEqual([...error(), chosen()], ["", "", ["office-nl.ovpn", "ca.crt", "client.key"]]);
+});
+
+test("a file of another kind says which ones are expected, and is not added", async () => {
+  for (const name of ["office.conf", "readme.txt", "noend", "<b>.pdf"]) {
+    ctx.ui.signin = signin.init();
+    pick("cyberghost");
+    await choose(other(name));
+    assert.deepEqual([...error(), chosen()], [UNEXPECTED(name), "file", []]);
+    assert.doesNotMatch(signin.render(ctx.state, ctx.ui), /<b>\.pdf/);
+  }
+  // A .ovpn file may name its certificates and keys as it wants, a .conf file is the one of WireGuard.
+  await choose(other("static.txt"), other("office.CONF"), ovpn());
+  assert.deepEqual([...error(), chosen()], [UNEXPECTED("office.CONF"), "file", ["static.txt", "office-nl.ovpn"]]);
+  await choose(other("secret"));
+  assert.deepEqual([...error(), chosen()], ["", "", ["static.txt", "office-nl.ovpn", "secret"]]);
+});
+
+test("files that are read after Back, or once the sign-in has started, change nothing", async () => {
+  pick("openvpn");
+  let done = choose(ovpn());
+  signin.on.click.back({}, ctx);
+  await done;
+  assert.deepEqual(ctx.ui.signin, signin.init());
+  pick("openvpn");
+  done = choose(ovpn());
+  ctx.ui.signin.checking = new AbortController();
+  await done;
+  assert.deepEqual(chosen(), []);
+});
+
+test("a file added or removed is said politely, and the control has the names of the list", async () => {
+  const said = () => signin.render(ctx.state, ctx.ui).match(/data-region="said">(?:<p data-live="polite">(.*?)<\/p>)?<\/div>/)[1];
+  pick("cyberghost");
+  assert.equal(said(), undefined);
+  await choose(zip("a.zip"));
+  assert.equal(said(), undefined);
+  await choose(ovpn());
+  assert.equal(said(), "1 file chosen");
+  await choose(other("ca.crt"));
+  assert.equal(said(), "2 files chosen");
+  const h = signin.render(ctx.state, ctx.ui);
+  assert.match(tag(h, "file"), /aria-describedby="file-name-0 file-name-1 file-help"/);
+  assert.deepEqual([...h.matchAll(/id="file-name-\d"[^>]*>([^<]*)</g)].map((m) => m[1]), ["office-nl.ovpn", "ca.crt"]);
+  remove("ca.crt");
+  assert.equal(said(), "1 file chosen");
+  remove("office-nl.ovpn");
+  assert.equal(said(), "No file chosen");
+  assert.match(tag(signin.render(ctx.state, ctx.ui), "file"), /aria-describedby="file-help"/);
+
+  ctx.ui.signin = signin.init();
+  pick("wireguard");
+  await choose(new File(["x"], "a.conf"));
+  assert.equal(said(), "1 file chosen");
+  await choose(new File(["x"], "a.conf"), new File(["x"], "b.conf"));
+  assert.equal(said(), "No file chosen");
+});
+
+test("Replace file: a ZIP or unexpected file, and a file that the server refuses, leave only Cancel", async () => {
+  let run, content;
+  ctx.confirm = (c, act) => { [content, run] = [c, act]; };
+  const shown = () => dialogHTML(content(ctx.state));
+  const again = "Nothing has changed. Choose the .ovpn file again, with the files that came with it.";
+  for (const [name, files, body, why] of [
+    ["signed-in-openvpn-login", [zip("a.zip")], again, ZIP], ["signed-in-openvpn-login", [ovpn(), other("a.conf")], again, UNEXPECTED("a.conf")],
+    ["signed-in-brand-file", [zip("a.conf")], "Nothing has changed.", ZIP]]) {
+    ctx.state = readState(name);
+    await replaceFile(ctx, files);
+    assert.ok(words(shown()).includes(`|${body}|${why}|`), why);
+    assert.match(shown(), /data-key="dialog-ok" disabled/);
+  }
+  ctx.state = readState("signed-in-openvpn-login");
+  await replaceFile(ctx, [ovpn()]);
+  assert.doesNotMatch(shown(), /disabled/);
+  const missing = 'This file needs "ta.key". Add it with the .ovpn file.';
+  answer = () => Promise.reject(failure(missing, "invalid_file"));
+  await assert.rejects(run, { message: missing });
+  assert.ok(words(shown()).replace(/&quot;/g, '"').includes(`|${again}|${missing}|`));
+  assert.match(shown(), /data-key="dialog-ok" disabled/);
+});
+
+test("the choices of a file are proposed for any other provider, only when both are there", () => {
+  const OTHER = /<\/h1><p class="muted">Another provider\? Use its WireGuard or OpenVPN file\.<\/p>/;
+  const step1 = (list) => signin.render({ providers: list }, { signin: signin.init() });
+  assert.match(step1(providers), OTHER);
+  assert.match(step1(readState("signed-out-soon").providers), OTHER);
+  assert.doesNotMatch(step1(readState("signed-out-eight").providers), OTHER);
+  assert.doesNotMatch(step1(providers.map((p) => p.id === "openvpn" ? { ...p, soon: true } : p)), OTHER);
+  assert.ok(COPY.includes("| Another provider? Use its WireGuard or OpenVPN file. |"));
+});
+
 test("the texts about the files are those of COPY.md", () => {
-  for (const text of ["Choose the .ovpn file too.", "Choose only one .ovpn file.", "Choose 4 files at most with the .ovpn file.", "{file name} is too large. A certificate or key file has 64 KB at most.",
+  for (const text of [ZIP, UNEXPECTED("{file name}"), "No file chosen", "Choose the .ovpn file too.", "Choose only one .ovpn file.", "Choose 4 files at most with the .ovpn file.", "{file name} is too large. A certificate or key file has 64 KB at most.",
     "{file name} could not be read. Choose it again.", "Files chosen", "Nothing has changed. Choose the .ovpn file again, with the files that came with it."]) {
     assert.ok(COPY.includes(`| ${text} |`), text);
   }
@@ -392,7 +505,7 @@ test("Update password sends no file, and keeps nothing of what is typed", async 
 });
 
 test("a refused password: the banner goes to Settings, where the form is open", () => {
-  assert.match(words(page("openvpn-refused", "overview")), /CyberGhost refused your username or password\..*\|Update password\|/);
+  assert.match(words(page("openvpn-refused", "overview")), /\|The VPN server refused your username or password\. They may differ from those of your account\. Update your password to connect again\..*\|Update password\|/);
   ctx.state = readState("openvpn-refused");
   settings.enter(ctx);
   assert.ok(ctx.ui.settings.editing);
@@ -403,7 +516,7 @@ test("Replace file sends the file alone, and says that the username and password
   let run;
   ctx.state = readState("signed-in-openvpn-login");
   ctx.confirm = (content, act) => { run = act; };
-  replaceFile(ctx, [ovpn()]);
+  await replaceFile(ctx, [ovpn()]);
   await run();
   assert.deepEqual(sent, [["signin", { provider: "expressvpn", file: CONF, fileName: "office-nl.ovpn" }]]);
   assert.match(replaceFileDialog(ctx.state, [ovpn()]).body, /Your username and password stay the same\. If you got new ones with this file, update them in Settings\./);
@@ -411,7 +524,7 @@ test("Replace file sends the file alone, and says that the username and password
 
   answer = () => Promise.reject(failure("This file needs a username and password.", "login_needed"));
   await assert.rejects(run, /^Error: This file needs a username and password\. Add them with Update password in Settings, then replace the file\.$/);
-  replaceFile(ctx, [ovpn(65537)]);
+  await replaceFile(ctx, [ovpn(65537)]);
   await assert.rejects(run, /too large for an OpenVPN file/);
 });
 
