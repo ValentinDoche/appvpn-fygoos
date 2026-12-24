@@ -8,10 +8,14 @@ start() {
   [ -x "$bin" ] || fail "Unsupported architecture: $(uname -m)."
   mkdir -p "${TRIM_PKGVAR}"
   chmod 700 "${TRIM_PKGVAR}"
+  mkdir -p "$BOOT_DIR" && chmod 700 "$BOOT_DIR" # the server writes there
   # No port: App VPN only opens in the FygoOS window (socket).
   nohup "$bin" -socket "${TRIM_APPDEST}/app.sock" -prefix "$PREFIX" \
-    -settings /dev/null -state "${TRIM_PKGVAR}" >> "${LOG_FILE}" 2>&1 &
+    -settings /dev/null -state "${TRIM_PKGVAR}" -boot-block "$BOOT_BLOCK" >> "${LOG_FILE}" 2>&1 &
   echo $! > "${PID_FILE}"
+  # Again at each start: an update of FygoOS may have dropped it. After the server,
+  # which protects the apps now.
+  install_boot_block
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     [ -S "${TRIM_APPDEST}/app.sock" ] && return 0
     kill -0 "$(cat "${PID_FILE}")" 2>/dev/null || break
