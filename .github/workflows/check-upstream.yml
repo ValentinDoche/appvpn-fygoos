@@ -1,10 +1,12 @@
-name: Check gateway-fygoos updates
+name: Check dependency updates
 
 # Dependabot opens the pull request that bumps gateway-fygoos (dependabot.yml).
 # This only tells the owner about the versions that need more than a merge:
 #   security version: a tag whose message has a line "Security: ...", to
 #                     release without waiting for the next version of the app
 #   major version:    another module path, Dependabot does not propose it
+# and about the new versions of what tools/openvpn.sh pins, which Dependabot
+# does not follow: the OpenVPN and OpenSSL branches in use, libcap-ng and Zig.
 # It never writes to the repository, tags or releases.
 on:
   schedule:
@@ -56,3 +58,63 @@ jobs:
               tell "gateway-fygoos $tag is a security version" "Pinned: $current. Review the changes, merge the Dependabot pull request, then release a new package revision: $changes"
             fi
           done
+
+  openvpn:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Compare the pins of the OpenVPN client with their releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          pin() { sed -n "s/^$1=//p" tools/openvpn.sh; }
+          tell() { # title, body
+            if gh issue list --state all --search "\"$1\" in:title" --json title --jq '.[].title' | grep -qxF "$1"; then
+              echo "Issue already exists: $1"
+            else
+              gh issue create --title "$1" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$2"
+            fi
+          }
+          # The last version of a list, when it is newer than the pinned one.
+          newer() { # pinned
+            local last; last="$( { cat; echo "$1"; } | sort -Vu | tail -n 1)"
+            [ "$last" = "$1" ] || echo "$last"
+          }
+          how="To update: the version and its SHA-256 in tools/openvpn.sh, then the new hashes of the binaries in tools/openvpn.sha256 (CLAUDE.md, OpenVPN client)."
+
+          follow() { # name, repo, prefix of the tags, pinned, branch ("" for all)
+            local versions new title cve
+            versions="$(gh api "repos/$2/releases?per_page=100" --jq '.[] | select(.draft or .prerelease | not) | .tag_name' |
+              grep -F "$3$5" | sed "s/^$3//" | grep -xE '[0-9]+(\.[0-9]+)+')"
+            grep -qxF "$4" <<< "$versions" || { echo "::error::$1 $4 is not among the releases of $2"; return 1; }
+            new="$(newer "$4" <<< "$versions")"
+            echo "$1: pinned $4, newer: ${new:-none}"
+            [ -n "$new" ] || return 0
+            # A fix skipped in between counts too.
+            cve="$(for v in $(sed "0,/^${4//./\\.}\$/d" <<< "$(sort -V <<< "$versions")"); do
+              gh api "repos/$2/releases/tags/$3$v" --jq .body; done | grep -oE 'CVE-[0-9]{4}-[0-9]+' | sort -u | paste -sd ' ')" || true
+            title="$1 $new is available"
+            [ -z "$cve" ] || title="$1 $new is a security version"
+            tell "$title" "Pinned: $4. Notes: https://github.com/$2/releases/tag/$3$new${cve:+
+          Fixed since the pinned version, to read (not all reach a client): $cve}
+          $how"
+          }
+
+          failed=0
+          openvpn="$(pin OPENVPN_VERSION)" openssl="$(pin OPENSSL_VERSION)" zig="$(pin ZIG_VERSION)"
+          follow OpenVPN OpenVPN/openvpn v "$openvpn" "${openvpn%.*}." || failed=1
+          follow OpenSSL openssl/openssl openssl- "$openssl" "${openssl%.*}." || failed=1
+          follow libcap-ng stevegrubb/libcap-ng v "$(pin LIBCAPNG_VERSION)" "" || failed=1
+
+          # Zig only compiles: no hurry, but musl comes with it.
+          new="$(curl -fsSL --retry 3 https://ziglang.org/download/index.json | jq -r 'keys[]' | grep -xE '[0-9]+(\.[0-9]+)+' | newer "$zig")" || failed=1
+          echo "Zig: pinned $zig, newer: ${new:-none}"
+          [ -z "$new" ] || tell "Zig $new is available" "Pinned: $zig. The compiler of the OpenVPN client, and its musl. $how" || failed=1
+          exit "$failed"
