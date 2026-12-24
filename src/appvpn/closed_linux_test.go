@@ -153,6 +153,30 @@ func TestNetnsAnAddressThatTheNASAlreadyHasIsNotGuarded(t *testing.T) {
 	check("rules applied again")
 }
 
+// guardedLab has rules and a tunnel whose address is guarded.
+func guardedLab(t *testing.T) (l lab, guard string) {
+	t.Helper()
+	l = newLab(t)
+	l.apply(true, "10.2.0.1", appUID)
+	l.sh("ip link add appvpn0 type dummy")
+	if err := configureLink(TunnelConfig{Address: netip.MustParsePrefix(tunnelIP4 + "/32")}); err != nil {
+		t.Fatal(err)
+	}
+	guard = l.guard()
+	if strings.Count(guard, "lookup 5181") != 1 || strings.Count(guard, "DROP") != 2 {
+		t.Fatalf("want one rule and two DROPs:\n%s", guard)
+	}
+	return l, guard
+}
+
+func TestNetnsTheGuardOfTheTunnelsAddressGoesWithTheTunnel(t *testing.T) {
+	l, _ := guardedLab(t)
+	tunnelDown()
+	if got := l.guard(); got != "" {
+		t.Errorf("left after the tunnel:\n%s", got)
+	}
+}
+
 func TestNetnsTheIPv6BlockHoldsByTheRoutingAloneAndReplacesTheOneOfAnOlderVersion(t *testing.T) {
 	l := newLab(t)
 	apply := func(prefixes ...string) string {
