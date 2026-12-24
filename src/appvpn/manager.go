@@ -144,6 +144,7 @@ func (m *Manager) Start(ctx context.Context) {
 		m.netMu.Unlock()
 		log.Print("the network rules of the previous run, if any, stay in place")
 	default:
+		log.Print("signed out: nothing to connect")
 		m.applyRulesLocked()
 		m.tunnelDownLocked()
 	}

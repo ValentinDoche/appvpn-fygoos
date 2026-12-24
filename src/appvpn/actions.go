@@ -114,6 +114,7 @@ func (m *Manager) SignOut() error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrRulesRemain, err)
 	}
+	log.Print("signed out: network rules removed")
 	return nil
 }
 
