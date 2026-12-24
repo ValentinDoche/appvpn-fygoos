@@ -432,7 +432,7 @@ func TestPIATellsTheRefusalsOfTheTokenServiceApart(t *testing.T) {
 		err := p.Verify(context.Background(), piaUser)
 		_, again := p.Tunnels(context.Background(), piaUser, Location{}, nil)
 		for _, class := range classes {
-			if errors.Is(err, class) != (class == c.want) || errors.Is(again, class) != (class == c.want) {
+			if errors.Is(err, class) != errors.Is(c.want, class) || errors.Is(again, class) != errors.Is(c.want, class) {
 				t.Errorf("HTTP %d %s: %v, %v, want only %v", c.code, c.body, err, again, c.want)
 			}
 		}
@@ -482,6 +482,8 @@ func TestPIAFollowsNoRedirectAndUsesNoProxy(t *testing.T) {
 	}
 	resp.Body.Close()
 	for name, c := range map[string]*http.Client{"web": newPIA().web, "server": server} {
+		// Not errors.Is: the HTTP client compares with ==, so an error that only wraps this
+		// one would not do.
 		if c.Transport.(*http.Transport).Proxy != nil || c.CheckRedirect(nil, nil) != http.ErrUseLastResponse {
 			t.Errorf("%s: a proxy, or redirects", name)
 		}

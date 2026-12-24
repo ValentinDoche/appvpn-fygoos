@@ -403,7 +403,7 @@ func TestSurfsharkWithoutAUsableListIsDownAndNeverARefusedKey(t *testing.T) {
 		_, again := s.Countries(context.Background())
 		for _, err := range []error{err, again} {
 			for _, class := range []error{ErrProviderDown, ErrRateLimited, ErrBadCredentials, ErrNoServer} {
-				if errors.Is(err, class) != (class == c.want) {
+				if errors.Is(err, class) != errors.Is(c.want, class) {
 					t.Errorf("HTTP %d %.30s: %v, want only %v", c.code, c.body, err, c.want)
 				}
 			}

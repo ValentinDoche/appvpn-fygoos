@@ -173,11 +173,11 @@ func TestTheEndOfAClientHasItsCause(t *testing.T) {
 			if got := play(s, c.line); !slices.Equal(got, []string{commandStop}) {
 				t.Errorf("%s, %s: answers %q", name, when, got)
 			}
-			if !errors.Is(s.ended, want) || errors.Is(s.ended, ErrBadCredentials) != (want == errServerRefusedLogin) || strings.Contains(s.ended.Error(), "s3cr3t") {
+			if !errors.Is(s.ended, want) || errors.Is(s.ended, ErrBadCredentials) != errors.Is(want, errServerRefusedLogin) || strings.Contains(s.ended.Error(), "s3cr3t") {
 				t.Errorf("%s, %s: %v, want %v", name, when, s.ended, want)
 			}
 			first := s.ended
-			if got := play(s, append(connectedLines(), refused)...); len(got) != 0 || s.ended != first {
+			if got := play(s, append(connectedLines(), refused)...); len(got) != 0 || !errors.Is(s.ended, first) {
 				t.Errorf("%s, %s: goes on with %q, %v", name, when, got, s.ended)
 			}
 		}
@@ -387,7 +387,7 @@ func TestAClientIsFollowedOnItsSocketUntilItIsStopped(t *testing.T) {
 	f.say("SUCCESS: signal SIGTERM thrown", ">STATE:1766577700,EXITING,SIGTERM,,,,,")
 	f.conn.Close()
 	m.wait(t)
-	if st := m.state(); st.ended != errClientEnded || !st.connected || st.link.address.String() != "10.8.0.6" {
+	if st := m.state(); !errors.Is(st.ended, errClientEnded) || !st.connected || st.link.address.String() != "10.8.0.6" {
 		t.Errorf("at the end: %+v", st)
 	}
 	if err := m.stop(); err == nil {
@@ -402,7 +402,7 @@ func TestAClientThatIsRefusedIsStopped(t *testing.T) {
 	f.expect(commandStop)
 	f.conn.Close()
 	m.wait(t)
-	if err := m.state().ended; err != errServerRefusedLogin {
+	if err := m.state().ended; !errors.Is(err, errServerRefusedLogin) {
 		t.Errorf("the end of the socket replaced the cause: %v", err)
 	}
 }

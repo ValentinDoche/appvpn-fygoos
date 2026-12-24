@@ -201,7 +201,7 @@ func TestNordVPNTellsRefusedCredentialsFromARateLimitAndAnUnreachableProvider(t 
 		n, _ := answerWith(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
 		_, err := n.Tunnels(context.Background(), Credentials{Token: "s3cret"}, Location{}, nil)
 		for _, class := range classes {
-			if errors.Is(err, class) != (class == want) {
+			if errors.Is(err, class) != errors.Is(want, class) {
 				t.Errorf("HTTP %d: err = %v, want only %v", status, err, want)
 			}
 		}
