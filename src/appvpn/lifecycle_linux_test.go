@@ -21,7 +21,8 @@ import (
 type daemon struct {
 	lab
 	bin, dir string
-	path     string // PATH of the program
+	path     string     // PATH of the program
+	files    []*os.File // that it is started with
 	cmd      *exec.Cmd
 	done     chan struct{} // closed once it ended
 }
@@ -75,7 +76,7 @@ func (d *daemon) command(args ...string) *exec.Cmd {
 	d.t.Cleanup(func() { log.Close() })
 	cmd := exec.Command(d.bin, append(args, "-state", d.dir)...)
 	cmd.Env = append(os.Environ(), "PATH="+d.path)
-	cmd.Stdout, cmd.Stderr = log, log
+	cmd.Stdout, cmd.Stderr, cmd.ExtraFiles = log, log, d.files
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	return cmd
 }

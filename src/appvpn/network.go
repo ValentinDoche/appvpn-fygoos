@@ -3,6 +3,7 @@
 package appvpn
 
 import (
+	"fmt"
 	"log"
 	"sync"
 )
@@ -22,6 +23,8 @@ type network interface {
 	// routeTunnel leads the apps' tables to the tunnel, whose server answered.
 	routeTunnel(TunnelConfig) error
 	tunnelDown()
+	// clear ends the programs that a previous run may have left.
+	clear()
 	// tunnelState reads the interface and the last handshake.
 	tunnelState() (tunnelState, error)
 	// tunnelRouted reports whether both tables of the apps lead to the tunnel.
@@ -65,6 +68,10 @@ func (k *kernel) tunnelUp(tc TunnelConfig) error {
 	k.close()
 	if tc.OpenVPN == nil {
 		return tunnelUp(tc)
+	}
+	// Not only the first time: a client may have started something that stays.
+	if err := k.openVPN.removeStrays(); err != nil {
+		return fmt.Errorf("%w: %w", errClientBroken, err)
 	}
 	tunnelDown()
 	if err := k.openVPN.addTun(); err != nil {
@@ -112,16 +119,21 @@ func (k *kernel) tunnelState() (tunnelState, error) {
 	return st, err
 }
 
+func (k *kernel) clear() {
+	if k.cleared {
+		return
+	}
+	if err := k.openVPN.removeStrays(); err != nil {
+		log.Printf("tunnel: %v", err)
+		return
+	}
+	k.cleared = true
+}
+
 // stopClient asks the client to end. Its interface may be removed at once: it
 // then only has its server to tell.
 func (k *kernel) stopClient() {
-	if !k.cleared {
-		if err := k.openVPN.removeStrays(); err != nil {
-			log.Printf("tunnel: %v", err)
-		} else {
-			k.cleared = true
-		}
-	}
+	k.clear()
 	if c := k.currentClient(); c != nil {
 		c.stop()
 		k.setClient(nil)

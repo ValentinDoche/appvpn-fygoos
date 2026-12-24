@@ -93,6 +93,14 @@ func serverCertificate(t *testing.T) (keys, ca string) {
 	return inline("ca", ca) + inline("cert", pemText("CERTIFICATE", der)) + inline("key", pkcs8(private)), ca
 }
 
+// gives has the server give this address and these other settings to its clients.
+func (s *openVPNServer) gives(address, more string) {
+	s.t.Helper()
+	if err := os.WriteFile(filepath.Join(s.dir, "DEFAULT"), []byte("ifconfig-push "+address+" 255.255.255.0\n"+more), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
 func (s *openVPNServer) start() {
 	s.t.Helper()
 	log, err := os.OpenFile(filepath.Join(s.dir, "log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -144,7 +152,7 @@ func (s *openVPNServer) config() Config {
 
 func (l lab) openVPNFileAtHome() Config { return l.openVPNAtHome(protoUDP, "").config() }
 
-// openVPNClients are the clients that run, whoever started them.
+// openVPNClients are the processes of the client's user.
 func openVPNClients(t *testing.T) []int {
 	t.Helper()
 	paths, err := filepath.Glob("/proc/[0-9]*")
@@ -153,7 +161,7 @@ func openVPNClients(t *testing.T) []int {
 	}
 	var res []int
 	for _, path := range paths {
-		if newOpenVPNRunner().isClient(path) {
+		if newOpenVPNRunner().owns(path) {
 			pid, _ := strconv.Atoi(filepath.Base(path))
 			res = append(res, pid)
 		}
@@ -217,7 +225,7 @@ func TestNetnsTheOpenVPNClientRunsWithoutAnyRight(t *testing.T) {
 	}
 	id := strconv.Itoa(openVPNUser)
 	want := map[string]string{"Uid": strings.Repeat(id+" ", 4), "Gid": strings.Repeat(id+" ", 4), "Groups": "",
-		"CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapAmb": "0000000000000000"}
+		"CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}
 	for _, line := range strings.Split(string(data), "\n") {
 		name, value, _ := strings.Cut(line, ":")
 		if w, ok := want[name]; ok {
@@ -238,6 +246,7 @@ func TestNetnsTheOpenVPNClientRunsWithoutAnyRight(t *testing.T) {
 	if left, _ := filepath.Glob("/run/" + openVPNRunName + "*"); len(left) > 0 {
 		t.Errorf("the folder of the socket stays: %v", left)
 	}
+	newOpenVPNRunner().expectPrivate(t)
 	if out := l.sh("ip -d addr show dev appvpn0"); !strings.Contains(out, "inet "+tunnelIP4+"/32") || !strings.Contains(out, "mtu 1400") ||
 		!strings.Contains(out, "persist on") || !strings.Contains(out, "user "+id) || strings.Contains(out, "inet6") {
 		t.Errorf("interface: %s", out)
@@ -427,6 +436,142 @@ func TestNetnsWhatAnOpenVPNServerPushesChangesNothingOnTheNAS(t *testing.T) {
 			expectNoOpenVPN(t, "stopped")
 		})
 	}
+}
+
+// The writer is checked with our own reading of the client's options elsewhere: this
+// is the client's.
+func TestNetnsTheRealClientReadsEveryConfiguration(t *testing.T) {
+	newLab(t)
+	files := append(openVPNSeeds(), with("tls-version-min 1.2\ntls-cert-profile preferred\n"), with("tls-version-min 1.3 or-highest\ntls-cert-profile suiteb\n"),
+		with("verify-x509-name \"a ._=,:@/*-"+strings.Repeat("=,", 94)+"\" subject\n"), with("mssfix 0\ncompress stub\nauth sha1\ncipher aes-128-cbc\n"),
+		with("verify-x509-name \"-*\" name-prefix\ntun-mtu 1280\nfragment 576 mtu\nmssfix 576 fixed\nreneg-sec 0\ncompress stub-v2\n"))
+	read := 0
+	for _, file := range files {
+		c, err := parseOpenVPN(file)
+		if err != nil {
+			continue
+		}
+		for _, proto := range []string{protoUDP, protoTCP} {
+			in, err := openVPNInput(c.render(testRemote, proto), "/nonexistent/m")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(newOpenVPNRunner().program, "--config", "stdin")
+			cmd.Stdin, cmd.Env = strings.NewReader(in), []string{}
+			out, _ := cmd.CombinedOutput() // it ends, without its management socket
+			if strings.Contains(string(out), "Options error") || !strings.Contains(string(out), "MANAGEMENT") {
+				t.Errorf("%s, %.200q: %s", proto, file, out)
+			}
+			read++
+		}
+	}
+	if read < 20 {
+		t.Errorf("only %d configurations", read)
+	}
+}
+
+func TestNetnsAnOpenVPNServerCannotGiveAPublicAddress(t *testing.T) {
+	l := newLab(t)
+	s := l.openVPNAtHome(protoUDP, "")
+	s.gives(nordDNS, "") // a resolver that the other programs of the NAS may use
+	m := openVPNManager(t, s.config())
+	m.connect()
+	m.wg.Wait()
+	if st := m.View().Status; st.State != StateError || st.Error != userMessage(errPublicAddress, m.config()) {
+		t.Errorf("status %+v", st)
+	}
+	l.expect("public address", otherUID, "udp4", nordDNS+":53", "home")
+	m.Stop()
+}
+
+func TestNetnsNothingOfThePreviousClientsStays(t *testing.T) {
+	l := newLab(t)
+	start := func(uid int) <-chan struct{} {
+		t.Helper()
+		cmd, done := helper("wait", nil, uid), make(chan struct{})
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		go func() { cmd.Wait(); close(done) }()
+		t.Cleanup(func() { cmd.Process.Kill(); <-done })
+		return done
+	}
+	other := start(otherUID)
+	ends := func(when string, do func()) {
+		t.Helper()
+		left := start(openVPNUser) // not the client: something that it started
+		do()
+		if !isDone(left)() {
+			time.Sleep(50 * time.Millisecond) // for our own Wait
+		}
+		if !isDone(left)() {
+			t.Errorf("%s: a process of the client's user stays", when)
+		}
+	}
+	s := l.openVPNAtHome(protoUDP, "")
+	m := openVPNManager(t, s.config())
+	ends("first connection", func() { connectNow(t, "first connection", m) })
+	ends("the next one", func() { connectNow(t, "the next one", m) })
+	m.Stop()
+
+	d := l.daemon(os.Getenv("PATH"), s.config())
+	ends("start of the program", d.start)
+	d.signal(syscall.SIGKILL)
+	ends("-down", func() { d.run("-down") })
+	for _, name := range []string{configFile, configBackup} {
+		if err := os.WriteFile(d.file(name), []byte("{"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ends("start with unreadable settings", d.start)
+	d.signal(syscall.SIGTERM)
+	ends("-cleanup", func() { d.run("-cleanup") })
+	if isDone(other)() {
+		t.Error("the process of another user was killed")
+	}
+}
+
+func TestNetnsTheClientGetsNothingThatTheProgramWasStartedWith(t *testing.T) {
+	l := newLab(t)
+	d := l.daemon(os.Getenv("PATH"), l.openVPNFileAtHome())
+	secret, err := os.Create(filepath.Join(t.TempDir(), "secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer secret.Close()
+	d.files = []*os.File{secret, secret} // in the client, 3 is its own program
+	l.sh(fmt.Sprintf("prlimit --pid %d --core=unlimited", os.Getpid()))
+	d.start()
+	d.connected()
+	files := func(pid int) (res []string) {
+		t.Helper()
+		paths, err := filepath.Glob(fmt.Sprintf("/proc/%d/fd/*", pid))
+		if err != nil || len(paths) == 0 {
+			t.Fatalf("no file: %v", err)
+		}
+		for _, path := range paths {
+			to, _ := os.Readlink(path)
+			res = append(res, to)
+		}
+		return res
+	}
+	if !slices.Contains(files(d.cmd.Process.Pid), secret.Name()) {
+		t.Error("the program was not started with the file: this proves nothing")
+	}
+	clients := openVPNClients(t)
+	if len(clients) != 1 {
+		t.Fatalf("clients: %v", clients)
+	}
+	if got := files(clients[0]); slices.Contains(got, secret.Name()) {
+		t.Errorf("files of the client: %v", got)
+	}
+	for name, pid := range map[string]int{"program": d.cmd.Process.Pid, "client": clients[0]} {
+		limits := l.sh(fmt.Sprintf("grep 'Max core file size' /proc/%d/limits", pid))
+		if f := strings.Fields(limits); len(f) < 6 || f[4] != "0" || f[5] != "0" {
+			t.Errorf("%s: %s", name, limits)
+		}
+	}
+	d.signal(syscall.SIGTERM)
 }
 
 func TestNetnsAnOldOpenVPNClientIsStoppedAtTheStart(t *testing.T) {

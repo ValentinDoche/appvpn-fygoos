@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -44,6 +45,15 @@ func playOpenVPN() {
 		panic(err)
 	}
 	say := func(lines ...string) { fmt.Fprint(conn, strings.Join(lines, "\r\n")+"\r\n") }
+	if play == "leaves a child" {
+		socket, _ := conn.(*net.UnixConn).File()
+		child := exec.Command("/proc/self/exe")
+		child.Env, child.ExtraFiles = []string{"APPVPN_HELPER=wait"}, []*os.File{socket}
+		if err := child.Start(); err != nil {
+			panic(err)
+		}
+		fmt.Printf("child %d\n", child.Process.Pid)
+	}
 	say(loginLines[:2]...)
 	in := bufio.NewReader(conn)
 	for released := false; ; {
@@ -86,8 +96,11 @@ func openVPNTest(t *testing.T) openVPNRunner {
 	if err := os.Symlink(self, program); err != nil {
 		t.Fatal(err)
 	}
-	return openVPNRunner{program: program, runDir: t.TempDir(), uid: os.Getuid(), env: []string{"APPVPN_HELPER=openvpn"}}
+	return openVPNRunner{program: program, runDir: t.TempDir(), uid: os.Getuid(), env: []string{"APPVPN_HELPER=openvpn"}, account: noAccount}
 }
+
+// noAccount says that a user number is nobody's.
+func noAccount(uid string) (*user.User, error) { return nil, errors.New("no user " + uid) }
 
 func (r openVPNRunner) play(name string) (*openVPNClient, error) {
 	return r.start(openVPNParams{config: name + "\n", username: "bob", password: "secret"})
@@ -265,55 +278,96 @@ func TestANewClientWaitsForTheEndOfTheOneBefore(t *testing.T) {
 	}
 }
 
-func TestOnlyAClientOfAPreviousRunIsKilled(t *testing.T) {
-	dir := t.TempDir()
-	copyOf := func(name string) string {
-		data, err := os.ReadFile("/proc/self/exe") // not "sleep", which may be several programs in one, found by its name
+func TestAChildThatKeepsTheSocketDoesNotHoldTheEndOfItsClient(t *testing.T) {
+	r := openVPNTest(t)
+	c, err := r.play("leaves a child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	within(t, "connected", 2*time.Second, func() bool { return c.state().connected })
+	var child int
+	within(t, "its child", time.Second, func() bool { _, err := fmt.Sscanf(c.output.String(), "child %d", &child); return err == nil })
+	t.Cleanup(func() { syscall.Kill(child, syscall.SIGKILL) })
+	c.kill()
+	within(t, "the end", openVPNLastWords+time.Second, isDone(c.done))
+	if st := c.state(); !errors.Is(st.ended, errClientEnded) || !st.connected {
+		t.Errorf("state %+v", st)
+	}
+	if err := syscall.Kill(child, 0); err != nil {
+		t.Errorf("the child has ended, so this proves nothing: %v", err)
+	}
+}
+
+// expectPrivate checks the socket of the client and its folder: only root and the
+// client's user reach it, and only root changes the folder.
+func (r openVPNRunner) expectPrivate(t *testing.T) {
+	t.Helper()
+	l, err := r.listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.close()
+	for path, want := range map[string]struct {
+		mode     os.FileMode
+		uid, gid int
+	}{l.path: {os.ModeSocket | 0o600, r.uid, r.uid}, l.dir: {os.ModeDir | 0o710, 0, r.uid}} {
+		info, err := os.Lstat(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0o755); err != nil {
-			t.Fatal(err)
+		if info.Mode() != want.mode {
+			t.Errorf("%s: %v, want %v", path, info.Mode(), want.mode)
 		}
-		return filepath.Join(dir, name)
-	}
-	start := func(path string) (*exec.Cmd, <-chan struct{}) {
-		cmd, done := exec.Command(path), make(chan struct{})
-		cmd.Env = []string{"APPVPN_HELPER=wait"}
-		cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
+		if st := info.Sys().(*syscall.Stat_t); os.Getuid() == 0 && (int(st.Uid) != want.uid || int(st.Gid) != want.gid) {
+			t.Errorf("%s: belongs to %d:%d, want %d:%d", path, st.Uid, st.Gid, want.uid, want.gid)
 		}
-		go func() { cmd.Wait(); close(done) }()
-		t.Cleanup(func() { cmd.Process.Kill(); <-done })
-		return cmd, done
 	}
-	program := copyOf("openvpn-test")
-	_, old := start(program)
-	_, other := start(copyOf("openvpn"))
-	os.Remove(program) // an update replaced it
+}
+
+func TestOnlyTheClientReachesItsSocket(t *testing.T) { openVPNTest(t).expectPrivate(t) }
+
+func TestNoClientStartsWithTheUserNumberOfAnAccount(t *testing.T) {
+	r := openVPNTest(t)
+	asked := ""
+	r.account = func(uid string) (*user.User, error) { asked = uid; return &user.User{Uid: uid}, nil }
+	c, err := r.play("connects")
+	if c != nil || !errors.Is(err, errClientBroken) || !strings.Contains(err.Error(), "belongs to someone") || asked != fmt.Sprint(r.uid) {
+		t.Errorf("%v, asked for %q", err, asked)
+	}
+	r.expectGone(t, nil)
+	if left := children(t); left != "" {
+		t.Errorf("left: %s", left)
+	}
+	if newOpenVPNRunner().account == nil || newOpenVPNRunner().taken() {
+		t.Error("the user number of the client is someone's here")
+	}
+}
+
+// What it kills is in TestNetnsNothingOfThePreviousClientsStays.
+func TestTheRemovalOfAnOldClientNeverKillsTheProgramsOfAnAccount(t *testing.T) {
+	dir := t.TempDir()
+	cmd := exec.Command("/proc/self/exe")
+	cmd.Env = []string{"APPVPN_HELPER=wait"}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { cmd.Wait(); close(done) }()
+	t.Cleanup(func() { cmd.Process.Kill(); <-done })
 	folder := filepath.Join(dir, openVPNRunName+"1")
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-
-	r := openVPNRunner{program: "/elsewhere/openvpn-test", runDir: dir, uid: os.Getuid() + 1}
+	r := openVPNRunner{program: "/proc/self/exe", runDir: dir, uid: os.Getuid(), account: noAccount}
 	if err := r.removeStrays(); err != nil {
 		t.Error(err)
 	}
 	time.Sleep(50 * time.Millisecond)
-	if isDone(old)() {
-		t.Error("the program of another user was killed")
-	}
-	r.uid = os.Getuid()
-	if err := r.removeStrays(); err != nil {
-		t.Error(err)
-	}
-	within(t, "the old client", time.Second, isDone(old))
-	if isDone(other)() {
-		t.Error("another program was killed")
+	if isDone(done)() {
+		t.Error("a program of this user was killed")
 	}
 	if _, err := os.Stat(folder); err == nil {
-		t.Error("its folder is still there")
+		t.Error("the folder of the old client is still there")
 	}
 }

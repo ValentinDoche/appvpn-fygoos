@@ -139,6 +139,9 @@ func (m *Manager) Start(ctx context.Context) {
 		m.applyRulesLocked()
 		m.tunnelDownLocked()
 	case m.lost:
+		m.netMu.Lock()
+		m.net.clear()
+		m.netMu.Unlock()
 		log.Print("the network rules of the previous run, if any, stay in place")
 	default:
 		m.applyRulesLocked()

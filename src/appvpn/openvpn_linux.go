@@ -3,9 +3,10 @@ package appvpn
 // The OpenVPN client as a process: one for each attempt to connect.
 //
 // It guarantees that the client never runs as root nor with a capability, that
-// it opens only the interface made for it, that nobody else can answer in its
-// place on the management socket, that it ends with App VPN (killed too), and
-// that two of them never run at the same time.
+// neither it nor what it starts can get one, that it opens only the interface made
+// for it, that nobody else can answer in its place on the management socket, that
+// it ends with App VPN (killed too), and that nothing of a previous one runs when
+// it starts.
 
 import (
 	"errors"
@@ -33,9 +34,11 @@ const (
 	openVPNStart = 5 * time.Second
 	// openVPNStop is how long it may take to end. It tells the server first, which
 	// takes a little more than a second over UDP.
-	openVPNStop    = 2 * time.Second
-	openVPNRunName = "appvpn-openvpn-"
-	openVPNOutput  = 8 << 10 // kept of what it prints
+	openVPNStop = 2 * time.Second
+	// openVPNLastWords is how long its socket is still read once it has ended.
+	openVPNLastWords = 500 * time.Millisecond
+	openVPNRunName   = "appvpn-openvpn-"
+	openVPNOutput    = 8 << 10 // kept of what it prints
 )
 
 // openVPNProgram is the name of the client of this machine, in our own folder.
@@ -47,14 +50,22 @@ type openVPNRunner struct {
 	runDir  string // where the folder of the socket is made
 	uid     int
 	env     []string
+	// account finds who has a user number, with an error when it is nobody.
+	account func(uid string) (*user.User, error)
 }
 
 func newOpenVPNRunner() openVPNRunner {
-	r := openVPNRunner{runDir: "/run", uid: openVPNUser, env: []string{}}
+	r := openVPNRunner{runDir: "/run", uid: openVPNUser, env: []string{}, account: user.LookupId}
 	if self, err := os.Executable(); err == nil {
 		r.program = filepath.Join(filepath.Dir(self), openVPNProgram) // never looked for in PATH
 	}
 	return r
+}
+
+// taken reports whether the user of the client is someone's.
+func (r openVPNRunner) taken() bool {
+	_, err := r.account(strconv.Itoa(r.uid))
+	return err == nil
 }
 
 // openVPNClient is a client that was started.
@@ -71,7 +82,7 @@ type openVPNClient struct {
 // start runs a client and talks to it. The interface must be there. The caller
 // has made sure that the previous client ended.
 func (r openVPNRunner) start(p openVPNParams) (*openVPNClient, error) {
-	if _, err := user.LookupId(strconv.Itoa(r.uid)); err == nil && r.uid == openVPNUser {
+	if r.taken() {
 		return nil, fmt.Errorf("%w: its user number %d belongs to someone", errClientBroken, r.uid)
 	}
 	session, err := newSession(p.username, p.password, readOwnNetworks)
@@ -106,10 +117,14 @@ func (r openVPNRunner) start(p openVPNParams) (*openVPNClient, error) {
 	started := make(chan error)
 	go func() {
 		// The death signal follows the thread that started the client, not the
-		// program: this one stays until the client ends.
+		// program: this one stays until the client ends. It is not unlocked, so that
+		// it ends with this function: the client takes no_new_privs from it, and
+		// nothing else should.
 		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
-		err := c.cmd.Start()
+		err := noNewPrivileges()
+		if err == nil {
+			err = c.cmd.Start()
+		}
 		started <- err
 		if err == nil {
 			c.cmd.Wait() //nolint:errcheck // the cause comes from the socket and from what it prints
@@ -137,7 +152,12 @@ func (r openVPNRunner) start(p openVPNParams) (*openVPNClient, error) {
 func (c *openVPNClient) watch() {
 	select {
 	case <-c.exited:
-		<-c.m.done
+		select {
+		case <-c.m.done:
+		case <-time.After(openVPNLastWords): // something that it started still has the socket
+			c.m.conn.Close()
+			<-c.m.done
+		}
 	case <-c.m.done: // it left the socket, or was silent for too long
 		c.stop()
 		<-c.exited
@@ -293,70 +313,72 @@ func (o *lastOutput) String() string {
 
 func (o *lastOutput) has(text string) bool { return strings.Contains(o.String(), text) }
 
-// removeStrays kills the clients that a killed App VPN could have left, and
-// removes their folders. A client normally dies with App VPN: this is for the
-// moment in between. Only a process that has both the client's own user and its
-// name is one. It is held (pidfd) before it is looked at: the signal can't reach
-// a program that took its number since.
+// removeStrays kills what a previous client left, and removes the folders of the
+// sockets. A client normally dies with App VPN, but not what it may have started.
 func (r openVPNRunner) removeStrays() error {
-	var errs []error
-	paths, _ := filepath.Glob("/proc/[0-9]*") // the pattern is valid
-	for _, path := range paths {
-		if !r.isClient(path) {
-			continue
-		}
-		pid, _ := strconv.Atoi(filepath.Base(path))
-		p, err := os.FindProcess(pid)
-		if err != nil {
-			continue // it has just ended
-		}
-		if r.isClient(path) {
-			errs = append(errs, killAndWait(p))
-		}
-		p.Release()
-	}
-	dirs, _ := filepath.Glob(filepath.Join(r.runDir, openVPNRunName+"*"))
+	errs := []error{r.killAll()}
+	dirs, _ := filepath.Glob(filepath.Join(r.runDir, openVPNRunName+"*")) // the pattern is valid
 	for _, dir := range dirs {
 		errs = append(errs, os.RemoveAll(dir))
 	}
 	return errors.Join(errs...)
 }
 
-func killAndWait(p *os.Process) error {
-	if err := p.Kill(); err != nil {
-		if errors.Is(err, os.ErrProcessDone) {
+// killAll kills every process of the client's user, whatever it runs, and returns
+// once none is left. The caller has no client running. Each process is held (pidfd)
+// before it is looked at again: the signal can't reach one that took its number.
+func (r openVPNRunner) killAll() error {
+	if r.uid != openVPNUser || r.taken() {
+		return nil // the processes of someone
+	}
+	for end := time.Now().Add(openVPNStop); ; time.Sleep(10 * time.Millisecond) {
+		left := false
+		paths, _ := filepath.Glob("/proc/[0-9]*") // the pattern is valid
+		for _, path := range paths {
+			if !r.owns(path) {
+				continue
+			}
+			left = true
+			pid, _ := strconv.Atoi(filepath.Base(path))
+			p, err := os.FindProcess(pid)
+			if err != nil {
+				continue // looked at again
+			}
+			if r.owns(path) {
+				p.Kill() //nolint:errcheck // looked at again
+			}
+			p.Release()
+		}
+		if !left {
 			return nil
 		}
-		return fmt.Errorf("old OpenVPN client: %w", err)
-	}
-	for end := time.Now().Add(openVPNStop); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		if errors.Is(p.Signal(syscall.Signal(0)), os.ErrProcessDone) {
-			return nil
+		if time.Now().After(end) {
+			return errors.New("an old OpenVPN client does not end")
 		}
 	}
-	return errors.New("an old OpenVPN client does not end")
 }
 
-// isClient reports whether the process of this /proc folder is a client: every
-// one of its user numbers is the client's, and it runs our program, which an
-// update may have deleted or moved.
-func (r openVPNRunner) isClient(proc string) bool {
-	exe, err := os.Readlink(filepath.Join(proc, "exe"))
-	if err != nil || strings.TrimSuffix(filepath.Base(exe), " (deleted)") != filepath.Base(r.program) {
-		return false
-	}
+// owns reports whether the process of this /proc folder runs with the client's
+// user as any of its user numbers. One that has ended does not count, though it
+// stays until its parent looks at it.
+func (r openVPNRunner) owns(proc string) bool {
 	status, err := os.ReadFile(filepath.Join(proc, "status"))
 	if err != nil {
 		return false
 	}
-	uid := strconv.Itoa(r.uid)
-	for _, line := range strings.Split(string(status), "\n") {
-		if ids, ok := strings.CutPrefix(line, "Uid:"); ok {
-			f := strings.Fields(ids)
-			return len(f) == 4 && !slices.ContainsFunc(f, func(id string) bool { return id != uid })
+	owned := false
+	for line := range strings.Lines(string(status)) {
+		name, value, _ := strings.Cut(line, ":")
+		switch f := strings.Fields(value); name {
+		case "State":
+			if len(f) > 0 && (f[0] == "Z" || f[0] == "X") {
+				return false
+			}
+		case "Uid":
+			owned = slices.Contains(f, strconv.Itoa(r.uid))
 		}
 	}
-	return false
+	return owned
 }
 
 // addTun creates the interface that this user, and no other but root, may open

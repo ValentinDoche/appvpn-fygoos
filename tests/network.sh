@@ -19,7 +19,11 @@ chmod 755 "$W" && install -m 755 "$FROM/appvpn" "$FROM/appvpn.test" "$FROM/openv
 cd "$W" || exit 1
 
 if [ "$#" -gt 0 ]; then only=("$@"); else only=(-test.run=^TestNetns); fi
-APPVPN_NETNS=1 timeout -k 10 900 unshare -n ./appvpn.test "${only[@]}" -test.v -test.timeout=14m 2>&1 | tee log
+# Its own processes too: App VPN kills all those of the OpenVPN client's user, and
+# nothing that a test leaves can hold this script. The shell is there to wait for
+# the ones whose parent has ended.
+APPVPN_NETNS=1 timeout -k 10 900 unshare --net --pid --fork --kill-child --mount-proc \
+  bash -c '"$@"; exit $?' bash ./appvpn.test "${only[@]}" -test.v -test.timeout=14m 2>&1 | tee log
 status=$?
 
 count() { grep -c -- "$1" log; }
