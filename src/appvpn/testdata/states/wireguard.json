@@ -3,6 +3,7 @@
   "signedIn": true,
   "account": {
     "provider": "wireguard",
+    "sign": "file",
     "fileName": "office-fr.conf"
   },
   "protection": "protected",

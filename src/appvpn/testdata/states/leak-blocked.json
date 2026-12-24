@@ -3,6 +3,7 @@
   "signedIn": true,
   "account": {
     "provider": "nordvpn",
+    "sign": "token",
     "tokenEnd": "3f9a"
   },
   "protection": "blocked",

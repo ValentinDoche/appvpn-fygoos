@@ -1,6 +1,7 @@
 package appvpn
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -241,6 +242,82 @@ func TestAConfigOf040IsReadAndWrittenUnchanged(t *testing.T) {
 		}
 		if data, err := os.ReadFile(filepath.Join(dir, configFile)); err != nil || string(data) != text {
 			t.Errorf("saved %s, %v", data, err)
+		}
+	}
+}
+
+// The fields of the settings as 0.5.0 knows them: it drops the others when it
+// saves.
+type config050 struct {
+	Version       int            `json:"version"`
+	Provider      string         `json:"provider"`
+	Token         string         `json:"token,omitempty"`
+	Conf          string         `json:"conf,omitempty"`
+	ConfName      string         `json:"confName,omitempty"`
+	Country       string         `json:"country"`
+	City          string         `json:"city"`
+	LocationOf    string         `json:"locationOf,omitempty"`
+	Apps          []string       `json:"apps"`
+	AppUIDs       map[string]int `json:"appUids,omitempty"`
+	RecoveredUIDs []int          `json:"recoveredUids,omitempty"`
+	KillSwitch    bool           `json:"killSwitch"`
+	BlockIPv6     bool           `json:"blockIPv6"`
+}
+
+func TestAConfigGoesTo050AndBack(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, configFile)
+	saved := func(v any) string { // as 0.5.0 does
+		data, err := json.MarshalIndent(v, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeState(t, dir, configFile, string(data))
+		return string(data)
+	}
+	text := saved(config050{Version: 1, Provider: "nordvpn", Token: "secret", Country: "FR", Apps: []string{"a"}, AppUIDs: map[string]int{"a": 958}, KillSwitch: true})
+	c, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != text {
+		t.Errorf("a file of 0.5.0 is written as %s, %v", data, err)
+	}
+
+	c = c.withCredentials(ProviderPIA, Credentials{Username: "p1", Password: " x "})
+	c.Country, c.City = "US", "Chicago"
+	if err := c.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, c) {
+		t.Errorf("loaded %+v, %v, want %+v", got, err, c)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old config050
+	if err := json.Unmarshal(data, &old); err != nil || old.Version != 1 || old.Provider != "pia" {
+		t.Fatalf("0.5.0 reads %+v, %v", old, err) // a provider without its code: the apps stay blocked
+	}
+	saved(old)
+	want := c
+	want.Credentials = Credentials{}
+	if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, want) || !got.blocksWhenStopped() {
+		t.Errorf("back from 0.5.0: %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestOnlyWhatTheProviderAsksForIsSaved(t *testing.T) {
+	all := Credentials{Token: "t", Username: "u", Password: "p", Conf: "c", ConfName: "fr.conf"}
+	for provider, want := range map[string]Credentials{
+		ProviderNordVPN: {Token: "t"}, ProviderPIA: {Username: "u", Password: "p"}, ProviderWireGuard: {Conf: "c", ConfName: "fr.conf"},
+	} {
+		if got := defaultConfig().withCredentials(provider, all).Credentials; got != want {
+			t.Errorf("%s: %+v", provider, got)
 		}
 	}
 }

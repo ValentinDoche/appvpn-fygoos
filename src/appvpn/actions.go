@@ -39,7 +39,8 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	if !ok {
 		return ErrUnknownProvider
 	}
-	c.Token = strings.TrimSpace(c.Token)
+	// Never the password: a space may be part of it.
+	c.Token, c.Username = strings.TrimSpace(c.Token), strings.TrimSpace(c.Username)
 	if err := p.Verify(ctx, c); err != nil {
 		return &providerError{provider, err}
 	}

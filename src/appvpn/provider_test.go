@@ -37,10 +37,10 @@ func TestEveryProviderThatWorksIsInTheRegistry(t *testing.T) {
 func TestTheSignInShowsTheWorkingProvidersFirstAndNotTheHiddenOnes(t *testing.T) {
 	want := []ProviderChoice{
 		{ID: "nordvpn", Name: "NordVPN", Sign: signToken},
+		{ID: "pia", Name: "Private Internet Access", Sign: signLogin},
 		{ID: "wireguard", Name: "WireGuard file", Sign: signFile},
 		{ID: "protonvpn", Name: "Proton VPN", Sign: signKey, Soon: true},
 		{ID: "surfshark", Name: "Surfshark", Sign: signKey, Soon: true},
-		{ID: "pia", Name: "Private Internet Access", Sign: signLogin, Soon: true},
 	}
 	if got := providerChoices(newProviders(http.DefaultClient)); !slices.Equal(got, want) {
 		t.Errorf("got %+v", got)

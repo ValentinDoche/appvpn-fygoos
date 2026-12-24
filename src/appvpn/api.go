@@ -15,6 +15,8 @@ type (
 	signInRequest struct {
 		Provider string `json:"provider"`
 		Token    string `json:"token"`
+		Username string `json:"username"`
+		Password string `json:"password"`
 		Conf     string `json:"conf"`
 		ConfName string `json:"confName"`
 	}
@@ -32,6 +34,9 @@ type (
 	}
 )
 
+// maxLogin is the longest user name or password, in bytes.
+const maxLogin = 256
+
 func (a api) signIn(r *http.Request, body json.RawMessage) error {
 	var req signInRequest
 	if json.Unmarshal(body, &req) != nil {
@@ -40,7 +45,11 @@ func (a api) signIn(r *http.Request, body json.RawMessage) error {
 	if len(req.Conf) > maxConf {
 		return errFileTooLarge
 	}
-	return a.m.SignIn(r.Context(), req.Provider, Credentials{Token: req.Token, Conf: req.Conf, ConfName: req.ConfName})
+	if len(req.Username) > maxLogin || len(req.Password) > maxLogin {
+		return errBadRequest
+	}
+	return a.m.SignIn(r.Context(), req.Provider, Credentials{Token: req.Token, Username: req.Username, Password: req.Password,
+		Conf: req.Conf, ConfName: req.ConfName})
 }
 
 func (a api) signOut(*http.Request, json.RawMessage) error { return a.m.SignOut() }

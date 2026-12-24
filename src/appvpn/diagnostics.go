@@ -244,6 +244,8 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 	if a, err := netip.ParseAddr(homeIP); err == nil {
 		s.homeIP = a.Unmap()
 	}
+	// The longest first: one may be a part of another, as a user name in its password.
+	slices.SortStableFunc(s.secrets, func(a, b string) int { return len(b) - len(a) })
 	return s
 }
 
