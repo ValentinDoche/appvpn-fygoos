@@ -503,7 +503,7 @@
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-expressvpn"></use></svg><h1>ExpressVPN</h1></div>
       <div class="field">
-        <label class="drop"><input type="file" class="sr" id="file-express" accept=".ovpn" data-action="file" aria-describedby="file-help-express"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose file</span></label>
+        <label class="drop"><input type="file" class="sr" id="file-express" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-help-express"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose files</span></label>
         <p class="help" id="file-help-express">Where to find it: the setup page of ExpressVPN › Advanced setup › Manual configuration. Each file is for one location. It stays on your NAS.</p>
       </div>
       <div class="field">
@@ -530,8 +530,8 @@
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">CG</span><h1>CyberGhost</h1></div>
       <div class="field">
-        <label class="drop"><input type="file" class="sr" id="file-ghost" accept=".ovpn" data-action="file" aria-describedby="file-help-ghost"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose file</span></label>
-        <p class="help" id="file-help-ghost">CyberGhost gives you this file. It stays on your NAS.</p>
+        <label class="drop"><input type="file" class="sr" id="file-ghost" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-help-ghost"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose files</span></label>
+        <p class="help" id="file-help-ghost">CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ghost">Username</label>
@@ -549,17 +549,46 @@
 </div>
 </div>
 
-<!-- ===== CyberGhost: file refused ===== -->
-<div class="vpn" data-state="ghost-invalid" data-label="CyberGhost: file refused">
+<!-- ===== CyberGhost: files chosen ===== -->
+<div class="vpn" data-state="ghost-files" data-label="CyberGhost: files chosen">
 <div class="main">
   <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
   <div class="center">
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">CG</span><h1>CyberGhost</h1></div>
       <div class="field">
-        <label class="drop chosen"><input type="file" class="sr" id="file-ghostinvalid" accept=".ovpn" data-action="file" aria-describedby="file-error-ghostinvalid file-help-ghostinvalid" aria-invalid="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><b class="grow">ghost-nl.ovpn</b><span class="btn">Replace file</span></label>
-        <p class="error" id="file-error-ghostinvalid" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>A certificate in this file is not valid. Download it again from your provider.</span></p>
-        <p class="help" id="file-help-ghostinvalid">CyberGhost gives you this file. It stays on your NAS.</p>
+        <label class="drop chosen more"><input type="file" class="sr" id="file-ghostfiles" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-help-ghostfiles"><span class="muted grow">Drop more files here</span><span class="btn">Add files</span></label>
+        <ul class="files" role="list" aria-label="Files chosen"><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">openvpn.ovpn</span><button type="button" class="link" data-action="remove-file" aria-label="Remove openvpn.ovpn">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">ca.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove ca.crt">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">client.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove client.crt">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">client.key</span><button type="button" class="link" data-action="remove-file" aria-label="Remove client.key">Remove</button></li></ul>
+        <p class="help" id="file-help-ghostfiles">CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.</p>
+      </div>
+      <div class="field">
+        <label for="username-ghostfiles">Username</label>
+        <input class="input" id="username-ghostfiles" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" value="mock-user" aria-describedby="username-help-ghostfiles">
+        <p class="help" id="username-help-ghostfiles">Enter the username and password that CyberGhost gives for this file.</p>
+      </div>
+      <div class="field">
+        <label for="password-ghostfiles">Password</label>
+        <input class="input" id="password-ghostfiles" type="password" autocomplete="new-password" spellcheck="false" value="mock-password" aria-describedby="password-help-ghostfiles">
+        <p class="help" id="password-help-ghostfiles">App VPN saves it on your NAS, to connect again by itself.</p>
+      </div>
+      <button type="submit" class="btn primary lg">Use this file</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<!-- ===== CyberGhost: file missing ===== -->
+<div class="vpn" data-state="ghost-missing" data-label="CyberGhost: file missing">
+<div class="main">
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
+  <div class="center">
+    <form class="card signin" data-form="signin" novalidate>
+      <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">CG</span><h1>CyberGhost</h1></div>
+      <div class="field">
+        <label class="drop chosen more"><input type="file" class="sr" id="file-ghostinvalid" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-error-ghostinvalid file-help-ghostinvalid" aria-invalid="true"><span class="muted grow">Drop more files here</span><span class="btn">Add files</span></label>
+        <ul class="files" role="list" aria-label="Files chosen"><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">openvpn.ovpn</span><button type="button" class="link" data-action="remove-file" aria-label="Remove openvpn.ovpn">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">ca.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove ca.crt">Remove</button></li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">client.crt</span><button type="button" class="link" data-action="remove-file" aria-label="Remove client.crt">Remove</button></li></ul>
+        <p class="error" id="file-error-ghostinvalid" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This file needs "client.key". Choose both files together.</span></p>
+        <p class="help" id="file-help-ghostinvalid">CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ghostinvalid">Username</label>
@@ -585,8 +614,8 @@
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-openvpn"></use></svg><h1>OpenVPN file</h1></div>
       <div class="field">
-        <label class="drop"><input type="file" class="sr" id="file-ovpn" accept=".ovpn" data-action="file" aria-describedby="file-help-ovpn"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose file</span></label>
-        <p class="help" id="file-help-ovpn">Your VPN provider gives you this file. It stays on your NAS.</p>
+        <label class="drop"><input type="file" class="sr" id="file-ovpn" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-help-ovpn"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose files</span></label>
+        <p class="help" id="file-help-ovpn">Your VPN provider gives you this file. If other files came with it, add them all together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ovpn">Username (optional)</label>
@@ -612,9 +641,9 @@
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-openvpn"></use></svg><h1>OpenVPN file</h1></div>
       <div class="field">
-        <label class="drop"><input type="file" class="sr" id="file-ovpnerror" accept=".ovpn" data-action="file" aria-describedby="file-error-ovpnerror file-help-ovpnerror" aria-invalid="true"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose file</span></label>
+        <label class="drop"><input type="file" class="sr" id="file-ovpnerror" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-error-ovpnerror file-help-ovpnerror" aria-invalid="true"><span class="muted">Drop a .ovpn file here</span><span class="btn">Choose files</span></label>
         <p class="error" id="file-error-ovpnerror" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>Choose an OpenVPN file.</span></p>
-        <p class="help" id="file-help-ovpnerror">Your VPN provider gives you this file. It stays on your NAS.</p>
+        <p class="help" id="file-help-ovpnerror">Your VPN provider gives you this file. If other files came with it, add them all together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ovpnerror">Username (optional)</label>
@@ -640,8 +669,9 @@
     <form class="card signin" data-form="signin" novalidate>
       <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-openvpn"></use></svg><h1>OpenVPN file</h1></div>
       <div class="field">
-        <label class="drop chosen"><input type="file" class="sr" id="file-ovpnlogin" accept=".ovpn" data-action="file" aria-describedby="file-help-ovpnlogin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><b class="grow">office-nl.ovpn</b><span class="btn">Replace file</span></label>
-        <p class="help" id="file-help-ovpnlogin">Your VPN provider gives you this file. It stays on your NAS.</p>
+        <label class="drop chosen more"><input type="file" class="sr" id="file-ovpnlogin" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="file" aria-describedby="file-help-ovpnlogin"><span class="muted grow">Drop more files here</span><span class="btn">Add files</span></label>
+        <ul class="files" role="list" aria-label="Files chosen"><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4"></path></svg><span class="grow">office-nl.ovpn</span><button type="button" class="link" data-action="remove-file" aria-label="Remove office-nl.ovpn">Remove</button></li></ul>
+        <p class="help" id="file-help-ovpnlogin">Your VPN provider gives you this file. If other files came with it, add them all together. They stay on your NAS.</p>
       </div>
       <div class="field">
         <label for="username-ovpnlogin">Username (optional)</label>

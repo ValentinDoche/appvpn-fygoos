@@ -40,6 +40,12 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .drop.over > svg { color: var(--accent-text); }
 .field > .drop.chosen { height: 64px; flex-direction: row; justify-content: flex-start; padding: 0 12px 0 16px; border: 1px solid var(--control); }
 .drop.chosen b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The files chosen with a .ovpn file, under a zone that takes more. */
+.field > .drop.more { height: 52px; }
+.files { margin: 0; padding: 0; list-style: none; }
+.files li { display: flex; align-items: center; gap: var(--g-s); min-height: 28px; }
+.files svg { flex-shrink: 0; color: var(--muted); }
+.files span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field > .drop:not(.over):has([aria-invalid="true"]) { border-color: var(--bad); }
 .field > .drop:has(:disabled) { cursor: default; border-color: var(--line); }
 .drop:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
