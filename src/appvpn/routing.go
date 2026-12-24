@@ -147,7 +147,13 @@ func (r ipRule) args(action string) []string {
 			args = append(args, f[0], f[1])
 		}
 	}
-	return append(append(args, "lookup", r.table), strings.Fields(r.action)...)
+	args = append(args, "lookup", r.table)
+	if r.action == "" && action == "del" {
+		// The kernel deletes the first rule that has all that is given: without the
+		// type (a plain lookup), it may be one with an address and an action.
+		return append(args, "type", "unicast")
+	}
+	return append(args, strings.Fields(r.action)...)
 }
 
 func sourceRules(addr netip.Addr) []ipRule {

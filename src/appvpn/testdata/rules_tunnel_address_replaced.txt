@@ -1,2 +1,2 @@
 ip -4 rule add priority 5098 from 10.2.0.2 lookup 5181
-ip -4 rule del priority 5098 from 10.5.0.2 lookup 5181
+ip -4 rule del priority 5098 from 10.5.0.2 lookup 5181 type unicast

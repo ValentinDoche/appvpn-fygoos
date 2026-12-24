@@ -1,12 +1,14 @@
 package appvpn
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/netip"
 	"os"
+	"os/exec"
 	"strings"
 	"syscall"
 	"testing"
@@ -240,6 +242,52 @@ func TestNetnsTheIPv6BlockHoldsByTheRoutingAloneAndReplacesTheOneOfAnOlderVersio
 	apply("2001:db8:2::/64")
 	l.route6("the home prefix changed", appUID, router6, false)
 	l.route6("the home prefix changed", appUID, "2001:db8:2::1", true) // by the default route here
+}
+
+//go:embed testdata/rules_0.4.0-2.sh
+var rulesOf040 string
+
+func TestNetnsOneApplyReplacesTheRulesOfAnOlderVersion(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		clean bool
+	}{{"upgrade", true}, {"downgrade, then upgrade", false}} {
+		t.Run(c.name, func(t *testing.T) {
+			l := newLab(t)
+			rules := func() string {
+				return stripCounters(l.sh("iptables-save | grep APPVPN; ip6tables-save | grep APPVPN; ip -4 rule; ip -6 rule; " +
+					"for t in 5180 5181 5182; do ip -4 route show table $t; ip -6 route show table $t; done 2>/dev/null || true"))
+			}
+			l.apply(true, "", appUID)
+			want := rules()
+			if c.clean {
+				if err := Cleanup(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if out, err := exec.Command("bash", "-c", rulesOf040).CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+			if old := l.sh("ip -6 rule"); !strings.Contains(old, fmt.Sprintf("5100:\tfrom all uidrange %d-%d lookup 5182\n", appUID, appUID)) {
+				t.Fatalf("not the rules of the older version:\n%s", old)
+			}
+
+			w := l.watchLeaks()
+			w.expectNone("older version", w.during(func() {}))
+			w.expectNone("replaced", w.during(func() { l.apply(true, "", appUID) }))
+			applies := 1
+			for got := rules(); got != want && applies < 10; applies++ {
+				if applies == 1 {
+					t.Errorf("after one apply:\n%s\nwant:\n%s", got, want)
+				}
+				l.apply(true, "", appUID)
+				got = rules()
+			}
+			if applies != 1 {
+				t.Errorf("%d applies until the rules are the wanted ones, want 1", applies)
+			}
+		})
+	}
 }
 
 func TestNetnsAConnectionOpenBeforeTheProtectionSendsNothingMoreOnceClosed(t *testing.T) {

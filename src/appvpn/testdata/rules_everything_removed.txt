@@ -1,6 +1,6 @@
-ip -4 rule del priority 5099 fwmark 0x5c0/0xfff lookup 5181
-ip -4 rule del priority 5099 fwmark 0x5c2/0xfff lookup 5181
-ip -4 rule del priority 5099 uidrange 1001-1001 ipproto udp dport 53 lookup 5181
-ip -4 rule del priority 5099 uidrange 1001-1001 ipproto tcp dport 53 lookup 5181
-ip -4 rule del priority 5100 uidrange 1001-1001 lookup 5180
-ip -4 rule del priority 5098 from 10.5.0.2 lookup 5181
+ip -4 rule del priority 5099 fwmark 0x5c0/0xfff lookup 5181 type unicast
+ip -4 rule del priority 5099 fwmark 0x5c2/0xfff lookup 5181 type unicast
+ip -4 rule del priority 5099 uidrange 1001-1001 ipproto udp dport 53 lookup 5181 type unicast
+ip -4 rule del priority 5099 uidrange 1001-1001 ipproto tcp dport 53 lookup 5181 type unicast
+ip -4 rule del priority 5100 uidrange 1001-1001 lookup 5180 type unicast
+ip -4 rule del priority 5098 from 10.5.0.2 lookup 5181 type unicast

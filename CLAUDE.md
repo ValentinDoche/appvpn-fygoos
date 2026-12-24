@@ -83,6 +83,7 @@ App VPN for FygoOS (fnOS): sends the internet traffic of chosen apps through a V
 
 - Boot: the rules do not survive a reboot; nothing blocks the apps before App VPN starts (never, if it was stopped), and the package can't choose its place in the start order. To verify on nas01: app start order.
 - Updating from a version up to 0.2.0-1 opens the apps for about a second, while FygoOS runs the old uninstall script, until the new `install_callback` (until the start if the settings can't be read). Later versions never do.
+- Downgrade to 0.4.0-2 without an uninstall: its cleanup (sign-out, kill switch off) does not know the newer rules. The app's IPv6 and its port 853 may stay blocked until an uninstall or a new upgrade; nothing is exposed.
 - IPv4 sockets bound to the home interface (`SO_BINDTODEVICE`) are stopped by iptables alone: when the lookup fails, the kernel takes the destination for a neighbour. So when such a connection, opened before the protection, is closed after it, what is still in its send buffer (possibly megabytes) is sent, with its retransmissions, if it goes to port 53 or 853 of the local network, or if the router answers ARP for the internet. Otherwise only the ARP request leaves.
 - A connection opened by the home interface before the protection, then closed: the kernel answers each packet that its server sends again with an empty reset, from the home address that the server already knows. It has no owner and nothing tells it from the NAS's own.
 - Port forwarding not implemented. OpenVPN not implemented.
