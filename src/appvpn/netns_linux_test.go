@@ -304,6 +304,9 @@ func newLab(t *testing.T) lab {
 		}
 	}
 	l := lab{t: t}
+	// The kernel must not give the traffic, which takes a new port for each
+	// connection, one that a test uses here later. Of this namespace only.
+	l.sh("echo 40404,40406,47047,47048,51994-51999 > /proc/sys/net/ipv4/ip_local_reserved_ports")
 	// IPv6 addresses are ready at once: one that comes later is not a change
 	// made by App VPN.
 	l.sh("echo 0 > /proc/sys/net/ipv6/conf/default/accept_dad; ip link set lo up")
