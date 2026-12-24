@@ -101,4 +101,4 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - [WireGuard](https://www.wireguard.com) (kernel module, configured through its netlink API).
 - The package contains the [OpenVPN](https://openvpn.net/community/) client (GPL-2.0), built from source, with OpenSSL (Apache-2.0), libcap-ng (LGPL-2.1) and musl (MIT). License texts in [`package/app/licenses`](package/app/licenses); the sources are attached to each release (`openvpn-sources.tar`).
 - Inspired by [gluetun](https://github.com/qdm12/gluetun).
-- Provider logos from [Simple Icons](https://simpleicons.org). The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.
+- Provider logos and their colours from [Simple Icons](https://simpleicons.org), except CyberGhost: its own trademarked logo, redrawn from an image supplied by the owner of this project, without any license claim. The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.

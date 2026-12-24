@@ -50,10 +50,10 @@ Everything comes from the tokens at the top of `base.css`. No colour, radius, ga
 | Gap `--g-s`, `--g-m`, `--g-l` | 8 inside a component, 12 between components, 16 between cards |
 | Card padding `--pad-card` | 16 20, for every card, the sign-in form and the dialogs |
 | Font `--f-xs` to `--f-2xl` | 12 labels, 13 help and chips, 14 text, 16 card titles and verdict, 20 page, banner and dialog titles, 24 place |
-| Surfaces | `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
+| Surfaces | `--plate` and `--on-plate` (under a provider logo or its letters), `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
 
 - Icon strokes follow the size: 12 is 2.6, 16 and 18 are 2, 20 is 1.8, 22 is 2.2, 24 is 1.8, 26 is 2, 32 is 1.6. The warning triangle has one drawing: 12 in a chip, 16 in a field error or a row, 18 in a notice, 20 in a verdict, 22 in the banner.
-- Provider logos have two sizes: 40 in a tile, 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colour of the text beside them, and are hidden from screen readers. Letters, when there is no logo, have the same sizes.
+- Provider logos have two sizes: 40 in a tile, 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colours of their brands, on a white plate (`--plate`) in dark, and are hidden from screen readers. The CyberGhost logo is its own trademarked logo, redrawn from an image supplied by the owner, without any license claim; the others are from Simple Icons. Letters, when there is no logo, have the same sizes, on a neutral plate.
 - Under the pointer, the edge of a button or an option becomes `--muted`. The two large zones of the sign-in, the provider tile and the file zone, take `--accent`.
 - "Soon" is not a disabled control: `--muted` text and a `--line` edge, no opacity. A real disabled control keeps its colours, with an opacity.
 - One icon per meaning: lock is "blocked", in the leak card too (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row. A verdict about an old test, or no test, has no icon.
@@ -145,10 +145,10 @@ WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios mea
 | Muted text on page | 5.56 | 7.76 |
 | Muted text on card | 6.07 | 7.04 |
 | Muted text on grey chip | 5.41 | 6.25 |
-| Logo and name of a "Soon" tile, and "Soon", on page | 5.56 | 7.76 |
-| Logo and name of a pressed tile (`--sel`) | 15.57 | 11.17 |
+| Name of a "Soon" tile, and "Soon", on page | 5.56 | 7.76 |
+| Name of a pressed tile (`--sel`) | 15.57 | 11.17 |
 | Edge of a tile under the pointer (`--accent`), on page | 4.74 | 6.86 |
-| Letters of a provider without a logo | 5.83 | 7.43 |
+| Letters of a provider without a logo | 6.74 | 7.56 |
 | Muted text on selected row | 5.31 | 5.62 |
 | Text on the accent (main button) | 5.17 | 6.86 |
 | Link on card | 6.70 | 9.66 |
@@ -171,5 +171,7 @@ WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios mea
 The lowest text contrast found in the browser, on every state of the 6 pages, is 5.17 in light and 4.97 in dark.
 
 Under the threshold on purpose: `--line` on card (1.26 and 1.29) and on page (1.16 and 1.42, the edge of a "Soon" tile), only for decorative lines, and disabled controls, exempt from AA. A disabled switch that is on still has 3.03 and 3.74.
+
+Logos keep the colours of their brands, exempt from AA, and the name is always beside. On white, in both themes: Proton VPN 1.66, Surfshark 2.27, OpenVPN 2.80, NordVPN 3.40, ExpressVPN 4.53, Private Internet Access 4.98, WireGuard 9.61, CyberGhost 1.51 for its disc and 8.60 for the ghost on it. On the dark card without a plate, WireGuard would have 1.75.
 
 To check again: for each colour, `c = v / 255`, linear `c / 12.92` up to 0.03928, else `((c + 0.055) / 1.055) ^ 2.4`; luminance `0.2126 R + 0.7152 G + 0.0722 B`; ratio `(lighter + 0.05) / (darker + 0.05)`.

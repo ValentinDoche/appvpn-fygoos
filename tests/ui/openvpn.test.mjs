@@ -95,7 +95,7 @@ test("the texts of the form are those of COPY.md", () => {
   for (const id of ALL) {
     for (const h of [form(id), form(id, { checking: new AbortController(), files: [ovpn()] }), form(id, { over: true })]) {
       for (const text of words(h).split("|")) {
-        if (text && !["App VPN", "CG", "office-nl.ovpn"].includes(text)) assert.ok(COPY.includes(`| ${text} |`), `"${text}" is not in COPY.md`);
+        if (text && !["App VPN", "office-nl.ovpn"].includes(text)) assert.ok(COPY.includes(`| ${text} |`), `"${text}" is not in COPY.md`);
       }
     }
   }

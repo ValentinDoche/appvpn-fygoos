@@ -18,11 +18,13 @@
 .choice { position: relative; width: 140px; min-height: 140px; padding: 20px 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; line-height: 18px; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
 .choice b { margin-top: var(--g-m); max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
 .choice .mono { width: 40px; height: 40px; border-radius: var(--r-m); font-size: var(--f-m); }
+.choice .mark { border-radius: var(--r-m); }
+:root.dark .choice .mark { padding: 5px; }
 button.choice:hover { border-color: var(--accent); }
 button.choice:active { border-color: var(--accent); background: var(--sel); }
 /* Not a control. No opacity: --muted keeps its contrast. */
 .choice.soon { border-color: var(--line); background: transparent; color: var(--muted); }
-.choice.soon .mono { background: var(--chip); color: var(--muted); }
+.choice.soon .mark { filter: grayscale(1); }
 .choice .when { margin-top: auto; font-size: var(--f-xs); line-height: 16px; }
 /* margin auto, as .providers: a form taller than the window scrolls from its top. */
 .signin { width: 520px; max-width: 100%; margin: auto; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }

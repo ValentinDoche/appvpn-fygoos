@@ -7,7 +7,7 @@
   --up: #C2620F; --ok: #166534; --ok-soft: #E6F4EA; --bad: #B91C1C; --bad-soft: #FDECEC;
   --warn: #8A4B08; --warn-soft: #FDF1DC; --alarm: #B91C1C; --on-alarm: #FFFFFF; --alarm-line: #B91C1C;
   --control: #7F8794; --sel: #EAF0FD; --chip: #F0F2F5; --track: #E9ECF1;
-  --knob: #FFFFFF; --scrim: rgba(10, 12, 16, 0.5); --shadow: 0 16px 48px rgba(0, 0, 0, 0.28); --dialog-line: var(--line);
+  --plate: #F0F2F5; --on-plate: #4B5563; --knob: #FFFFFF; --scrim: rgba(10, 12, 16, 0.5); --shadow: 0 16px 48px rgba(0, 0, 0, 0.28); --dialog-line: var(--line);
   /* Same in both themes. */
   --r-s: 8px; --r-m: 10px; --r-l: 12px; --r-pill: 999px;
   --g-s: 8px; --g-m: 12px; --g-l: 16px; --pad-card: 16px 20px;
@@ -20,7 +20,7 @@
   --up: #F0A35C; --ok: #4ADE80; --ok-soft: rgba(74, 222, 128, 0.14); --bad: #F87171; --bad-soft: rgba(248, 113, 113, 0.14);
   --warn: #F5B95F; --warn-soft: rgba(245, 185, 95, 0.14); --alarm: #B91C1C; --on-alarm: #FFFFFF; --alarm-line: #F87171;
   --control: #6F7787; --sel: rgba(107, 155, 255, 0.14); --chip: #232730; --track: #262A33;
-  --knob: #FFFFFF; --scrim: rgba(0, 0, 0, 0.62); --shadow: 0 16px 48px rgba(0, 0, 0, 0.5); --dialog-line: var(--control);
+  --plate: #FFFFFF; --on-plate: #4B5563; --knob: #FFFFFF; --scrim: rgba(0, 0, 0, 0.62); --shadow: 0 16px 48px rgba(0, 0, 0, 0.5); --dialog-line: var(--control);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -127,7 +127,10 @@ svg { flex-shrink: 0; }
 .notice { display: flex; align-items: center; gap: var(--g-m); padding: 12px 16px; border-radius: var(--r-m); background: var(--bad-soft); color: var(--bad); font-weight: 500; }
 .notice.info { background: var(--chip); color: var(--text); }
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
-.mono { width: 32px; height: 32px; flex-shrink: 0; border-radius: var(--r-s); display: flex; align-items: center; justify-content: center; font-size: var(--f-xs); font-weight: 700; background: var(--accent-soft); color: var(--accent-text); }
+.mono { width: 32px; height: 32px; flex-shrink: 0; border-radius: var(--r-s); display: flex; align-items: center; justify-content: center; font-size: var(--f-xs); font-weight: 700; background: var(--plate); color: var(--on-plate); }
+/* The logos have the colours of their brands, made for a white background: in dark, a white plate of the same size as the letters. */
+.mark { box-sizing: border-box; border-radius: var(--r-s); }
+:root.dark .mark { padding: 4px; background: var(--plate); }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .skel { display: block; height: 14px; border-radius: var(--r-s); background: var(--track); }
@@ -261,11 +264,13 @@ th.group { height: 36px; background: var(--bg); font-size: var(--f-s); font-weig
 .choice { position: relative; width: 140px; min-height: 140px; padding: 20px 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; line-height: 18px; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
 .choice b { margin-top: var(--g-m); max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
 .choice .mono { width: 40px; height: 40px; border-radius: var(--r-m); font-size: var(--f-m); }
+.choice .mark { border-radius: var(--r-m); }
+:root.dark .choice .mark { padding: 5px; }
 button.choice:hover { border-color: var(--accent); }
 button.choice:active { border-color: var(--accent); background: var(--sel); }
 /* Not a control. No opacity: --muted keeps its contrast. */
 .choice.soon { border-color: var(--line); background: transparent; color: var(--muted); }
-.choice.soon .mono { background: var(--chip); color: var(--muted); }
+.choice.soon .mark { filter: grayscale(1); }
 .choice .when { margin-top: auto; font-size: var(--f-xs); line-height: 16px; }
 /* margin auto, as .providers: a form taller than the window scrolls from its top. */
 .signin { width: 520px; max-width: 100%; margin: auto; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
