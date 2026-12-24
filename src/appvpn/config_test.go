@@ -414,13 +414,13 @@ func TestTheLocationGoesWithItsProvider(t *testing.T) {
 		provider string
 		want     Location
 	}{
-		"new token":                         {nord, ProviderNordVPN, Location{"FR", "Paris"}},
+		"new token":                         {nord, ProviderNordVPN, Location{Country: "FR", City: "Paris"}},
 		"another provider":                  {nord, "surfshark", Location{}},
 		"a file":                            {nord, ProviderWireGuard, Location{}},
-		"signed out, same provider":         {nord.withoutCredentials(), ProviderNordVPN, Location{"FR", "Paris"}},
+		"signed out, same provider":         {nord.withoutCredentials(), ProviderNordVPN, Location{Country: "FR", City: "Paris"}},
 		"signed out, another provider":      {nord.withoutCredentials(), "surfshark", Location{}},
 		"signed out twice":                  {nord.withoutCredentials().withoutCredentials(), "surfshark", Location{}},
-		"signed out by 0.4.0":               {out040, ProviderNordVPN, Location{"FR", "Paris"}},
+		"signed out by 0.4.0":               {out040, ProviderNordVPN, Location{Country: "FR", City: "Paris"}},
 		"signed out by 0.4.0, another":      {out040, "surfshark", Location{}},
 		"back to NordVPN":                   {surfshark, ProviderNordVPN, Location{}},
 		"back to NordVPN, after a sign-out": {surfshark.withoutCredentials(), ProviderNordVPN, Location{}},

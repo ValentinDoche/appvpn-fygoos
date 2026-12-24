@@ -138,12 +138,6 @@ func resolverIn(records []string) netip.Addr {
 	return netip.Addr{}
 }
 
-// parseAddr returns an invalid address when s is not one.
-func parseAddr(s string) netip.Addr {
-	a, _ := netip.ParseAddr(s)
-	return a.Unmap()
-}
-
 func addrString(a netip.Addr) string {
 	if !a.IsValid() {
 		return ""

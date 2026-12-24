@@ -100,6 +100,7 @@ type pia struct {
 	latency                  latencyFunc
 	networks                 func() (ownNetworks, error)
 	checkServer              func(netip.Addr) error // the address of a server in the list
+	portPort                 uint16                 // where the servers forward ports
 
 	mu      sync.Mutex // for the fields below, never held during a request
 	token   string
@@ -123,7 +124,7 @@ func newPIA() *pia {
 		tokenURL: piaTokenURL, listURL: piaListURL,
 		web: directClient(nil, "", netip.AddrPort{}), roots: roots, listKey: key.(*rsa.PublicKey),
 		keyTimeout: piaKeyTimeout, spareTimeout: piaSpareTimeout, now: time.Now, latency: connectTime,
-		networks: readOwnNetworks, checkServer: checkHost,
+		networks: readOwnNetworks, checkServer: checkHost, portPort: piaPortPort,
 	}
 }
 
@@ -223,6 +224,7 @@ type piaRegion struct {
 	Country string `json:"country"` // code
 	Geo     bool   `json:"geo"`     // virtual: the servers are somewhere else
 	Offline bool   `json:"offline"`
+	Forward bool   `json:"port_forward"`
 	Servers struct {
 		WG []piaServer `json:"wg"`
 	} `json:"servers"`
@@ -336,8 +338,15 @@ func (l *piaList) name() {
 
 // at returns the regions of a location. Without a city: those that are really
 // in the country and not kept for streaming, when there are some. Without a
-// country: never a virtual one nor one for streaming.
+// country: never a virtual one nor one for streaming. Those that can forward a
+// port, when the location wants it and there are some.
 func (l *piaList) at(loc Location) []piaRegion {
+	if loc.ForwardsPort && loc.City == "" {
+		able := &piaList{regions: l.where(func(r piaRegion) bool { return r.Forward })}
+		if res := able.at(Location{Country: loc.Country}); len(res) > 0 {
+			return res
+		}
+	}
 	if loc.Country == "" {
 		return l.where(func(r piaRegion) bool { return !r.Geo && !r.streaming() })
 	}
@@ -432,11 +441,12 @@ func (p *pia) Countries(ctx context.Context) ([]Country, error) {
 	for _, r := range list.regions {
 		c := byCode[r.Country]
 		if c == nil {
-			c = &Country{Code: r.Country, Name: r.country}
+			c = &Country{Code: r.Country, Name: r.country, NoPort: true}
 			byCode[r.Country] = c
 		}
+		c.NoPort = c.NoPort && !r.Forward
 		if r.city != "" && !r.streaming() {
-			c.Cities = append(c.Cities, City{Name: r.city})
+			c.Cities = append(c.Cities, City{Name: r.city, NoPort: !r.Forward})
 		}
 	}
 	return sortedCountries(byCode), nil
@@ -473,8 +483,12 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 	var servers []TunnelConfig // the endpoint is where the server accepts keys
 	for _, r := range p.nearest(ctx, regions, list.port) {
 		for _, s := range r.Servers.WG {
-			servers = append(servers, TunnelConfig{Server: s.CN, Country: r.country, City: r.city,
-				Endpoint: netip.AddrPortFrom(netip.MustParseAddr(s.IP), list.port)})
+			tc := TunnelConfig{Server: s.CN, Country: r.country, City: r.city,
+				Endpoint: netip.AddrPortFrom(netip.MustParseAddr(s.IP), list.port)}
+			if r.Forward {
+				tc.PortVia = tc.Endpoint.Addr() // unless the server gives its own
+			}
+			servers = append(servers, tc)
 		}
 	}
 	servers = orderCandidates(servers, failed)
@@ -558,6 +572,7 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 		Key    string   `json:"server_key"`
 		Port   uint16   `json:"server_port"`
 		IP     string   `json:"peer_ip"`
+		Via    string   `json:"server_vip"`
 		DNS    []string `json:"dns_servers"`
 	}
 	err = json.Unmarshal(body, &got)
@@ -582,6 +597,9 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 	}
 	if own.reach(addr) {
 		return fail("its address for us", errOwnNetwork)
+	}
+	if via := parseAddr(got.Via); s.PortVia.IsValid() && via.Is4() && checkHost(via) == nil && !own.delivers(via, addr) {
+		s.PortVia = via
 	}
 	s.PrivateKey, s.PeerKey = key.Bytes(), peer
 	s.Endpoint = netip.AddrPortFrom(s.Endpoint.Addr(), got.Port)

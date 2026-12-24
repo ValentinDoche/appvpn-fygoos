@@ -91,3 +91,9 @@ func (n ownNetworks) tunnelDNS(servers []netip.Addr, tunnel netip.Addr) netip.Ad
 func (n ownNetworks) reach(a netip.Addr) bool {
 	return slices.ContainsFunc(n, func(p netip.Prefix) bool { return p.Contains(a) })
 }
+
+// parseAddr returns an invalid address when s is not one.
+func parseAddr(s string) netip.Addr {
+	a, _ := netip.ParseAddr(s)
+	return a.Unmap()
+}
