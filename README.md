@@ -21,7 +21,6 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 - **Port forwarding** (Private Internet Access): turn it on in **Settings** to let other people reach your torrent app through the VPN. The port is open only for the apps you chose. App VPN can also set it in qBittorrent, when its web interface asks the NAS for no password.
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
-- **Port forwarding** (Private Internet Access): turn it on in **Settings** to get a port, which lets people reach a chosen app through the VPN. App VPN can set it in qBittorrent by itself.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
 - **Diagnostics**: download a text file for a bug report from **Settings**; it lists the selected apps and hides your keys and public addresses.
 - **Tunnel reserved to the chosen apps**: nothing else on the NAS can use it.
@@ -98,7 +97,7 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - If the saved settings are damaged beyond repair, App VPN asks you to sign in and to select your apps again. Until then, the apps that used the VPN stay protected, unless the NAS restarted in between.
 - An app being updated, or whose volume is not mounted yet, stays blocked through its last known user.
 - The leak test runs a probe as the app's user, so it follows the app's rules. The leak test asks Google which DNS resolver was used, from the app and also from your home connection, to compare them.
-- Port forwarding asks Private Internet Access for a port through the tunnel, and keeps the same one from server to server. The firewall lets it in only while an app you chose, and no other program, listens on it. Nothing is opened on your home router: App VPN turns off UPnP in qBittorrent when it sets the port.
+- Port forwarding asks Private Internet Access for a port through the tunnel, and keeps the same one from server to server. The firewall lets it in only while an app you chose, and no other program, listens on it. App VPN opens nothing on your home router, and when it sets the port in qBittorrent, it turns off its UPnP, which could.
 - The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for its FygoOS window.
 
 ## Credits
