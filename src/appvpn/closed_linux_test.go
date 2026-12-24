@@ -123,19 +123,34 @@ func TestNetnsWhatTheKernelAnswersForAClosedSocketStaysInTheTunnel(t *testing.T)
 	}
 }
 
+// guard returns what guards the tunnel's address: its rule and its two DROPs.
+func (l lab) guard() string {
+	l.t.Helper()
+	return l.sh("ip -4 rule show priority 5098; iptables -w 5 -t mangle -S APPVPN_SRC | grep DROP || true")
+}
+
 // A VPN file may give any address, even the NAS's own: guarding it would cut the
 // NAS off its network.
 func TestNetnsAnAddressThatTheNASAlreadyHasIsNotGuarded(t *testing.T) {
 	l := newLab(t)
 	l.sh("ip link add appvpn0 type dummy; ip addr add 192.168.1.2/32 dev appvpn0; ip link set appvpn0 up")
 	l.apply(true, "10.2.0.1", appUID)
+	check := func(when string) {
+		t.Helper()
+		if got := l.guard(); got != "" {
+			t.Errorf("%s: guarded:\n%s", when, got)
+		}
+		for _, addr := range []string{"1.1.1.1:80", "192.168.1.1:80"} {
+			l.expect(when, otherUID, "tcp4", addr, "home")
+		}
+		l.expect(when, appUID, "tcp4", "1.1.1.1:80", "blocked")
+	}
 	if err := guardSource(netip.MustParseAddr("192.168.1.2")); err != nil {
 		t.Fatal(err)
 	}
-	for _, addr := range []string{"1.1.1.1:80", "192.168.1.1:80"} {
-		l.expect("the tunnel has the NAS's address", otherUID, "tcp4", addr, "home")
-	}
-	l.expect("the tunnel has the NAS's address", appUID, "tcp4", "1.1.1.1:80", "blocked")
+	check("tunnel set up")
+	l.apply(true, "10.2.0.1", appUID) // every 30 s
+	check("rules applied again")
 }
 
 func TestNetnsTheIPv6BlockHoldsByTheRoutingAloneAndReplacesTheOneOfAnOlderVersion(t *testing.T) {
