@@ -22,7 +22,8 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .choice.soon { border-color: var(--line); background: transparent; color: var(--muted); }
 .choice.soon .mono { background: var(--chip); color: var(--muted); }
 .choice .when { margin-top: auto; font-size: var(--f-xs); line-height: 16px; }
-.signin { width: 520px; max-width: 100%; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
+/* margin auto, as .providers: a form taller than the window scrolls from its top. */
+.signin { width: 520px; max-width: 100%; margin: auto; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
 .signin .head { display: flex; align-items: center; gap: var(--g-m); }
 .square { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--control); border-radius: var(--r-s); background: var(--card); }
 .square:hover { border-color: var(--muted); }
@@ -48,6 +49,11 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .setting b { display: block; }
 /* In a narrow window the buttons go to the next line, rather than cut the name or leave the card. */
 .setcard > .line { flex-wrap: wrap; }
+/* The buttons of the account go there together. */
+.acts { display: flex; flex-wrap: wrap; gap: var(--g-m); }
+.setcard .field > .line { flex-wrap: wrap; }
+.setcard .line > .input { flex: 1 1 160px; }
+.login { display: flex; flex-direction: column; gap: var(--g-m); }
 .who { flex: 1 1 160px; min-width: 0; }
 .who b, .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn.copy { min-width: 144px; }

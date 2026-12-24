@@ -73,6 +73,12 @@ test("every page takes the name of the provider from the state", () => {
   }
 });
 
+test("no page speaks of a token to a user who signed in with a password", () => {
+  const state = readState("signed-in-login"), ui = newUI();
+  for (const id of ["overview", "location", "apps", "settings"]) assert.doesNotMatch(frameHTML(state, ui, id) + mainHTML(state, ui, id), /token/i, id);
+  assert.doesNotMatch(dialogHTML(signOutDialog(state)), /token/i);
+});
+
 test("before the first state the window shows a skeleton", () => {
   const ui = newUI();
   checkHTML(frameHTML(null, ui, null) + mainHTML(null, ui, null), "loading");

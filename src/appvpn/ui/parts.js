@@ -93,6 +93,74 @@ const TOKEN_HELP = { nordvpn: "Where to find it: Nord Account › NordVPN › Se
 // tokenHelp is "" for a provider without one.
 export function tokenHelp(id) { return Object.hasOwn(TOKEN_HELP, id) ? TOKEN_HELP[id] : ""; }
 
+// The same for a username.
+const USERNAME_HELP = { pia: "It looks like p1234567, not your email address. Where to find it: the welcome email from Private Internet Access." };
+export function usernameHelp(id) { return Object.hasOwn(USERNAME_HELP, id) ? USERNAME_HELP[id] : ""; }
+
+// The words that depend on what the user signed in with (account.sign). A file
+// has its own, see isFile.
+const SIGN_WORDS = {
+  token: {
+    saved: ({ tokenEnd }) => tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
+    update: "Update token", deleted: "Your token is deleted from the NAS",
+    kept: "Your current token is still in use.", checking: "Checking the new token"
+  },
+  login: {
+    // 0.5.0 drops both when it saves the settings: none after going back to it.
+    saved: ({ username }) => username ? "Signed in as " + username : "Username and password missing",
+    update: "Update password", deleted: "Your username and password are deleted from the NAS",
+    kept: "Your current password is still in use.", checking: "Checking your username and password"
+  }
+};
+
+// signKind is guessed for a state of 0.5.0, which has no account.sign.
+export function signKind(state) { return state.account?.sign || (isFile(state) ? "file" : "token"); }
+
+// signWords is undefined for a file, and for a kind that this window has no
+// form for: nothing can be updated then.
+export function signWords(state) {
+  const kind = signKind(state);
+  return !isFile(state) && Object.hasOwn(SIGN_WORDS, kind) ? SIGN_WORDS[kind] : undefined;
+}
+
+// ---------- Fields of a token or a login ----------
+
+// secretInput is a field whose id is also its data-key and its data-action.
+// value is for what the state has, never for what is typed. No name: a form sent
+// by the browser itself would have nothing to put in the address.
+// describedBy: ids. more: HTML of other attributes.
+export function secretInput({ id, type = "password", autocomplete = "off", describedBy = [], invalid = false, checking = false, value = "", grow = false, more = "" }) {
+  const ids = describedBy.filter(Boolean).join(" ");
+  return `<input class="input${grow ? " grow" : ""}" id="${id}" type="${type}" autocomplete="${autocomplete}" spellcheck="false"` +
+    `${type === "text" ? ' autocapitalize="none" autocorrect="off"' : ""} data-action="${id}" data-key="${id}"${more}` +
+    `${value ? ` value="${esc(value)}"` : ""}${ids ? ` aria-describedby="${ids}"` : ""}${invalid ? ' aria-invalid="true"' : ""}${checking ? " readonly" : ""}>`;
+}
+
+// loginInputs are the fields of a username and a password. at is the one that
+// error is about: "username", "password", "both" (the provider does not say
+// which) or "" for neither. An error about the username alone goes under it, any
+// other under the password.
+// new-password, not current-password: the window has the address of FygoOS, and a
+// browser would fill in the password of the NAS.
+export function loginInputs({ username, password, error, at, checking, usernameHelp = "", passwordHelp = "" }) {
+  const alone = at === "username", both = at === "both";
+  return [
+    secretInput({ type: "text", ...username, checking, invalid: alone || both,
+      describedBy: [error && alone && username.id + "-error", error && both && password.id + "-error", usernameHelp && username.id + "-help"] }),
+    secretInput({ autocomplete: "new-password", ...password, checking, invalid: at === "password" || both,
+      describedBy: [error && !alone && password.id + "-error", passwordHelp && password.id + "-help"] })
+  ];
+}
+
+// readLogin is what to send, or what is missing. A space may be part of a
+// password: it is never trimmed.
+export function readLogin(typedName, password) {
+  const username = typedName.trim();
+  if (!username) return { error: "Enter your username.", at: "username" };
+  if (!password) return { error: "Enter your password.", at: "password" };
+  return { body: { username, password } };
+}
+
 // ---------- Status ----------
 
 // The protection word comes from the server, never from here (design/COPY.md, 2).
@@ -190,7 +258,10 @@ function leakFound({ status: { state }, leak, ipv6Blocked }) {
 // without more to say.
 function whyDown(state, ui) {
   const { code, error } = state.status, where = chosenPlace(state, ui);
-  if (code === "bad_credentials") return { text: error, action: bannerLink("settings", "Update token") };
+  if (code === "bad_credentials") {
+    const words = signWords(state);
+    return { text: error, action: words ? bannerLink("settings", words.update) : "" };
+  }
   if (code === "no_server" && state.country) {
     return { text: where ? `No server is available in ${where}. Choose another location.` : error, action: bannerLink("location", "Change location") };
   }

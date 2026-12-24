@@ -15,6 +15,10 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 const COUNTRIES = [["FR", "France", ["Paris", "Marseille"]], ["DE", "Germany", ["Berlin", "Frankfurt"]], ["JP", "Japan", ["Tokyo"]]]
   .map(([code, name, cities]) => ({ code, name, servers: 40, cities: cities.map((c) => ({ name: c, servers: 20 })) }));
 
+// As the list of Private Internet Access: no count, and a mark in the name of a virtual location.
+const UNCOUNTED = [["DZ", "Algeria (virtual)", []], ["FR", "France", ["Streaming Optimized"]], ["US", "United States", ["Alabama (virtual)", "Chicago", "Streaming Optimized"]]]
+  .map(([code, name, cities]) => ({ code, name, servers: 0, cities: cities.map((c) => ({ name: c, servers: 0 })) }));
+
 let current = "connected", fail = "";
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -36,7 +40,7 @@ createServer(async (req, res) => {
     if (current === "down") return req.socket.destroy();
     if (current === "forbidden") return send(403, { error: "Open App VPN from the FygoOS desktop, as an admin.", code: "not_admin" });
     if (current === "slow") await wait(12000);
-    if (path === "api/countries") return send(200, COUNTRIES);
+    if (path === "api/countries") return send(200, readState(current).provider === "pia" ? UNCOUNTED : COUNTRIES);
     if (req.method === "POST") {
       await wait(400);
       if (fail) return send(400, { error: "The change failed (" + fail + ").", code: fail });

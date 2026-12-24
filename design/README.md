@@ -21,12 +21,12 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 
 ## Pages and states
 
-- `signin.html`: `provider`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`
+- `signin.html`: `provider`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `pia-empty`, `pia-error-username`, `pia-checking`, `pia-rejected`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`
 - `overview.html`: `connected`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`
 - `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`
 - `apps.html`: `default`, `down-blocked`, `down-exposed`, `empty`, `with-docker`, `choose-again`
-- `settings.html`: `default`, `wireguard`, `update-token`, `update-token-rejected`, `kill-switch-off`, `copied`
-- `dialogs.html`: `sign-out`, `sign-out-file`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
+- `settings.html`: `default`, `wireguard`, `update-token`, `update-token-rejected`, `login`, `update-password`, `update-password-rejected`, `kill-switch-off`, `copied`
+- `dialogs.html`: `sign-out`, `sign-out-login`, `sign-out-file`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
 
 `not-admin` replaces the whole window, whatever the page.
 

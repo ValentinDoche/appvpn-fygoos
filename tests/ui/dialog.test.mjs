@@ -29,6 +29,18 @@ test("sign-out-file", () => {
   assert.equal(show(signOutDialog(withApps("wireguard"))), "Remove your WireGuard file? You are signed out and the file is deleted from the NAS. [Sign out]");
 });
 
+test("sign-out-login", () => {
+  assert.equal(show(signOutDialog(readState("signed-in-login"))),
+    "Sign out of Private Internet Access? Your username and password are deleted from the NAS and 3 apps will use your home connection. [Sign out]");
+  assert.equal(show(signOutDialog(withApps("signed-in-login"))), "Sign out of Private Internet Access? Your username and password are deleted from the NAS. [Sign out]");
+});
+
+test("sign-out of a kind this window does not know says nothing of what is deleted", () => {
+  const state = { ...readState("connected"), account: { sign: "key" } };
+  assert.equal(show(signOutDialog(state)), "Sign out of NordVPN? You are signed out and 3 apps will use your home connection. [Sign out]");
+  assert.equal(show(signOutDialog({ ...state, apps: [] })), "Sign out of NordVPN? You are signed out. [Sign out]");
+});
+
 test("kill-switch-off lists 3 names at most", () => {
   const five = ["A", "B", "C", "D", "E"].map((t) => app(t));
   assert.equal(show(killSwitchOffDialog(withApps("connected", ...five))),
