@@ -246,6 +246,13 @@ test("long names are cut, with the whole name in a title", () => {
   assert.ok(show("leak-passed", { leak: { app } }).raw.leak.includes(`<span class="cut" title="${app}">Tested with ${app}</span>`));
 });
 
+test("refused login", () => {
+  const status = { state: "error", code: "bad_credentials", error: "Refused." }, change = { protection: "blocked", status };
+  assert.equal(show("signed-in-login", change).banner, "Apps blocked Refused. Update password");
+  assert.equal(show("signed-in-login", { ...change, account: { sign: "key" } }).banner, "Apps blocked Refused.");
+  assert.ok(!show("signed-in-login").html.includes("p1234567"));
+});
+
 test("the token end is not on this page, and the server never in the banner", () => {
   for (const name of stateNames.filter((n) => n !== "signed-out" && readState(n).signedIn)) {
     const v = show(name), { account, status } = readState(name);

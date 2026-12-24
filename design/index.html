@@ -22,11 +22,11 @@
 <body>
 <main>
   <h1>App VPN 0.4.0 mockups</h1>
-  <p class="intro muted">6 pages, 54 states, each in light and dark. A link opens the state in light; "Dark" opens it in dark.</p>
+  <p class="intro muted">6 pages, 62 states, each in light and dark. A link opens the state in light; "Dark" opens it in dark.</p>
   <div class="pages">
   <section class="card page">
     <h2><a href="signin.html">Sign in</a></h2>
-    <p class="muted">Choose a provider, then paste a token or choose a file.</p>
+    <p class="muted">Choose a provider, then sign in or choose a file.</p>
     <ul>
       <li><a class="link" href="signin.html#state=provider">1. Provider</a><a class="link dk" href="signin.html#state=provider&amp;theme=dark" aria-label="1. Provider, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=not-admin">Not an admin</a><a class="link dk" href="signin.html#state=not-admin&amp;theme=dark" aria-label="Not an admin, dark theme">Dark</a></li>
@@ -35,6 +35,10 @@
       <li><a class="link" href="signin.html#state=nord-checking">NordVPN: checking</a><a class="link dk" href="signin.html#state=nord-checking&amp;theme=dark" aria-label="NordVPN: checking, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=nord-rejected">NordVPN: rejected</a><a class="link dk" href="signin.html#state=nord-rejected&amp;theme=dark" aria-label="NordVPN: rejected, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=nord-unreachable">NordVPN: unreachable</a><a class="link dk" href="signin.html#state=nord-unreachable&amp;theme=dark" aria-label="NordVPN: unreachable, dark theme">Dark</a></li>
+      <li><a class="link" href="signin.html#state=pia-empty">PIA: empty</a><a class="link dk" href="signin.html#state=pia-empty&amp;theme=dark" aria-label="PIA: empty, dark theme">Dark</a></li>
+      <li><a class="link" href="signin.html#state=pia-error-username">PIA: no username</a><a class="link dk" href="signin.html#state=pia-error-username&amp;theme=dark" aria-label="PIA: no username, dark theme">Dark</a></li>
+      <li><a class="link" href="signin.html#state=pia-checking">PIA: checking</a><a class="link dk" href="signin.html#state=pia-checking&amp;theme=dark" aria-label="PIA: checking, dark theme">Dark</a></li>
+      <li><a class="link" href="signin.html#state=pia-rejected">PIA: rejected</a><a class="link dk" href="signin.html#state=pia-rejected&amp;theme=dark" aria-label="PIA: rejected, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=wg-empty">WireGuard: empty</a><a class="link dk" href="signin.html#state=wg-empty&amp;theme=dark" aria-label="WireGuard: empty, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=wg-error-empty">WireGuard: no file</a><a class="link dk" href="signin.html#state=wg-error-empty&amp;theme=dark" aria-label="WireGuard: no file, dark theme">Dark</a></li>
       <li><a class="link" href="signin.html#state=wg-drag-over">WireGuard: drag over</a><a class="link dk" href="signin.html#state=wg-drag-over&amp;theme=dark" aria-label="WireGuard: drag over, dark theme">Dark</a></li>
@@ -99,6 +103,9 @@
       <li><a class="link" href="settings.html#state=wireguard">WireGuard</a><a class="link dk" href="settings.html#state=wireguard&amp;theme=dark" aria-label="WireGuard, dark theme">Dark</a></li>
       <li><a class="link" href="settings.html#state=update-token">Update token</a><a class="link dk" href="settings.html#state=update-token&amp;theme=dark" aria-label="Update token, dark theme">Dark</a></li>
       <li><a class="link" href="settings.html#state=update-token-rejected">Token rejected</a><a class="link dk" href="settings.html#state=update-token-rejected&amp;theme=dark" aria-label="Token rejected, dark theme">Dark</a></li>
+      <li><a class="link" href="settings.html#state=login">Login</a><a class="link dk" href="settings.html#state=login&amp;theme=dark" aria-label="Login, dark theme">Dark</a></li>
+      <li><a class="link" href="settings.html#state=update-password">Update password</a><a class="link dk" href="settings.html#state=update-password&amp;theme=dark" aria-label="Update password, dark theme">Dark</a></li>
+      <li><a class="link" href="settings.html#state=update-password-rejected">Password rejected</a><a class="link dk" href="settings.html#state=update-password-rejected&amp;theme=dark" aria-label="Password rejected, dark theme">Dark</a></li>
       <li><a class="link" href="settings.html#state=kill-switch-off">Kill switch off</a><a class="link dk" href="settings.html#state=kill-switch-off&amp;theme=dark" aria-label="Kill switch off, dark theme">Dark</a></li>
       <li><a class="link" href="settings.html#state=copied">Copied</a><a class="link dk" href="settings.html#state=copied&amp;theme=dark" aria-label="Copied, dark theme">Dark</a></li>
     </ul>
@@ -108,6 +115,7 @@
     <p class="muted">Confirmations for actions that are hard to undo.</p>
     <ul>
       <li><a class="link" href="dialogs.html#state=sign-out">Sign out</a><a class="link dk" href="dialogs.html#state=sign-out&amp;theme=dark" aria-label="Sign out, dark theme">Dark</a></li>
+      <li><a class="link" href="dialogs.html#state=sign-out-login">Sign out (login)</a><a class="link dk" href="dialogs.html#state=sign-out-login&amp;theme=dark" aria-label="Sign out (login), dark theme">Dark</a></li>
       <li><a class="link" href="dialogs.html#state=sign-out-file">Sign out (file)</a><a class="link dk" href="dialogs.html#state=sign-out-file&amp;theme=dark" aria-label="Sign out (file), dark theme">Dark</a></li>
       <li><a class="link" href="dialogs.html#state=kill-switch-off">Kill switch off</a><a class="link dk" href="dialogs.html#state=kill-switch-off&amp;theme=dark" aria-label="Kill switch off, dark theme">Dark</a></li>
       <li><a class="link" href="dialogs.html#state=kill-switch-off-while-down">Kill switch off, VPN down</a><a class="link dk" href="dialogs.html#state=kill-switch-off-while-down&amp;theme=dark" aria-label="Kill switch off, VPN down, dark theme">Dark</a></li>

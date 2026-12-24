@@ -109,14 +109,21 @@ function countryRow(value, code, name, note, checked) {
     `<span class="muted small">${esc(note)}</span>${checked ? icon("tick", 16) : ""}`);
 }
 
+// serversNote is "" when the provider does not count its servers (0).
+const serversNote = (servers) => servers > 0 ? count(servers, "server") : "";
+
+// citiesNote names the city of a country that has only one, when all its servers
+// are there: without a count, there may be others outside this city.
+function citiesNote(cities) {
+  if (cities.length === 1) return cities[0].servers > 0 ? cities[0].name : "";
+  return cities.length ? count(cities.length, "city", "cities") : "";
+}
+
 // countryList: the regions keep the search field out of the refreshes.
 function countryList(state, ui) {
   const u = ui.location, q = u.search.trim().toLowerCase(), now = chosen(state, ui).country;
   const found = u.countries.filter((c) => c.name.toLowerCase().includes(q));
-  const rows = found.map((c) => {
-    const cities = c.cities || [];
-    return countryRow(c.code, esc(c.code), c.name, cities.length === 1 ? cities[0].name : cities.length ? count(cities.length, "city", "cities") : "", c.code === now);
-  }).join("");
+  const rows = found.map((c) => countryRow(c.code, esc(c.code), c.name, citiesNote(c.cities || []), c.code === now)).join("");
   const list = found.length
     ? `<div class="list" role="radiogroup" aria-label="Country" data-region="countries">${q ? "" : countryRow("", icon("globe", 16), "Any country", "Recommended server", now === "")}${rows}</div>`
     : '<div class="empty" data-region="countries"><b data-live="polite">No country found</b><p class="muted">Check the spelling, or clear the search to see all countries.</p>' +
@@ -133,7 +140,7 @@ function cityList(state, ui) {
   const list = now.country === "" ? '<p class="muted">Choose a country to see its cities.</p><div class="grow"></div>'
     : `<p class="place">${esc(now.name)}</p><div class="options" role="radiogroup" aria-label="City in ${esc(now.name)}" data-scroll="cities">` +
       option("", "Recommended server", "Any city") +
-      now.cities.map((c) => option(c.name, c.name, count(c.servers, "server"), isHere(c.name) ? '<span class="chip now">Current</span>' : "")).join("") + "</div>";
+      now.cities.map((c) => option(c.name, c.name, serversNote(c.servers), isHere(c.name) ? '<span class="chip now">Current</span>' : "")).join("") + "</div>";
   const target = now.country === "" ? "the recommended server" : place({ country: now.name, city: now.city });
   return list + `<p class="muted small">${state.killSwitch ? "Your apps have no internet access while the VPN changes location."
     : "Your apps may use your home connection while the VPN changes location."}</p>` +

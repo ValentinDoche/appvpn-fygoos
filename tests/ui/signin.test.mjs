@@ -10,10 +10,12 @@ import { readState } from "./states.mjs";
 
 const TOKEN = "mock-token-not-a-real-one-0000", CONF = "[Interface]\nPrivateKey = mock-key\n";
 const confFile = (size) => new File([size ? "x".repeat(size) : CONF], "office-fr.conf");
-const { providers } = readState("signed-out"), known = (id) => providers.find((p) => p.id === id);
+const LOGIN = { username: "p7654321", password: "  mock pass&word+é " };
+const { providers } = readState("signed-out-login"), known = (id) => providers.find((p) => p.id === id);
 const html = (my, list = providers) => signin.render({ providers: list }, { signin: { ...signin.init(), ...my } });
 const words = (h) => h.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|");
 const nord = (my) => html({ provider: known("nordvpn"), ...my });
+const pia = (my) => html({ provider: known("pia"), ...my });
 const wg = (my) => html({ provider: known("wireguard"), ...my });
 const tag = (h, id) => h.match(new RegExp(`<input[^>]* id="${id}"[^>]*>`))[0];
 
@@ -22,7 +24,7 @@ const names = (h) => tiles(h).map((tile) => tile.match(/<b>(.*?)<\/b>/)[1]);
 
 test("provider: a logo and a name by tile, and no sentence", () => {
   const h = html({});
-  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|NordVPN\|WireGuard file\|Proton VPN\|, not available yet\|Soon\|Surfshark\|, not available yet\|Soon\|Private Internet Access\|, not available yet\|Soon\|$/);
+  assert.match(words(h), /\|Step 1 of 2: provider\|Choose your VPN provider\|NordVPN\|Private Internet Access\|WireGuard file\|Proton VPN\|, not available yet\|Soon\|Surfshark\|, not available yet\|Soon\|$/);
   assert.match(h, /<h1 id="providers-title">.*<ul class="choices" role="list" aria-labelledby="providers-title">/);
   tiles(h).forEach((tile, i) => assert.ok(tile.includes(mark(providers[i].id, 40) + "<b>"), providers[i].id));
 });
@@ -35,12 +37,12 @@ test("the tiles are those of the state, in its order", () => {
 
 test("only a usable provider is a control", () => {
   const all = tiles(html({}));
-  assert.deepEqual(all.map((tile) => tile.startsWith("<button")), [true, true, false, false, false]);
-  for (const tile of all.slice(0, 2)) {
+  assert.deepEqual(all.map((tile) => tile.startsWith("<button")), [true, true, true, false, false]);
+  for (const tile of all.slice(0, 3)) {
     assert.match(tile, /^<button type="button" class="choice" data-action="provider" data-id="(\w+)" data-key="provider-\1">.*<\/button>$/);
     assert.doesNotMatch(tile, /Soon|not available/);
   }
-  for (const tile of all.slice(2)) {
+  for (const tile of all.slice(3)) {
     assert.match(tile, /^<div class="choice soon">.*<\/b><span class="sr">, not available yet<\/span><span class="when" aria-hidden="true">Soon<\/span><\/div>$/);
     assert.doesNotMatch(tile, /<button|<a |<input|disabled|tabindex|data-action|data-key|title=/);
   }
@@ -50,8 +52,13 @@ test("a provider that is soon is no control, even with a form for it", () => {
   assert.match(tiles(html({}, [{ ...known("nordvpn"), soon: true }]))[0], /^<div class="choice soon">/);
 });
 
+test("the sign-in page of 0.5.0, where Private Internet Access is soon, still renders", () => {
+  const list = [known("nordvpn"), known("wireguard"), { ...known("pia"), soon: true }];
+  assert.deepEqual(tiles(html({}, list)).map((tile) => tile.startsWith("<button")), [true, true, false]);
+});
+
 test("a provider the window has no form for is shown as not available", () => {
-  for (const sign of ["key", "login", "constructor", undefined]) {
+  for (const sign of ["key", "constructor", undefined]) {
     const [tile] = tiles(html({}, [{ id: "protonvpn", name: "Proton VPN", sign }]));
     assert.match(tile, /^<div class="choice soon">.*not available yet/, sign);
   }
@@ -118,6 +125,46 @@ test("nord-unreachable: a notice and a button, no promise to try again", () => {
   assert.doesNotMatch(h, /aria-invalid|Trying again|data-until/);
 });
 
+test("pia-empty: both fields have a label and a help, and the browser fills in nothing", () => {
+  const h = pia();
+  assert.match(words(h), /\|Step 2 of 2: sign in\|Private Internet Access\|Username\|It looks like p1234567, not your email address\. Where to find it: the welcome email from Private Internet Access\.\|Password\|App VPN saves it on your NAS, to connect again by itself\. It also opens your Private Internet Access account\.\|Sign in\|$/);
+  assert.match(tag(h, "username"), /type="text" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off".* aria-describedby="username-help"/);
+  assert.match(tag(h, "password"), /type="password" autocomplete="new-password" spellcheck="false".* aria-describedby="password-help"/);
+  for (const id of ["username", "password"]) assert.match(h, new RegExp("<label for=\"" + id + "\">.*id=\"" + id + "-help\""));
+  assert.doesNotMatch(h, / name=| value=|aria-invalid|readonly|disabled/);
+  assert.doesNotMatch(nord(), / name=| value=/);
+});
+
+test("a login of another provider names it, and has no help for its username", () => {
+  const h = html({ provider: { id: "other", name: "<i>Other", sign: "login" } });
+  assert.doesNotMatch(tag(h, "username"), /aria-describedby/);
+  assert.match(h, /It also opens your &lt;i&gt;Other account\./);
+  assert.doesNotMatch(h, /<i>|p1234567/);
+});
+
+test("pia-error-username and pia-rejected: the error is under one field, linked to the ones it is about", () => {
+  const missing = pia({ error: "Enter your username.", at: "username" });
+  assert.match(tag(missing, "username"), /aria-describedby="username-error username-help" aria-invalid="true"/);
+  assert.match(tag(missing, "password"), /aria-describedby="password-help">/);
+  assert.match(words(missing), /\|Username\|Enter your username\.\|It looks/);
+
+  const empty = pia({ error: "Enter your password.", at: "password" });
+  assert.match(tag(empty, "username"), /aria-describedby="username-help">/);
+  assert.match(tag(empty, "password"), /aria-describedby="password-error password-help" aria-invalid="true"/);
+
+  const refused = pia({ error: "No.", at: "both" });
+  assert.match(tag(refused, "username"), /aria-describedby="password-error username-help" aria-invalid="true"/);
+  assert.match(tag(refused, "password"), /aria-describedby="password-error password-help" aria-invalid="true"/);
+  assert.match(words(refused), /\|Password\|No\.\|App VPN saves/);
+  assert.equal(refused.match(/class="error"/g).length, 1);
+});
+
+test("pia-checking: both fields are read-only", () => {
+  const h = pia({ checking: new AbortController() });
+  for (const id of ["username", "password"]) assert.match(tag(h, id), / readonly>/);
+  assert.match(words(h), /\|Checking…\|$/);
+});
+
 test("wg-empty and wg-error-empty: the input is reachable by keyboard", () => {
   assert.match(words(wg()), /\|Step 2 of 2: file\|WireGuard file\|Drop a \.conf file here\|Choose file\|Your VPN provider gives you this file\. It stays on your NAS\.\|Use this file\|$/);
   assert.match(tag(wg(), "file"), /class="sr".*aria-describedby="file-help"/);
@@ -145,16 +192,21 @@ test("the name of a file is escaped", () => {
 
 // ---------- Actions ----------
 
-let field, focused, sent, answer, ctx;
+let field, fields, focused, sent, answer, ctx;
 beforeEach(() => {
-  [field, focused, sent] = [{ value: "" }, [], []];
+  [fields, focused, sent] = [{}, [], []];
+  for (const key of ["token", "username", "password"]) fields[key] = { value: "" };
+  field = fields.token;
   answer = () => Promise.resolve(readState("connected"));
   globalThis.document = {
     hasFocus: () => true,
-    querySelector: (s) => Object.assign(s.includes("token") ? field : {}, { focus: () => focused.push(s.match(/"(.*)"/)[1]) })
+    querySelector(s) {
+      const key = s.match(/"(.*)"/)[1];
+      return Object.assign(fields[key] || {}, { focus: () => focused.push(key) });
+    }
   };
   ctx = {
-    state: readState("signed-out"), ui: { signin: signin.init() }, pages: [], shown: "", refreshed: 0,
+    state: readState("signed-out-login"), ui: { signin: signin.init() }, pages: [], shown: "", refreshed: 0,
     render() { this.shown += signin.render(this.state, this.ui); },
     async refresh() { this.refreshed++; },
     go(id) { this.pages.push(id); },
@@ -185,7 +237,7 @@ test("the field has the focus when its step opens and after an error", async () 
 });
 
 test("a tile that is not usable, or not there, opens nothing", () => {
-  ctx.state.providers.push({ id: "later", name: "Later", sign: "login" });
+  ctx.state.providers.push({ id: "later", name: "Later", sign: "key" });
   for (const id of ["protonvpn", "later", "unknown"]) pick(id);
   assert.equal(ctx.ui.signin.provider, null);
   assert.deepEqual([focused, ctx.shown], [[], ""]);
@@ -261,6 +313,85 @@ test("Back clears the token and drops the request", async () => {
   assert.deepEqual(ctx.ui.signin, signin.init());
   assert.deepEqual(ctx.pages, []);
   assert.equal(ctx.refreshed, 1);
+});
+
+// typed says whether what was typed is anywhere but in its field, in any form.
+const typed = () => {
+  const all = ctx.shown + JSON.stringify(ctx.ui);
+  return all.includes(LOGIN.username) || /mock pass/.test(all);
+};
+function typeLogin({ username, password }) {
+  fields.username.value = username;
+  fields.password.value = password;
+}
+
+test("a login is sent with the password as typed, cleared, and never in ui nor in the HTML", async () => {
+  pick("pia");
+  assert.deepEqual(focused, ["username"]);
+  typeLogin({ ...LOGIN, username: " " + LOGIN.username + "\n" });
+  const done = submit();
+  submit(); // a second Enter
+  assert.ok(!typed());
+  await done;
+  assert.deepEqual(sent, [["signin", { provider: "pia", ...LOGIN }]]);
+  assert.deepEqual([fields.username.value, fields.password.value], ["", ""]);
+  assert.deepEqual(ctx.pages, ["overview"]);
+  assert.ok(!typed());
+});
+
+test("a login needs both fields, and says which one is missing", async () => {
+  const cases = [["", "", "username"], ["  ", "secret", "username"], ["p1", "", "password"]];
+  for (const [username, password, missing] of cases) {
+    pick("pia");
+    typeLogin({ username, password });
+    await submit();
+    assert.equal(ctx.ui.signin.error, "Enter your " + missing + ".");
+    assert.equal(ctx.ui.signin.at, missing);
+    assert.equal(focused.at(-1), missing);
+  }
+  assert.deepEqual(sent, []);
+});
+
+test("a refused login marks both fields, keeps what is typed out of the page, and typing clears it", async () => {
+  for (const key of ["username", "password"]) {
+    pick("pia");
+    typeLogin(LOGIN);
+    refuse("Refused.", "bad_credentials");
+    await submit();
+    assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.at, ctx.ui.signin.notice], ["Refused.", "both", ""]);
+    assert.equal(focused.at(-1), "password");
+    assert.deepEqual([fields.username.value, fields.password.value], [LOGIN.username, LOGIN.password]);
+    assert.ok(!typed());
+    signin.on.input[key](fields[key], ctx);
+    assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.at], ["", ""]);
+  }
+});
+
+test("a failure that is not about the login is a notice, and marks no field", async () => {
+  for (const code of ["provider_down", "rate_limited", "", undefined]) {
+    pick("pia");
+    typeLogin(LOGIN);
+    refuse("The subscription has expired.", code);
+    ctx.shown = "";
+    await submit();
+    assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.at, ctx.ui.signin.notice], ["", "", "The subscription has expired."]);
+    assert.doesNotMatch(ctx.shown, /aria-invalid/);
+    assert.match(words(ctx.shown), /\|Try again\|$/);
+    assert.equal(focused.at(-1), "password");
+    assert.ok(!typed());
+  }
+});
+
+test("Back clears both fields of a login and drops the request", async () => {
+  pick("pia");
+  typeLogin(LOGIN);
+  answer = () => new Promise(() => {});
+  const done = submit();
+  signin.on.click.back({}, ctx);
+  await done;
+  assert.deepEqual([fields.username.value, fields.password.value], ["", ""]);
+  assert.deepEqual(ctx.ui.signin, signin.init());
+  assert.deepEqual(ctx.pages, []);
 });
 
 test("the file is sent with its name, and its content is not kept", async () => {

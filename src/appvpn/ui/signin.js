@@ -1,24 +1,39 @@
-// Sign in: the provider, then its token or file.
+// Sign in: the provider, then its token, its username and password, or a file.
 //
-// The token is only in its field, and the content of the file is read for the
-// request alone: neither is ever in ui nor in the HTML.
+// What is typed is only in its field, and the content of the file is read for
+// the request alone: neither is ever in ui nor in the HTML.
 import { FILE_TOO_LARGE, MAX_FILE, readFile } from "./dialog.js";
-import { brand, esc, fieldError, icon, logo, notice, retryButton, tokenHelp } from "./parts.js";
+import { brand, esc, fieldError, icon, loginInputs, logo, notice, readLogin, retryButton, secretInput, tokenHelp, usernameHelp } from "./parts.js";
 import { focusLater } from "./render.js";
 
 // FORMS is step 2, by what the provider asks for (sign). The providers are in
-// the state.
+// the state. typed: the fields to clear. focus: the field to go to. read: what
+// to send, or { error, at } when something is missing.
 const FORMS = {
-  token: { step: "sign in", field: tokenField, key: "token", submit: "Sign in", empty: "Paste your access token." },
-  file: { step: "file", field: fileField, key: "file", submit: "Use this file", empty: "Choose a WireGuard file." }
+  token: {
+    step: "sign in", fields: tokenField, submit: "Sign in", typed: ["token"], focus: () => "token",
+    read() {
+      const token = control("token").value.trim();
+      return token ? { body: { token } } : { error: "Paste your access token." };
+    }
+  },
+  login: {
+    step: "sign in", fields: loginFields, submit: "Sign in", typed: ["username", "password"],
+    focus: (my) => my.at === "username" || !my.error && !my.notice ? "username" : "password",
+    read: () => readLogin(control("username").value, control("password").value)
+  },
+  file: {
+    step: "file", fields: fileField, submit: "Use this file", typed: [], focus: () => "file",
+    read: (my) => my.file ? { body: {} } : { error: "Choose a WireGuard file." }
+  }
 };
 
 // usable: one that asks for something this window has no form for is shown as
 // the ones to come.
 const usable = (p) => !p.soon && Object.hasOwn(FORMS, p.sign);
 
-// Errors about the token or the file itself: shown under the field. The others
-// are not its fault: a notice, and "Try again".
+// Errors about what was typed or the file itself: shown under the field. The
+// others are not its fault: a notice, and "Try again".
 const FIELD_ERRORS = ["bad_credentials", "invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
 
 // tile: only a usable provider is a control. role="list" is for Safari, which
@@ -41,34 +56,38 @@ function providerStep(state, ui) {
       : notice("App VPN did not understand this request. Reload the window, then try again.", { action: ui.stale ? "" : retryButton }) + "</div>");
 }
 
-// describe links a field to its help, if any, and its error.
-function describe(id, my, help) {
-  const ids = [my.error && id + "-error", help && id + "-help"].filter(Boolean).join(" ");
-  return (ids ? `aria-describedby="${ids}"` : "") + (my.error ? ' aria-invalid="true"' : "");
-}
-
-function under(id, my, help) {
-  return `<div class="alerts in" data-region="error">${fieldError(id + "-error", my.error)}</div>${help ? `<p class="help" id="${id}-help">${help}</p>` : ""}`;
+// field is a control with its error and its help, if any, under it.
+function field(id, html, error, help) {
+  return `<div class="field">${html}<div class="alerts in" data-region="${id}-error">${fieldError(id + "-error", error)}</div>` +
+    `${help ? `<p class="help" id="${id}-help">${help}</p>` : ""}</div>`;
 }
 
 // The input is a region: an error changes its attributes, not what is typed.
+const region = (id) => ({ id, more: ` data-region="${id}"` });
+
 function tokenField(my) {
   const help = tokenHelp(my.provider.id);
-  return '<label for="token">Access token</label>' +
-    '<input class="input" id="token" type="password" autocomplete="off" spellcheck="false" data-action="token" data-key="token" data-region="token" ' +
-    `${describe("token", my, help)}${my.checking ? " readonly" : ""}>` +
-    under("token", my, help);
+  return field("token", '<label for="token">Access token</label>' +
+    secretInput({ ...region("token"), describedBy: [my.error && "token-error", help && "token-help"], invalid: !!my.error, checking: !!my.checking }), my.error, help);
+}
+
+function loginFields(my) {
+  const { id, name } = my.provider, { error, at } = my, alone = at === "username", help = usernameHelp(id);
+  const passwordHelp = `App VPN saves it on your NAS, to connect again by itself. It also opens your ${esc(name)} account.`;
+  const [username, password] = loginInputs({ username: region("username"), password: region("password"),
+    error, at, checking: !!my.checking, usernameHelp: help, passwordHelp });
+  return field("username", '<label for="username">Username</label>' + username, alone ? error : "", help) +
+    field("password", '<label for="password">Password</label>' + password, alone ? "" : error, passwordHelp);
 }
 
 function fileField(my) {
   const over = my.over && !my.checking, help = "Your VPN provider gives you this file. It stays on your NAS.";
-  const input = `<input type="file" class="sr" id="file" accept=".conf,text/plain" data-action="file" data-key="file" ${describe("file", my, help)}${my.checking ? " disabled" : ""}>`;
+  const input = `<input type="file" class="sr" id="file" accept=".conf,text/plain" data-action="file" data-key="file" aria-describedby="${my.error ? "file-error " : ""}file-help"${my.error ? ' aria-invalid="true"' : ""}${my.checking ? " disabled" : ""}>`;
   let inside;
   if (over) inside = icon("file", 24) + "<b>Drop the file to add it</b>";
   else if (my.file) inside = `${icon("file", 20)}<b class="grow">${esc(my.file.name)}</b>${my.checking ? "" : '<span class="btn">Replace file</span>'}`;
   else inside = '<span class="muted">Drop a .conf file here</span><span class="btn">Choose file</span>';
-  return `<label class="drop${over ? " over" : my.file ? " chosen" : ""}" data-action="drop" data-region="drop">${input}${inside}</label>` +
-    under("file", my, help);
+  return field("file", `<label class="drop${over ? " over" : my.file ? " chosen" : ""}" data-action="drop" data-region="drop">${input}${inside}</label>`, my.error, help);
 }
 
 function credentialStep(my) {
@@ -76,7 +95,7 @@ function credentialStep(my) {
   return '<form class="card signin" data-action="signin" novalidate>' +
     `<div class="head"><button type="button" class="square" data-action="back" data-key="back" aria-label="Back to providers">${icon("back", 16)}</button>` +
     `${logo(id, name, 32)}<h1>${esc(name)}</h1></div>` +
-    `<div class="field">${form.field(my)}</div>` +
+    form.fields(my) +
     `<div class="alerts in" data-region="notice">${my.notice ? notice(my.notice) : ""}</div>` +
     `<button type="submit" class="btn primary lg" data-region="submit" data-key="submit"${my.checking ? " disabled" : ""}>` +
     `${my.checking ? '<span class="busy spin" aria-hidden="true"></span><span data-live="polite">Checking…</span>' : my.notice ? "Try again" : form.submit}</button></form>`;
@@ -93,9 +112,9 @@ function focus(ctx, key) {
 
 // fail shows an error, and goes back to the field.
 function fail(ctx, change) {
-  const my = Object.assign(ctx.ui.signin, { checking: null, error: "", notice: "" }, change);
+  const my = Object.assign(ctx.ui.signin, { checking: null, error: "", at: "", notice: "" }, change);
   ctx.render();
-  focus(ctx, FORMS[my.provider.sign].key);
+  focus(ctx, FORMS[my.provider.sign].focus(my));
 }
 
 function choose(ctx, files) {
@@ -110,13 +129,13 @@ function choose(ctx, files) {
 // already, and the next state tells.
 async function send(ctx) {
   const my = ctx.ui.signin, { provider: { id, sign }, file } = my;
-  const token = sign === "token" ? control("token").value.trim() : "";
-  if (!token && !file) return fail(ctx, { error: FORMS[sign].empty });
+  const { body: typed, ...missing } = FORMS[sign].read(my);
+  if (!typed) return fail(ctx, missing);
   const abort = new AbortController();
-  Object.assign(my, { checking: abort, error: "", notice: "", over: false });
+  Object.assign(my, { checking: abort, error: "", at: "", notice: "", over: false });
   ctx.render();
 
-  const body = { provider: id };
+  const body = { provider: id, ...typed };
   if (file) {
     try {
       Object.assign(body, { conf: await readFile(file), confName: file.name });
@@ -125,37 +144,46 @@ async function send(ctx) {
       return;
     }
     if (my.checking !== abort) return;
-  } else {
-    body.token = token;
   }
   try {
     await ctx.request("signin", body, { abort });
   } catch (e) {
     if (my.checking === abort) {
-      fail(ctx, FIELD_ERRORS.includes(e.code) ? { error: e.message } : { notice: e.message });
+      fail(ctx, FIELD_ERRORS.includes(e.code) ? { error: e.message, at: "both" } : { notice: e.message });
     }
     ctx.refresh(); // it may be saved all the same
     return;
   }
   if (my.checking !== abort) return ctx.refresh();
-  clearToken();
+  clearFields(sign);
   await ctx.refresh();
   if (ctx.state?.signedIn) Object.assign(my, signin.init());
   ctx.go("overview");
 }
 
-function clearToken() {
-  const field = control("token");
-  if (field) field.value = "";
+function clearFields(sign) {
+  for (const key of FORMS[sign].typed) {
+    const el = control(key);
+    if (el) el.value = "";
+  }
+}
+
+// typing: what was wrong may be right now.
+function typing(el, ctx) {
+  const my = ctx.ui.signin;
+  if (!my.error && !my.notice) return;
+  my.error = my.at = my.notice = "";
+  ctx.render();
 }
 
 export const signin = {
   title: "Sign in",
   // provider: the one chosen, an entry of state.providers, null in step 1. It is
   // kept: the state no longer has them once signed in, even from another window.
-  // file: the File chosen, not its content. error: under the field. notice: above
-  // the button. checking: the AbortController of the request in progress.
-  init: () => ({ provider: null, file: null, over: false, error: "", notice: "", checking: null }),
+  // file: the File chosen, not its content. error: under the field. at: which one,
+  // for a login (see loginInputs). notice: above the button. checking: the
+  // AbortController of the request in progress.
+  init: () => ({ provider: null, file: null, over: false, error: "", at: "", notice: "", checking: null }),
   // Signed out again, maybe from another window: what was in progress is over.
   enter(ctx) {
     Object.assign(ctx.ui.signin, signin.init());
@@ -173,25 +201,18 @@ export const signin = {
         if (!provider) return;
         Object.assign(ctx.ui.signin, signin.init(), { provider });
         ctx.render();
-        focus(ctx, FORMS[provider.sign].key);
+        focus(ctx, FORMS[provider.sign].focus(ctx.ui.signin));
       },
       back(el, ctx) {
         const { provider, checking } = ctx.ui.signin;
-        clearToken();
+        if (provider) clearFields(provider.sign);
         Object.assign(ctx.ui.signin, signin.init());
         checking?.abort();
         ctx.render();
         if (provider) focus(ctx, "provider-" + provider.id);
       }
     },
-    input: {
-      token(el, ctx) {
-        const my = ctx.ui.signin;
-        if (!my.error && !my.notice) return;
-        my.error = my.notice = "";
-        ctx.render();
-      }
-    },
+    input: { token: typing, username: typing, password: typing },
     change: {
       file(el, ctx) {
         const files = [...el.files];

@@ -42,6 +42,15 @@ test("the saved location is chosen, marked, and has nothing to connect to", () =
   assert.match(text(html), /Marseille 1 server .*412 servers/);
 });
 
+test("servers that are not counted are not written, nor the only city of a country", () => {
+  const countries = [{ code: "DZ", name: "Algeria (virtual)", servers: 0, cities: null }, { code: "FR", name: "France", servers: 0, cities: [{ name: "Streaming Optimized", servers: 0 }] },
+    { code: "US", name: "United States", cities: [{ name: "Alabama (virtual)" }, { name: "Chicago", servers: 0 }] }];
+  const h = text(view(readState("signed-in-login"), newUI({ countries, country: "FR" })));
+  assert.match(h, /DZ Algeria \(virtual\) FR France US United States 2 cities /);
+  assert.match(h, /Any city Streaming Optimized Your apps/);
+  assert.doesNotMatch(h, /\d servers?|undefined/);
+});
+
 test("another choice can be connected to and keeps the Current mark", () => {
   const html = view(readState("connected"), newUI({ country: "FR", city: "Marseille" }));
   assert.deepEqual(checked(html), ["country-FR", "city-Marseille"]);

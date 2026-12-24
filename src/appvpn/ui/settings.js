@@ -1,14 +1,19 @@
 // Settings: the account, the options, the diagnostics and the version. The
 // texts are those of design/COPY.md, 3.8.
-import { changeError, esc, fieldError, fileButton, header, icon, isFile, logo, notice, off, providerName, tokenHelp } from "./parts.js";
+import {
+  changeError, esc, fieldError, fileButton, header, icon, isFile, loginInputs, logo, notice, off, providerName, readLogin, secretInput,
+  signKind, signWords, tokenHelp
+} from "./parts.js";
 import { fileChosen, killSwitchOffDialog, signOutDialog } from "./dialog.js";
 
 const REPOSITORY = "https://github.com/ValentinDoche/appvpn-fygoos";
 const COPIED_FOR = 3000;
+const SAME = "Your apps and location stay the same.";
 const NOT_DOWNLOADED = "The diagnostics could not be downloaded. Try again.";
 
-// refused: the provider does not take the saved token any more.
-const refused = (state) => state.status.code === "bad_credentials" && !isFile(state);
+// refused: the provider does not take the saved token or password any more.
+const refused = (state) => state.status.code === "bad_credentials" && !!signWords(state);
+const isLogin = (state) => signKind(state) === "login";
 
 // ---------- Cards ----------
 
@@ -21,28 +26,47 @@ function card(name, title, body, kind = "") {
 const cut = (tag, attrs, text) => `<${tag}${attrs} title="${esc(text)}">${esc(text)}</${tag}>`;
 
 function accountCard(state, ui) {
-  if (ui.settings.editing && !isFile(state)) return card("account", "Account", tokenForm(state, ui));
-  const { tokenEnd, fileName } = state.account || {};
-  const [saved, change] = isFile(state)
-    ? [fileName || "File saved", fileButton(ui)]
-    : [tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
-      `<button type="button" class="btn" data-action="update-token" data-key="update-token"${off(ui)}>Update token</button>`];
+  const words = signWords(state), account = state.account || {};
+  if (ui.settings.editing && words) return card("account", "Account", (isLogin(state) ? loginForm : tokenForm)(state, ui, words));
+  let saved = "", change = ""; // of a kind this window does not know: only the name and "Sign out"
+  if (isFile(state)) {
+    [saved, change] = [account.fileName || "File saved", fileButton(ui)];
+  } else if (words) {
+    saved = words.saved(account);
+    change = `<button type="button" class="btn" data-action="update-credentials" data-key="update-credentials"${off(ui)}>${words.update}</button>`;
+  }
   return card("account", "Account", `<div class="line">${logo(state.provider, providerName(state), 32)}` +
-    `<div class="grow who">${cut("b", "", providerName(state))}${cut("span", ' class="muted small"', saved)}</div>${change}` +
-    `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off(ui)}>Sign out</button></div>`);
+    `<div class="grow who">${cut("b", "", providerName(state))}${saved ? cut("span", ' class="muted small"', saved) : ""}</div><div class="acts">${change}` +
+    `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off(ui)}>Sign out</button></div></div>`);
 }
 
 // What is typed stays in the field: it is never in ui, nor in this HTML.
-function tokenForm(state, ui) {
-  const { saving, tokenError } = ui.settings, help = tokenHelp(state.provider);
-  return '<form class="field" data-action="save-token" novalidate><label for="new-token">New access token</label>' +
-    '<div class="line"><input class="input grow" id="new-token" type="password" autocomplete="off" spellcheck="false" data-action="new-token" data-key="new-token" ' +
-    `aria-describedby="${tokenError ? "token-error " : ""}token-help"${tokenError ? ' aria-invalid="true"' : ""}${saving ? " readonly" : ""}>` +
-    `<button type="submit" class="btn primary" data-key="save-token"${saving ? " disabled" : off(ui)}>` +
+function tokenForm(state, ui, words) {
+  const { saving, signError } = ui.settings, help = tokenHelp(state.provider);
+  return '<form class="field" data-action="save-credentials" novalidate><label for="new-token">New access token</label>' +
+    saveLine(ui, words, secretInput({ id: "new-token", grow: true, describedBy: [signError && "token-error", "token-help"], invalid: !!signError, checking: saving })) +
+    fieldError("token-error", signError) + `<p class="help" id="token-help">${SAME}${help ? " " + help : ""}</p></form>`;
+}
+
+// The username is filled in with the saved one, and can be changed: another
+// account needs no sign-out, which would remove the kill switch meanwhile.
+function loginForm(state, ui, words) {
+  const { saving, signError, at } = ui.settings, alone = at === "username";
+  const [username, password] = loginInputs({ username: { id: "new-username", value: state.account.username }, password: { id: "new-password", grow: true },
+    error: signError, at, checking: saving, passwordHelp: SAME });
+  return '<form class="login" data-action="save-credentials" novalidate>' +
+    `<div class="field"><label for="new-username">Username</label>${username}${fieldError("new-username-error", alone ? signError : "")}</div>` +
+    `<div class="field"><label for="new-password">Password</label>${saveLine(ui, words, password)}` +
+    `${fieldError("new-password-error", alone ? "" : signError)}<p class="help" id="new-password-help">${SAME}</p></div></form>`;
+}
+
+// saveLine is the last field with the two buttons of the form.
+function saveLine(ui, words, input) {
+  const { saving } = ui.settings;
+  return `<div class="line">${input}<button type="submit" class="btn primary" data-key="save-credentials"${saving ? " disabled" : off(ui)}>` +
     `${saving ? '<span class="busy spin" aria-hidden="true"></span>Checking…' : "Save"}</button>` +
-    `<button type="button" class="btn" data-action="cancel-token" data-key="cancel-token"${saving ? " disabled" : ""}>Cancel</button></div>` +
-    (saving ? '<span class="sr" data-live="polite">Checking the new token</span>' : "") + fieldError("token-error", tokenError) +
-    `<p class="help" id="token-help">Your apps and location stay the same.${help ? " " + help : ""}</p></form>`;
+    `<button type="button" class="btn" data-action="cancel-credentials" data-key="cancel-credentials"${saving ? " disabled" : ""}>Cancel</button></div>` +
+    (saving ? `<span class="sr" data-live="polite">${words.checking}</span>` : "");
 }
 
 function option(ui, key, title, text, on, locked = false) {
@@ -73,7 +97,7 @@ function protectionCard(state, ui) {
 function diagnosticsCard(ui) {
   const { copied, diagError } = ui.settings;
   return card("diagnostics", "Diagnostics",
-    '<p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>' +
+    '<p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>' +
     `<div class="line"><button type="button" class="btn copy" data-action="copy" data-key="copy">${copied ? icon("tick", 16) + "Copied" : "Copy diagnostics"}</button>` +
     '<button type="button" class="btn" data-action="download" data-key="download">Download diagnostics</button>' +
     `${copied ? '<span class="sr" data-live="polite">Diagnostics copied</span>' : ""}</div>` + fieldError("diagnostics-error", diagError));
@@ -96,27 +120,54 @@ function focusBack(key, from = []) {
   if (document.hasFocus() && (!now || now === document.body || now.id === "main" || from.includes(now.dataset.key))) control(key)?.focus();
 }
 
-async function saveToken(form, ctx) {
-  const mine = ctx.ui.settings, token = form.querySelector("input").value.trim();
-  if (ctx.ui.busy) return;
-  if (token) {
-    Object.assign(mine, { saving: true, tokenError: "" });
+// fieldKey is the field to go to. The username is usually right already.
+function fieldKey(ctx) {
+  const { signError, at } = ctx.ui.settings;
+  if (!isLogin(ctx.state)) return "new-token";
+  return at === "username" || !signError && !ctx.state.account.username ? "new-username" : "new-password";
+}
+
+// readNew is what to send, or { error, at } when something is missing.
+function readNew(state) {
+  if (isLogin(state)) return readLogin(control("new-username").value, control("new-password").value);
+  const token = control("new-token").value.trim();
+  return token ? { body: { token } } : { error: "Paste your access token." };
+}
+
+function clearSecrets() {
+  for (const key of ["new-token", "new-password"]) {
+    const el = control(key);
+    if (el) el.value = "";
+  }
+}
+
+async function save(ctx) {
+  const mine = ctx.ui.settings;
+  if (ctx.ui.busy || !signWords(ctx.state)) return;
+  const { body, error, at = "" } = readNew(ctx.state);
+  if (body) {
+    Object.assign(mine, { saving: true, signError: "", at: "" });
     try {
-      await ctx.send("signin", { provider: ctx.state.provider, token });
-      const field = control("new-token");
-      if (field) field.value = "";
+      await ctx.send("signin", { provider: ctx.state.provider, ...body });
+      clearSecrets();
       mine.editing = false;
     } catch (e) {
-      const kept = e.code === "bad_credentials" && ctx.state && !refused(ctx.state);
-      mine.tokenError = e.message + (kept ? " Your current token is still in use." : "");
+      const wrong = e.code === "bad_credentials", kept = wrong && ctx.state && !refused(ctx.state) && signWords(ctx.state)?.kept;
+      Object.assign(mine, { signError: e.message + (kept ? " " + kept : ""), at: wrong ? "both" : "" });
       ctx.refresh(); // without an answer, it may be saved all the same
     }
     mine.saving = false;
   } else {
-    mine.tokenError = "Paste your access token.";
+    Object.assign(mine, { signError: error, at });
   }
   ctx.render();
-  focusBack(mine.editing ? "new-token" : "update-token", ["save-token"]);
+  if (ctx.state) focusBack(mine.editing ? fieldKey(ctx) : "update-credentials", ["save-credentials", "new-username", "new-password"]);
+}
+
+function typing(el, ctx) {
+  if (!ctx.ui.settings.signError) return;
+  Object.assign(ctx.ui.settings, { signError: "", at: "" });
+  ctx.render();
 }
 
 // diagnostics resolves to the report, or to nothing and shows why.
@@ -179,12 +230,13 @@ async function toClipboard(text) {
 
 export const settings = {
   title: "Settings",
-  init: () => ({ editing: false, saving: false, tokenError: "", diagError: "", copied: null }),
+  // signError: under the field. at: which one, for a login (see loginInputs).
+  init: () => ({ editing: false, saving: false, signError: "", at: "", diagError: "", copied: null }),
   enter(ctx) {
     ctx.ui.settings = settings.init(); // a new object: what still runs belongs to the old one
     ctx.ui.settings.editing = refused(ctx.state); // the banner sends here to update it
     ctx.render();
-    if (ctx.ui.settings.editing) focusBack("new-token");
+    if (ctx.ui.settings.editing) focusBack(fieldKey(ctx));
   },
   render(state, ui) {
     // The notice under the header says it already.
@@ -195,16 +247,16 @@ export const settings = {
   },
   on: {
     click: {
-      "update-token"(el, ctx) {
+      "update-credentials"(el, ctx) {
         ctx.ui.settings.editing = true;
         ctx.render();
-        control("new-token").focus();
+        control(fieldKey(ctx)).focus();
       },
-      "cancel-token"(el, ctx) {
-        control("new-token").value = "";
-        Object.assign(ctx.ui.settings, { editing: false, tokenError: "" });
+      "cancel-credentials"(el, ctx) {
+        clearSecrets();
+        Object.assign(ctx.ui.settings, { editing: false, signError: "", at: "" });
         ctx.render();
-        control("update-token").focus();
+        control("update-credentials").focus();
       },
       signout(el, ctx) { ctx.confirm(signOutDialog, () => ctx.send("signout")); },
       killSwitch(el, ctx) {
@@ -215,16 +267,10 @@ export const settings = {
       copy(el, ctx) { copy(ctx); },
       download(el, ctx) { download(ctx); }
     },
-    input: {
-      "new-token"(el, ctx) {
-        if (!ctx.ui.settings.tokenError) return;
-        ctx.ui.settings.tokenError = "";
-        ctx.render();
-      }
-    },
+    input: { "new-token": typing, "new-username": typing, "new-password": typing },
     change: {
       "replace-file": fileChosen
     },
-    submit: { "save-token"(el, ctx) { saveToken(el, ctx); } }
+    submit: { "save-credentials"(el, ctx) { save(ctx); } }
   }
 };
