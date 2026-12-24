@@ -70,3 +70,15 @@ func TestThereIsNothingToRemoveWithoutOurChains(t *testing.T) {
 		t.Errorf("useless commands:\n%s", calls())
 	}
 }
+
+func TestAnOldRuleStaysWhenItsReplacementCannotBeAdded(t *testing.T) {
+	calls := fakeCommands(t, map[string]string{
+		"ip": `case "$*" in *"rule show") echo "5100: from all uidrange 1001-1001 lookup 5182";; *"rule add"*) exit 2;; esac`,
+	})
+	if applyRouting6(firewallRules{uids: []int{1001}, killSwitch: true}) == nil {
+		t.Error("no error though nothing could be added")
+	}
+	if got := calls(); strings.Contains(got, " del ") || strings.Contains(got, "flush") {
+		t.Errorf("the old barrier was removed:\n%s", got)
+	}
+}

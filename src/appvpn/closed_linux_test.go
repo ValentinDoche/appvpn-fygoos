@@ -138,17 +138,67 @@ func TestNetnsAnAddressThatTheNASAlreadyHasIsNotGuarded(t *testing.T) {
 	l.expect("the tunnel has the NAS's address", appUID, "tcp4", "1.1.1.1:80", "blocked")
 }
 
+func TestNetnsTheIPv6BlockHoldsByTheRoutingAloneAndReplacesTheOneOfAnOlderVersion(t *testing.T) {
+	l := newLab(t)
+	apply := func(prefixes ...string) string {
+		t.Helper()
+		if err := applyRouting6(firewallRules{uids: []int{appUID}, killSwitch: true, prefixes6: prefixes}); err != nil {
+			t.Fatal(err)
+		}
+		return l.sh("ip -6 rule")
+	}
+	check := func(when string) {
+		t.Helper()
+		for _, bound := range []string{"", " oif home0"} {
+			l.route6(when, appUID, webIP6+bound, false)
+			l.route6(when, otherUID, webIP6+bound, true)
+			l.route6(when, appUID, router6+bound, true)
+			for _, port := range []string{"53", "853"} {
+				for _, proto := range protocols {
+					l.route6(when, appUID, router6+" ipproto "+proto+" dport "+port+bound, false)
+				}
+			}
+		}
+	}
+	wanted := apply("2001:db8:1::/64")
+	check("new")
+	if err := removeRouting6(); err != nil {
+		t.Fatal(err)
+	}
+	l.sh(fmt.Sprintf("ip -6 route add unreachable default metric %s table 5182; ip -6 route add throw 2001:db8:1::/64 table 5182; "+
+		"ip -6 rule add priority 5100 uidrange %d-%d lookup 5182", barrierMetric, appUID, appUID))
+	if got := apply("2001:db8:1::/64"); got != wanted {
+		t.Errorf("after an older version:\n%s\nwant:\n%s", got, wanted)
+	}
+	check("after an older version")
+	if routes := l.sh("ip -6 route show table 5182 2>/dev/null || true"); routes != "" {
+		t.Errorf("routes left:\n%s", routes)
+	}
+
+	l.sh("ip -6 rule del priority 5102 lookup 5182 nop")
+	l.route6("the end of the rules is gone", appUID, router6, false)
+	apply("2001:db8:1::/64")
+	check("put back")
+	apply("2001:db8:2::/64")
+	l.route6("the home prefix changed", appUID, router6, false)
+	l.route6("the home prefix changed", appUID, "2001:db8:2::1", true) // by the default route here
+}
+
 func TestNetnsAConnectionOpenBeforeTheProtectionSendsNothingMoreOnceClosed(t *testing.T) {
-	for _, c := range []struct{ name, network, ip, device string }{
-		{"IPv4", "tcp4", "1.1.1.1", ""},
-		{"IPv4, bound to the home interface", "tcp4", "1.1.1.1", "home0"},
-		{"IPv6", "tcp6", "[" + webIP6 + "]", ""},
-		{"IPv6, bound to the home interface", "tcp6", "[" + webIP6 + "]", "home0"},
+	const noFirewall6 = "ip6tables -w 5 -F APPVPN_KILL6"
+	for _, c := range []struct{ name, network, ip, device, without string }{
+		{"IPv4", "tcp4", "1.1.1.1", "", "true"},
+		{"IPv4, bound to the home interface", "tcp4", "1.1.1.1", "home0", "true"},
+		{"IPv6", "tcp6", "[" + webIP6 + "]", "", "true"},
+		{"IPv6, bound to the home interface", "tcp6", "[" + webIP6 + "]", "home0", "true"},
+		{"IPv6, routing alone", "tcp6", "[" + webIP6 + "]", "", noFirewall6},
+		{"IPv6, bound to the home interface, routing alone", "tcp6", "[" + webIP6 + "]", "home0", noFirewall6},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			l := newLab(t)
 			end := l.closing(c.network, c.ip+":"+streaming, c.device)
 			l.apply(true, "", appUID)
+			l.sh(c.without)
 			w := l.watchLeaks()
 			k := w.during(func() { end(); time.Sleep(2 * time.Second) })
 			t.Logf("%s", k)

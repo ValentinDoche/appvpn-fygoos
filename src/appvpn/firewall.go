@@ -24,7 +24,7 @@ func applyRules(fr firewallRules) error {
 	}
 	fr.prefixes6, err6 = localPrefixes6()
 	return errors.Join(err, err6, applyFirewall(fr), applyRouting(fr),
-		applyRouting6(fr.uids, fr.killSwitch, fr.prefixes6))
+		applyRouting6(fr))
 }
 
 // removeRules deletes all that applyRules sets, and the tunnel first: without

@@ -171,8 +171,6 @@ func tunnelIndex() int {
 type phase struct {
 	name string
 	do   func()
-	// tail: the app was not protected just before, see expectTail.
-	tail bool
 }
 
 // lifecycle runs every step that must keep the app protected, the first start
@@ -203,8 +201,8 @@ func lifecycle(t *testing.T, path string, check func(leakWatch, phase, leaks)) {
 		open.of("app "), window.Milliseconds(), ready.Milliseconds())
 
 	for _, p := range []phase{
-		{name: "first start returned, until connected", do: d.connected, tail: true},
-		{name: "connected", do: func() { time.Sleep(3 * time.Second) }, tail: true},
+		{name: "first start returned, until connected", do: d.connected},
+		{name: "connected", do: func() { time.Sleep(3 * time.Second) }},
 		{name: "reconnection", do: replaced},
 		{name: "three reconnections at once", do: func() { d.ask("POST", "/api/reconnect"); d.ask("POST", "/api/reconnect"); replaced() }},
 		{name: "stop", do: func() { d.signal(syscall.SIGTERM) }},
@@ -248,11 +246,7 @@ func lifecycle(t *testing.T, path string, check func(leakWatch, phase, leaks)) {
 func TestNetnsNoPacketOfTheAppLeavesDuringTheLifeOfTheRealProgram(t *testing.T) {
 	lifecycle(t, os.Getenv("PATH"), func(w leakWatch, p phase, k leaks) {
 		w.t.Helper()
-		if p.tail {
-			w.expectTail(p.name, k)
-		} else {
-			w.expectNone(p.name, k)
-		}
+		w.expectNone(p.name, k)
 	})
 }
 
@@ -277,7 +271,7 @@ func TestNetnsTheSameLifeLeaksWithoutTheKillSwitch(t *testing.T) {
 	lifecycle(t, dir+":"+os.Getenv("PATH"), func(w leakWatch, p phase, k leaks) {
 		w.t.Helper()
 		w.t.Logf("%s: %s", p.name, k)
-		if k.of("app ") <= maxTail || k.byUID == 0 {
+		if k.of("app ") <= fewLeaks || k.byUID == 0 {
 			w.t.Errorf("%s: no leak seen without the kill switch", p.name)
 		}
 	})

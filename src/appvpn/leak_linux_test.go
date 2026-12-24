@@ -38,7 +38,7 @@ const (
 	tunnelIP4 = "10.5.0.2"
 	streaming = "8000" // TCP port that sends and reads until the client leaves
 	settle    = 700 * time.Millisecond
-	maxTail   = 50 // packets
+	fewLeaks  = 50 // packets: more is a leak without doubt
 	tailTime  = 3 * time.Second
 )
 
@@ -495,19 +495,6 @@ func (w leakWatch) expectNone(when string, k leaks, except ...string) {
 	}
 }
 
-// expectTail is expectNone just after the app was not protected. Known limit:
-// what a closed connection still had to send (its socket has no owner any more
-// for iptables) when an app bound it to the home interface (which hides the
-// IPv6 "unreachable" route). Both at once: a few packets of a connection that
-// was open before App VPN protected the app.
-func (w leakWatch) expectTail(when string, k leaks) {
-	w.t.Helper()
-	w.expectNone(when, k, "app bound tcp6")
-	if n := k.of("app bound tcp6"); n > maxTail || k.byUID > 0 {
-		w.t.Errorf("%s: LEAK: more than the end of the open connections: %s", when, k)
-	}
-}
-
 // expectEvery wants packets of the app of every kind: nothing protects it.
 func (w leakWatch) expectEvery(when string, k leaks) {
 	w.t.Helper()
@@ -555,13 +542,17 @@ func TestNetnsEachLayerBlocksAloneAndTheCounterSeesALeakWithoutThem(t *testing.T
 	w.expectNone("both layers", w.during(nothing))
 	w.expectNone("firewall alone", w.during(noRouting))
 	w.expectNone("both again", w.during(both))
-	// The routing alone does not stop the encrypted DNS (853) nor the IPv6 DNS
-	// asked to the home router, nor a socket bound to the home interface.
-	w.expectNone("routing alone", w.during(noFirewall), "app lan", "app bound")
+	// Only when every firewall chain is gone at once: the kernel goes on rewriting
+	// the DNS of a flow that it knows, and looks up its new route as root, not as
+	// the app. A socket bound to the home interface then gets out.
+	w.expectNone("routing alone", w.during(noFirewall), "app bound udp4 dns")
 	w.expectEvery("neither", w.during(noRouting))
+	// The connections opened meanwhile end now, not in minutes: the firewall
+	// alone does not know the owner of one that is closed.
+	l.sh("echo 1 > /proc/sys/net/ipv4/tcp_orphan_retries")
 	w.during(both)
 	time.Sleep(tailTime)
 	w.expectNone("both, once the open connections ended", w.during(nothing))
-	w.expectNone("firewall alone, again", w.during(noRouting), "app tcp", "app bound tcp")
+	w.expectNone("firewall alone, again", w.during(noRouting))
 	w.expectEvery("neither, the other way", w.during(noFirewall))
 }

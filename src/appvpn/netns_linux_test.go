@@ -213,10 +213,11 @@ func (l lab) expect(when string, uid int, network, addr, want string) {
 	}
 }
 
-// route6 checks whether the routing alone lets uid reach an IPv6 address.
+// route6 checks whether the routing alone lets uid reach an IPv6 address, which
+// may be followed by other options of "ip route get".
 func (l lab) route6(when string, uid int, addr string, want bool) {
 	l.t.Helper()
-	out, err := exec.Command("ip", "-6", "route", "get", addr, "uid", strconv.Itoa(uid)).CombinedOutput()
+	out, err := exec.Command("ip", append(strings.Fields("-6 route get "+addr), "uid", strconv.Itoa(uid))...).CombinedOutput()
 	if (err == nil) != want {
 		l.t.Errorf("%s: uid %d, route to %s: %v, %s", when, uid, addr, err, out)
 	}
@@ -321,7 +322,7 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	}
 
 	const show = "iptables-save | grep APPVPN; ip6tables-save | grep APPVPN; ip rule; ip -6 rule; " +
-		"ip route show table 5180; ip route show table 5181; ip -6 route show table 5182"
+		"ip route show table 5180; ip route show table 5181"
 	before := stripCounters(l.sh(show))
 	l.apply(true, "10.2.0.1", appUID)
 	if after := stripCounters(l.sh(show)); after != before {
