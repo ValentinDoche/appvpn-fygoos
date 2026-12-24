@@ -170,7 +170,7 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 	default:
 		log.Printf("tunnel: no answer from %s after the repair: reconnecting", t.Server)
 	}
-	m.serverFailedLocked(t.Server)
+	m.serverFailedLocked(t.TunnelConfig)
 	return errNoHandshake
 }
 

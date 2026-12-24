@@ -11,7 +11,6 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
-	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -402,13 +401,6 @@ func sameNetwork(a, b netip.Addr) bool {
 		bits = 24
 	}
 	return netip.PrefixFrom(a, bits).Contains(b) // false for the other family
-}
-
-// isPublic reports whether an address can be reached without the tunnel.
-func isPublic(a netip.Addr) bool {
-	return a.IsGlobalUnicast() && !slices.ContainsFunc(localNetworks, func(n string) bool {
-		return netip.MustParsePrefix(n).Contains(a)
-	})
 }
 
 // setLeak keeps the result, unless the connection or the options changed since

@@ -197,7 +197,7 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 
 A tile has a logo and a name, and nothing else, except "Soon" on a provider that can't be used yet. Order: Proton VPN, Surfshark, NordVPN, Private Internet Access, IPVanish, WireGuard file. The server gives it. ExpressVPN, CyberGhost and OpenVPN are not shown.
 
-Proton VPN and IPVanish use the form of the WireGuard file, with their name, their logo and their help. The other file.* texts are the same.
+Proton VPN and IPVanish use the form of the WireGuard file, with their name, their logo (the letters "IP" for IPVanish, which has none) and their help. The other file.* texts are the same.
 
 Removed: `signin.nord.help` ("Sign in with an access token from your Nord Account.") and `signin.wg.help` ("Works with any provider that gives you a WireGuard .conf file."), the sentences under the names of the tiles, "Paste your access token" as a placeholder, the state `provider-view-only`.
 
@@ -255,7 +255,7 @@ In 3.3 to 3.9, {provider} is the name of the provider in use, as the server give
 | conn.change | Change location | not a file | |
 | conn.replace | Replace file | WireGuard file | S: "Reconnect" (now in the header) |
 | conn.place | {place} | not a file | S: "Connecting…", "Not connected" |
-| conn.placefile | {file name}, or "WireGuard file" when it is not known | WireGuard file, connected or not | New |
+| conn.placefile | {file name}, or {provider} when it is not known ("Proton VPN", "WireGuard file") | WireGuard file, connected or not | New |
 | conn.placeany | Recommended server | no location chosen, not connected | New |
 | conn.ip | VPN IP address | all | S: "IP" |
 | conn.server | Server | not a file | |
@@ -502,7 +502,7 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `bad_credentials` | status, username and password | Private Internet Access refused your username or password. Update your password to connect again. | New |
 | `bad_credentials` | status, username and password missing (see `set.loginmissing`): nothing was asked to the provider | Your Private Internet Access username and password are missing. Enter them again in Settings. | New |
 | `bad_credentials` | form and status, private key missing (settings saved by an older version): nothing was asked to the provider | Your Surfshark private key is missing. Enter it again in Settings. | New |
-| `invalid_key` | form and status, private key: not the form of a key, or the public key of a server. Surfshark was not asked | This is not a WireGuard private key. Copy it again from Surfshark. | New |
+| `invalid_key` | form and status, private key: not the form of a key, or the public key of a server. Surfshark was not asked | This is not a WireGuard private key. Check it, or create a new one at Surfshark. | New |
 | `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
 | `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
 | `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |
@@ -542,6 +542,7 @@ No code is sent for these: the window shows the sentence as it comes and does no
 | No NordVPN key | NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again. | "This WireGuard file can't be used: ..." (wrong, there is no file) |
 | Subscription expired (username and password) | Your Private Internet Access subscription has expired. Renew it, then try again. | New |
 | Key refused by the servers, with a new sign-in | Private Internet Access did not accept the key of this NAS. Check your subscription, then try again. | New |
+| The home network has the address, or the DNS, of the VPN (private key, or username and password) | Your home network uses the same addresses as Surfshark's VPN. App VPN can't connect from this network. | New |
 | Save failed | Your change could not be saved. The storage of your NAS may be full. Check it, then try again. | "Something went wrong: save settings: ..." |
 | Not an admin (HTTP 403) | Open App VPN from the FygoOS desktop, as an admin. | |
 | Anything else | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |

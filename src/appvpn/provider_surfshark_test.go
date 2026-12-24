@@ -248,10 +248,10 @@ func TestSurfsharkFindsTheServersOfEachLocation(t *testing.T) {
 			t.Errorf("%+v: %v", loc, err)
 		}
 	}
-	if got := surfsharkNames(surfsharkTunnels(t, s, Location{Country: "FR"}, "fr-mrs.prod.surfshark.com")); got != "fr-bod fr-par fr-mrs" {
+	if got := surfsharkNames(surfsharkTunnels(t, s, Location{Country: "FR"}, surfsharkIP("fr-mrs.prod.surfshark.com").String())); got != "fr-bod fr-par fr-mrs" {
 		t.Errorf("after a failure: %s", got)
 	}
-	if got := surfsharkNames(surfsharkTunnels(t, s, Location{Country: "GB"}, "uk-lon.prod.surfshark.com")); got != "uk-lon" {
+	if got := surfsharkNames(surfsharkTunnels(t, s, Location{Country: "GB"}, surfsharkIP("uk-lon.prod.surfshark.com").String())); got != "uk-lon" {
 		t.Errorf("the only one, after a failure: %s", got)
 	}
 }
@@ -284,9 +284,9 @@ func TestSurfsharkUsesTheOtherAddressesOfAPlaceWhenThereAreFewPlaces(t *testing.
 	const paris, marseille, bordeaux = "fr-par.prod.surfshark.com", "fr-mrs.prod.surfshark.com", "fr-bod.prod.surfshark.com"
 	f.names = map[string][]netip.Addr{paris: addrs("198.51.100.1", "198.51.100.2", "198.51.100.1", "198.51.100.3", "198.51.100.4"),
 		marseille: addrs("198.51.100.11", "198.51.100.12"), bordeaux: nil}
-	endpoints := func(loc Location) string {
+	endpoints := func(loc Location, failed ...string) string {
 		var got []string
-		for _, tc := range surfsharkTunnels(t, s, loc) {
+		for _, tc := range surfsharkTunnels(t, s, loc, failed...) {
 			got = append(got, strings.TrimSuffix(tc.Endpoint.String(), ":51820"))
 		}
 		return strings.Join(got, " ")
@@ -297,9 +297,16 @@ func TestSurfsharkUsesTheOtherAddressesOfAPlaceWhenThereAreFewPlaces(t *testing.
 	if got := endpoints(Location{Country: "FR"}); got != "198.51.100.11 198.51.100.1 198.51.100.12" {
 		t.Errorf("country: %s", got)
 	}
+	// One that failed leaves its place to the next, beyond the third too.
+	if got := endpoints(Location{Country: "FR", City: "Paris"}, "198.51.100.1", "198.51.100.2", "198.51.100.3"); got != "198.51.100.4 198.51.100.1 198.51.100.2" {
+		t.Errorf("city, after 3 failures: %s", got)
+	}
+	if got := endpoints(Location{Country: "FR"}, "198.51.100.11"); got != "198.51.100.1 198.51.100.12 198.51.100.2" {
+		t.Errorf("country, after a failure: %s", got)
+	}
 
-	// Not a server: the NAS itself, its network, a filter, IPv6.
-	f.names[paris] = addrs("127.0.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "192.168.1.2", "192.168.1.1", "10.0.0.242", "2001:db8::1", "::ffff:127.0.0.1")
+	// Not a server: the NAS itself, its network, a private network, a filter, IPv6.
+	f.names[paris] = addrs("127.0.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "192.168.1.2", "192.168.1.1", "10.0.0.242", "10.9.9.9", "172.16.0.1", "192.168.77.1", "100.64.0.7", "169.254.1.1", "2001:db8::1", "::ffff:127.0.0.1")
 	if got := endpoints(Location{Country: "FR"}); got != "198.51.100.11 198.51.100.12" {
 		t.Errorf("addresses that can't be a server's: %s", got)
 	}
@@ -356,6 +363,10 @@ func TestSurfsharkLeavesOutTheEntriesOfTheListThatCannotBeUsed(t *testing.T) {
 	list, err := s.servers(context.Background())
 	if err != nil || len(list) != 3 {
 		t.Errorf("kept %+v, %v", list, err)
+	}
+	f.places = []map[string]any{with("load", "high"), with("tags", "virtual"), with("pubKey", 5), good, with("connectionName", []int{1})}
+	if list, err := s.askServers(context.Background()); err != nil || len(list) != 1 || list[0].city != "Paris" {
+		t.Errorf("entries of other types: kept %+v, %v", list, err)
 	}
 	f.places = slices.Repeat([]map[string]any{good}, surfsharkMaxPlaces+1)
 	if list, err := s.askServers(context.Background()); err != nil || len(list) != surfsharkMaxPlaces {
@@ -454,7 +465,7 @@ func TestSurfsharkDoesNotWaitLongForAnAnswer(t *testing.T) {
 			_, err := s.Countries(context.Background())
 			return err
 		}},
-		"names": {3 * time.Second, func(s *surfshark) error {
+		"names": {9 * time.Second, func(s *surfshark) error {
 			s.list, s.renew = make([]surfsharkPlace, 3*surfsharkMaxLookups), time.Now().Add(time.Hour)
 			_, err := s.Tunnels(context.Background(), surfsharkUser, Location{}, nil)
 			return err
@@ -489,6 +500,49 @@ func TestSurfsharkDoesNotWaitLongForAnAnswer(t *testing.T) {
 			}
 			if name == "names" && most != surfsharkMaxLookups {
 				t.Errorf("%d names looked up at once", most)
+			}
+		})
+	}
+}
+
+func TestSurfsharkConnectsWhenTheFirstNameServerIsSilent(t *testing.T) {
+	for name, c := range map[string]struct {
+		loc  Location
+		slow map[string]time.Duration // the others: at once
+		took time.Duration
+		want string
+	}{
+		// Go's resolver waits 5 s before it asks the next name server.
+		"a city":       {Location{Country: "FR", City: "Paris"}, map[string]time.Duration{"fr-par": 5 * time.Second}, 5 * time.Second, "fr-par"},
+		"a slow name":  {Location{}, map[string]time.Duration{"fr-mrs": time.Hour}, surfsharkLookupRest, "uk-lon fr-bod fr-par"},
+		"a later name": {Location{}, map[string]time.Duration{"uk-lon": time.Second}, time.Second, "uk-lon fr-mrs fr-bod"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			data, err := json.Marshal(surfsharkTestPlaces())
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := newSurfshark()
+			if s.list, err = parseSurfsharkList(data); err != nil {
+				t.Fatal(err)
+			}
+			s.renew = time.Now().Add(time.Hour)
+			s.networks = func() (ownNetworks, error) { return nil, nil }
+			s.latency = func(context.Context, netip.AddrPort) (time.Duration, error) { return 0, errors.New("closed") }
+			s.lookup = func(ctx context.Context, _, host string) ([]netip.Addr, error) {
+				select {
+				case <-time.After(c.slow[strings.TrimSuffix(host, ".prod"+surfsharkDomain)]):
+					return []netip.Addr{surfsharkIP(host)}, nil
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			}
+			start := time.Now()
+			if got := surfsharkNames(surfsharkTunnels(t, s, c.loc)); got != c.want {
+				t.Errorf("%s: %s, want %s", name, got, c.want)
+			}
+			if took := time.Since(start); took != c.took {
+				t.Errorf("%s: %s, want %s", name, took, c.took)
 			}
 		})
 	}

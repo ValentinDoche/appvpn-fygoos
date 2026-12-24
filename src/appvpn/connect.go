@@ -145,16 +145,16 @@ func (m *Manager) startOverLocked() {
 }
 
 // serverFailedLocked puts a server last for the next attempts; with mu held.
-func (m *Manager) serverFailedLocked(name string) {
-	if name != "" && !slices.Contains(m.failed, name) {
-		m.failed = append(m.failed, name)
+func (m *Manager) serverFailedLocked(tc TunnelConfig) {
+	if id := tc.id(); id != "" && !slices.Contains(m.failed, id) {
+		m.failed = append(m.failed, id)
 	}
 }
 
 // tryServers tries the provider's servers in order. A server that does not answer
 // is replaced by the next one; the rules stay in place.
 func (m *Manager) tryServers(ctx context.Context, list []TunnelConfig, failed []string, gen int) error {
-	fresh := func(tc TunnelConfig) bool { return !slices.Contains(failed, tc.Server) }
+	fresh := func(tc TunnelConfig) bool { return !slices.Contains(failed, tc.id()) }
 	if !slices.ContainsFunc(list, fresh) {
 		failed = nil // all have failed: from now on, only the ones tried again go last
 	}
@@ -168,7 +168,7 @@ func (m *Manager) tryServers(ctx context.Context, list []TunnelConfig, failed []
 			if i == 0 {
 				m.failed = failed
 			}
-			m.serverFailedLocked(tc.Server)
+			m.serverFailedLocked(tc)
 		}
 		m.mu.Unlock()
 	}

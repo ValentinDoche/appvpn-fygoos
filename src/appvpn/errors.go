@@ -100,7 +100,9 @@ func userMessage(err error, cfg Config) string {
 	case errors.Is(err, errPrivateKeyMissing):
 		return "Your " + cfg.providerName() + " private key is missing. Enter it again in Settings."
 	case errors.Is(err, errPrivateKeyInvalid):
-		return "This is not a WireGuard private key. Copy it again from " + cfg.providerName() + "."
+		return "This is not a WireGuard private key. Check it, or create a new one at " + cfg.providerName() + "."
+	case errors.Is(err, errOwnNetwork):
+		return "Your home network uses the same addresses as " + cfg.providerName() + "'s VPN. App VPN can't connect from this network."
 	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
 		return cfg.providerName() + textLoginRefused
 	case errors.Is(err, ErrBadCredentials):
@@ -162,7 +164,7 @@ func actionMessage(err error, cfg Config) string {
 	case errors.Is(err, ErrRateLimited):
 		return cfg.providerName() + textRateLimited + " Try again later."
 	case errors.As(err, &file), errors.Is(err, errNoAccountKey), errors.Is(err, errSubscription), errors.Is(err, errKeyRefused),
-		errors.Is(err, ErrProviderDown), errors.Is(err, ErrNoServer):
+		errors.Is(err, errOwnNetwork), errors.Is(err, ErrProviderDown), errors.Is(err, ErrNoServer):
 		return userMessage(err, cfg)
 	case errors.Is(err, ErrUnknownProvider):
 		return textUnknownVPN
