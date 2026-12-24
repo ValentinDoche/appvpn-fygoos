@@ -3,7 +3,7 @@ Description=App VPN: block the chosen apps until App VPN starts
 Documentation=https://github.com/ValentinDoche/appvpn-fygoos
 DefaultDependencies=no
 Conflicts=shutdown.target
-After=local-fs.target systemd-modules-load.service systemd-sysctl.service nftables.service
+After=local-fs.target systemd-modules-load.service systemd-sysctl.service nftables.service netfilter-persistent.service
 Before=network-pre.target shutdown.target
 Wants=network-pre.target
 # Only while the package is installed: an older version leaves this unit behind.

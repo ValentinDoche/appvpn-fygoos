@@ -7,6 +7,21 @@
 # never touched.
 #   tests/integration.sh [package.fpk]
 set -u
+# App VPN kills every process of its OpenVPN user that it sees, and removes the
+# folders that its clients left in /run: as root, those of other tests that run on
+# the same machine. Its own processes and its own /run, then.
+isolated() { # options of unshare, --, command
+  local options=()
+  while [ "$1" != -- ]; do options+=("$1"); shift; done
+  shift
+  # The shell stays, to wait for the processes whose parent has ended.
+  unshare "${options[@]}" --pid --fork --kill-child --mount-proc \
+    bash -c 'mount -t tmpfs tmpfs /run && "$@"; exit $?' bash "$@"
+}
+if [ "$(id -u)" = 0 ] && [ -z "${APPVPN_ISOLATED:-}" ]; then
+  APPVPN_ISOLATED=1 isolated -- bash "$0" "$@"
+  exit
+fi
 APP=appvpn PREFIX=/app/appvpn OK="200"
 fails=0
 
@@ -168,9 +183,11 @@ network_checks() {
   settings true
   check "start before the restart" 0 "$(script main start)"
   check "stop before the restart" 0 "$(script main stop)"
-  cp "$APPVPN_BOOT_DIR/block.json" "$W/block.json" # -cleanup may remove it
+  cp "$APPVPN_BOOT_DIR/block.json" "$W/block.json"
   "$W/app/bin/appvpn-$ARCH" -cleanup >/dev/null 2>&1
   check "no rule after the restart" "$OPEN" "$(protection)"
+  "$W/app/bin/appvpn-$ARCH" -cleanup -boot-block "$APPVPN_BOOT_DIR/block.json" >/dev/null 2>&1
+  check "a cleanup removes who to block too" no "$([ -e "$APPVPN_BOOT_DIR/block.json" ] && echo yes || echo no)"
   cp "$W/block.json" "$APPVPN_BOOT_DIR/block.json"
   # The command itself, as systemd reads it, in the folder of the test.
   read -ra command <<< "$(unit_lines ExecStart | sed "s|/var/lib/appvpn/|$APPVPN_BOOT_DIR/|g")"
@@ -248,6 +265,9 @@ check "the unit never holds the start of the NAS" yes "$(grep -q '^TimeoutStartS
 check "the unit comes before the network" yes "$(same "$(unit_lines Before)" "network-pre.target shutdown.target")"
 check "the unit asks for the target it comes before" yes "$(same "$(unit_lines Wants)" "network-pre.target")"
 check "the unit is for an installed package with apps to block" yes "$(same "$(unit_lines ConditionPathExists)" "/var/apps/appvpn/manifest|/var/lib/appvpn/block.json")"
+check "the unit comes after what loads rules" yes "$(same "$(unit_lines After)" "local-fs.target systemd-modules-load.service systemd-sysctl.service nftables.service netfilter-persistent.service")"
+mkdir "$W/empty"
+check "-boot without a file does not start the server" "1 no" "$(timeout 5 "$W/app/bin/appvpn-$ARCH" -boot "" -state "$W/empty" -socket "$W/err.sock" >/dev/null 2>&1; echo "$? $([ -e "$W/err.sock" ] && echo yes || echo no)")"
 check status 0 "$(cmd main status)"
 sleep 2
 pid="$(cat "$W/var/server.pid")"
@@ -344,6 +364,6 @@ check "uninstall deletes only real app folders" yes "$(wizard_delete_data=true c
 
 mkdir "$W/netvar"
 # Outside its own namespace this part would change the machine's network.
-as_root unshare -n bash "$(readlink -f "$0")" --network "$W" || { echo "FAIL network checks"; fails=$((fails + 1)); }
+as_root env APPVPN_ISOLATED=1 bash -c "$(declare -f isolated)"'; isolated --net -- "$@"' bash bash "$(readlink -f "$0")" --network "$W" || { echo "FAIL network checks"; fails=$((fails + 1)); }
 
 if [ "$fails" -eq 0 ]; then echo "All checks passed."; else echo "$fails check(s) failed."; exit 1; fi
