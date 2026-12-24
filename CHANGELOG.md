@@ -15,7 +15,10 @@ Provider version: Private Internet Access, Surfshark, Proton VPN, IPVanish, Expr
 - OpenVPN file: its certificates and key can be files of their own, chosen with it. ([252e273](https://github.com/ValentinDoche/appvpn-fygoos/commit/252e273))
 - OpenVPN: the client runs as a user without any right, and App VPN alone changes the network. The kill switch and the leak protections are the same as with WireGuard. ([5022b01](https://github.com/ValentinDoche/appvpn-fygoos/commit/5022b01))
 - Proton VPN and IPVanish: sign in with the WireGuard file of your account. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
-- Provider logos: in the colours of their brands, with the one of CyberGhost instead of its letters.
+- Provider logos: in the colours of their brands, with the one of CyberGhost instead of its letters. ([937ad44](https://github.com/ValentinDoche/appvpn-fygoos/commit/937ad44))
+- Sign-in: a ZIP file, or a file of another kind than the one expected, is refused with a sentence that says what to choose. ([0657229](https://github.com/ValentinDoche/appvpn-fygoos/commit/0657229))
+- Sign-in: the first page says that a WireGuard or OpenVPN file works with any other provider. ([0657229](https://github.com/ValentinDoche/appvpn-fygoos/commit/0657229))
+- Sign-in: screen readers say how many files are chosen, and their names. ([0657229](https://github.com/ValentinDoche/appvpn-fygoos/commit/0657229))
 
 ### Fixes
 
