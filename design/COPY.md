@@ -572,6 +572,8 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `rules_remain` | after a sign-out | You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them. | "Signed out, but some protection rules could not be removed: ..." |
 | `config_unreadable` | status | Your settings could not be read. Sign in again, then choose your apps again. | "The saved settings could not be read. ..." |
 | `config_unreadable` | a change before the sign-in | Your settings could not be read. Sign in again first. | "Something went wrong: the saved settings cannot be read: sign in first" |
+| `invalid_address` | address of the web interface of qBittorrent: not an IPv4 address with a port (a name, `https`, a path) | Enter an address and a port, such as 127.0.0.1:8080. | New |
+| `invalid_address` | the same, not an address of the NAS | This address is not the one of your NAS. Use 127.0.0.1 with the port of qBittorrent. | New |
 | `bad_request` | not a request of this window | App VPN did not understand this request. Reload the window, then try again. | "Bad request.", "Missing X-Requested-With header." |
 | `bad_request` | app not in the list: removed, not readable, or run by the system | This app can't use the VPN now. Reload the window. | "This app is not installed." |
 | `bad_request` | Docker app | Docker apps can't use the VPN yet. Choose another app. | "Apps that run in Docker cannot use the VPN yet." |
@@ -581,6 +583,21 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 {place} for `no_server`: the server only knows the country code. The window takes the name from the country list and the city from the state. Without the list, it shows the sentence of the server.
 
 A code with several cases: the window shows the sentence of the server, except for `rate_limited` in the status and `no_server` with a known place.
+
+### Port forwarding
+
+In `portForward.error` and `portForward.code`, only in the state `failed`: no port, or one that the provider has not renewed for 15 minutes. It never changes `status` nor `protection`. The sentence is shown as it comes. The provider is the one in use. Before that, the cause is in the log only.
+
+| Code | Case | Final text |
+| --- | --- | --- |
+| `provider_down` | no answer, or one that can't be read | Private Internet Access did not answer when asked for a port. App VPN keeps trying. |
+| `rate_limited` | asked to wait | Private Internet Access received too many requests. App VPN asks for a port again later. |
+| `port_refused` | the request is refused, with a new sign-in too | Private Internet Access refused to give a port. App VPN keeps trying. |
+| `port_unusable` | three ports in a row below 1024 or already used on the NAS | Private Internet Access gave only ports that your NAS can't use. App VPN keeps trying. |
+| `bad_credentials` | the password is refused when the sign-in is renewed | Private Internet Access refused your username or password, so App VPN has no port. Update your password in Settings. |
+| none | the subscription has ended | Your Private Internet Access subscription has expired. Renew it, then try again. |
+
+What goes wrong with qBittorrent has no code here: `portForward.qbittorrent.state` says it, and its sentences are in 3.8.
 
 ### Without a code
 

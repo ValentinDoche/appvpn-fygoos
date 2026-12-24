@@ -289,6 +289,7 @@ func TestAConfigGoesTo050AndBack(t *testing.T) {
 
 	c = c.withCredentials(ProviderPIA, Credentials{Username: "p1", Password: " x "})
 	c.Country, c.City = "US", "Chicago"
+	c.portSettings = portSettings{PortForward: true, PortPayload: "cGF5", PortSignature: "c2ln", QBittorrent: true, QBittorrentAddress: "127.0.0.1:48080"}
 	if err := c.save(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +306,7 @@ func TestAConfigGoesTo050AndBack(t *testing.T) {
 	}
 	saved(old)
 	want := c
-	want.Credentials = Credentials{}
+	want.Credentials, want.portSettings = Credentials{}, portSettings{} // off, on the safe side
 	if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, want) || !got.blocksWhenStopped() {
 		t.Errorf("back from 0.5.0: %+v, %v, want %+v", got, err, want)
 	}
@@ -428,6 +429,35 @@ func TestTheLocationGoesWithItsProvider(t *testing.T) {
 		got := c.cfg.withCredentials(c.provider, Credentials{})
 		if got.location() != c.want || got.Provider != c.provider || got.LocationOf != "" {
 			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+func TestThePortSettingsGoWithTheirAccount(t *testing.T) {
+	c := defaultConfig().withCredentials(ProviderPIA, Credentials{Username: "p1", Password: "x"})
+	c.portSettings = portSettings{PortForward: true, PortPayload: "cGF5", PortSignature: "c2ln", QBittorrent: true, QBittorrentAddress: "127.0.0.1:48080"}
+	noClaim := c.portSettings
+	noClaim.setClaim(portClaim{})
+	for name, got := range map[string]struct{ got, want portSettings }{
+		"the same account": {c.withCredentials(ProviderPIA, c.Credentials).portSettings, c.portSettings},
+		"another password": {c.withCredentials(ProviderPIA, Credentials{Username: "p1", Password: "y"}).portSettings, noClaim},
+		"another provider": {c.withCredentials(ProviderNordVPN, Credentials{Token: "t"}).portSettings, portSettings{}},
+		"signed out":       {c.withoutCredentials().portSettings, portSettings{}},
+	} {
+		if got.got != got.want {
+			t.Errorf("%s: %+v, want %+v", name, got.got, got.want)
+		}
+	}
+	dir := t.TempDir()
+	for _, cfg := range []Config{c, c.withoutCredentials()} {
+		if err := cfg.save(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{configFile, configBackup} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || strings.Contains(string(data), "cGF5") || strings.Contains(string(data), "c2ln") {
+			t.Errorf("%s after a sign-out: %s, %v", name, data, err)
 		}
 	}
 }

@@ -191,6 +191,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{ErrRulesFailed, nord, "rules_failed", "Your change is saved. " + rules},
 		{ErrRulesRemain, nord, "rules_remain", "You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them."},
 		{ErrSignInFirst, nord, "config_unreadable", "Your settings could not be read. Sign in again first."},
+		{errAddressForm, login, "invalid_address", "Enter an address and a port, such as 127.0.0.1:8080."},
+		{errAddressAway, login, "invalid_address", "This address is not the one of your NAS. Use 127.0.0.1 with the port of qBittorrent."},
 		{errBadRequest, nord, "bad_request", "App VPN did not understand this request. Reload the window, then try again."},
 		{ErrUnknownApp, nord, "bad_request", "This app can't use the VPN now. Reload the window."},
 		{ErrDockerApp, nord, "bad_request", "Docker apps can't use the VPN yet. Choose another app."},
@@ -223,6 +225,14 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{errTunnelLost, nord, "", "The VPN connection was lost. App VPN keeps trying."},
 		{errors.New("x"), nord, "", "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."},
 	}...), userMessage)
+	check("port", []sentence{
+		{fmt.Errorf("PIA port: %w", ErrProviderDown), login, "provider_down", "Private Internet Access did not answer when asked for a port. App VPN keeps trying."},
+		{limited, login, "rate_limited", "Private Internet Access received too many requests. App VPN asks for a port again later."},
+		{fmt.Errorf("PIA: %w", errPortRefused), login, "port_refused", "Private Internet Access refused to give a port. App VPN keeps trying."},
+		{fmt.Errorf("PIA: %w", errPortUnusable), login, "port_unusable", "Private Internet Access gave only ports that your NAS can't use. App VPN keeps trying."},
+		{errLoginRefused, login, "bad_credentials", "Private Internet Access refused your username or password, so App VPN has no port. Update your password in Settings."},
+		{errSubscription, login, "", "Your Private Internet Access subscription has expired. Renew it, then try again."},
+	}, portMessage)
 	said := func(err error, _ Config) string { return err.Error() }
 	check("refused request", []sentence{
 		{errNotFromFygoOS, nord, "", "Open App VPN from the FygoOS desktop, as an admin."},

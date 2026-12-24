@@ -174,10 +174,21 @@ func publicIP(ctx context.Context, dialer *net.Dialer) (ip, country string) {
 // tunnelDialer opens App VPN's own sockets through the tunnel: they carry
 // probeMark, which the routing sends there.
 func tunnelDialer() *net.Dialer {
+	return markedDialer("")
+}
+
+// portDialer is tunnelDialer for the secrets of the port forwarding: bound to the
+// tunnel, its sockets fail when there is none, even without the kill switch.
+func portDialer() *net.Dialer { return markedDialer(tunnelIf) }
+
+func markedDialer(device string) *net.Dialer {
 	return &net.Dialer{Timeout: 8 * time.Second, Control: func(_, _ string, c syscall.RawConn) error {
 		var serr error
 		if err := c.Control(func(fd uintptr) {
 			serr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_MARK, probeMark)
+			if serr == nil && device != "" {
+				serr = syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, device)
+			}
 		}); err != nil {
 			return err
 		}

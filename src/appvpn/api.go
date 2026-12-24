@@ -37,6 +37,12 @@ type (
 	optionsRequest struct {
 		KillSwitch *bool `json:"killSwitch"`
 		BlockIPv6  *bool `json:"blockIPv6"`
+		// PortForward: only with a provider that can.
+		PortForward *bool `json:"portForward"`
+	}
+	qbittorrentRequest struct {
+		On      *bool   `json:"on"`
+		Address *string `json:"address"` // left out: unchanged
 	}
 )
 
@@ -95,10 +101,26 @@ func (a api) options(_ *http.Request, body json.RawMessage) error {
 	if json.Unmarshal(body, &req) != nil {
 		return errBadRequest // not the decoder's error: it may quote the body
 	}
-	if req.KillSwitch == nil && req.BlockIPv6 == nil {
+	if req.KillSwitch == nil && req.BlockIPv6 == nil && req.PortForward == nil {
 		return errBadRequest // an unknown field must not look like a change
 	}
+	if req.PortForward != nil {
+		if err := a.m.SetPortForward(*req.PortForward); err != nil {
+			return err
+		}
+		if req.KillSwitch == nil && req.BlockIPv6 == nil {
+			return nil
+		}
+	}
 	return a.m.SetOptions(req.KillSwitch, req.BlockIPv6)
+}
+
+func (a api) qbittorrent(_ *http.Request, body json.RawMessage) error {
+	var req qbittorrentRequest
+	if json.Unmarshal(body, &req) != nil || req.On == nil {
+		return errBadRequest
+	}
+	return a.m.SetQBittorrent(*req.On, req.Address)
 }
 
 func (a api) leakTest(r *http.Request, _ json.RawMessage) error {
@@ -119,17 +141,22 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 	if m.leak != nil && m.leak.HomeIP {
 		homeIP = m.leak.IP
 	}
+	port := m.portViewLocked()
 	m.mu.Unlock()
 
 	lines, err := lastLogLines(m.opts.StateDir, diagnosticsLogLines)
 	if err != nil {
 		log.Printf("diagnostics: %v", err)
 	}
-	return diagnostics{
+	d := diagnostics{
 		Version: m.version, Protocol: cfg.protocol(),
 		State: status.State, Provider: cfg.Provider, Server: status.Server,
 		Attempt: status.Attempt, RetryAt: status.RetryAt, Handshake: ago(status.Handshake, time.Now()),
 		KillSwitch: cfg.KillSwitch, IPv6Blocked: cfg.ipv6Blocked(), RulesFailed: rulesFailed,
 		Apps: slices.Clone(cfg.Apps), Network: networkState(run), Log: lines,
-	}.text(newScrubber(cfg, tunnel, status.DNS, homeIP, lines))
+	}
+	if port != nil {
+		d.Port, d.QBittorrent = port.State, port.QBittorrent.State
+	}
+	return d.text(newScrubber(cfg, tunnel, status.DNS, homeIP, lines))
 }

@@ -66,6 +66,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	if m.tunnel != nil && other {
 		m.tunnel.lost = true // it belongs to the old account
+		m.tunnel.endPort()
 	}
 	if other {
 		m.last, m.lastLeak = nil, nil
@@ -104,6 +105,7 @@ func (m *Manager) SignOut() error {
 		return err
 	}
 	m.endAttemptLocked()
+	m.tunnel.endPort() // before the token is forgotten: its request could bring it back
 	m.forgetSessionsLocked()
 	m.startOverLocked()
 	m.failed = nil

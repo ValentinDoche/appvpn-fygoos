@@ -44,7 +44,11 @@ func (f *fakeNetwork) record(format string, args ...any) error {
 }
 
 func (f *fakeNetwork) apply(fr firewallRules) error {
-	return f.record("apply %v kill switch %v tunnel %v", fr.uids, fr.killSwitch, fr.dns.IsValid())
+	call := fmt.Sprintf("apply %v kill switch %v tunnel %v", fr.uids, fr.killSwitch, fr.dns.IsValid())
+	if fr.open != (openPort{}) {
+		call += fmt.Sprintf(" port %d tcp %v udp %v", fr.open.port, fr.open.tcp, fr.open.udp)
+	}
+	return f.record("%s", call)
 }
 func (f *fakeNetwork) removeRules() error       { return f.record("remove rules") }
 func (f *fakeNetwork) ruleUIDs() ([]int, error) { return f.uids, nil }

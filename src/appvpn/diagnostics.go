@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -34,6 +35,8 @@ type diagnostics struct {
 	KillSwitch  bool
 	IPv6Blocked bool
 	RulesFailed bool
+	Port        string   // state of the port forwarding, "" when the provider has none
+	QBittorrent string   // state of what is given to it
 	Apps        []string // names of the selected apps
 	Network     []commandResult
 	Log         []string
@@ -58,6 +61,9 @@ func (d diagnostics) text(s *scrubber) string {
 	}
 	fmt.Fprintf(&b, "Last handshake: %s\n", orNone(d.Handshake))
 	fmt.Fprintf(&b, "Kill switch: %s\nIPv6 blocked: %s\nRules failed: %s\n", yesNo(d.KillSwitch), yesNo(d.IPv6Blocked), yesNo(d.RulesFailed))
+	if d.Port != "" {
+		fmt.Fprintf(&b, "Port forwarding: %s\nPort in qBittorrent: %s\n", d.Port, d.QBittorrent)
+	}
 	fmt.Fprintf(&b, "Apps: %s\n", orNone(strings.Join(d.Apps, ", ")))
 	for _, r := range d.Network {
 		fmt.Fprintf(&b, "\n$ %s\n%s\n", r.command, orNone(strings.TrimSpace(r.output)))
@@ -208,6 +214,13 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 	s := &scrubber{public: map[netip.Addr]bool{}, labels: map[string]string{}, count: map[string]int{}}
 	for _, secret := range cfg.secrets() {
 		s.addSecret(secret)
+	}
+	s.addSecret(cfg.PortPayload)
+	s.addSecret(cfg.PortSignature)
+	s.addSecret(payloadToken(cfg.PortPayload))
+	// With the address of the VPN, the port tells who the user is to other people.
+	if port, _, err := claimedPort(cfg.PortPayload); err == nil {
+		s.addSecret(strconv.Itoa(int(port)))
 	}
 	keep := func(text string, ok bool) {
 		if a, err := netip.ParseAddr(text); err == nil {

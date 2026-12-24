@@ -45,6 +45,7 @@ func (s *speedMeter) add(now time.Time) {
 
 // monitor samples the speed and looks up the users of the selected apps (one
 // may have been reinstalled with a new user), the interface and the handshake.
+// It keeps the forwarded port, and opens it only for the chosen apps.
 // Every 30 s it puts back the rules and the routes to the tunnel (another program
 // may have removed them). It reconnects a silent tunnel, and a failed one once
 // its delay is over.
@@ -74,7 +75,8 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if signedIn {
 		m.resolveAppsLocked()
 	}
-	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
+	m.checkPortLocked(now)
+	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids) || m.openPortLocked() != m.open) {
 		if err := m.applyRulesLocked(); err == nil && failed && signedIn {
 			m.leak = nil // of a test made meanwhile
 			m.retestLocked()
@@ -192,7 +194,8 @@ func (m *Manager) repairLocked(now time.Time, reason string) error {
 		log.Printf("tunnel: %s, the repair failed: %v: reconnecting", reason, err)
 		return errTunnelLost
 	}
-	if t.repaired.IsZero() { // else still the same failure: one line, one deadline
+	t.port.next = time.Time{} // to be asked again, once it answers
+	if t.repaired.IsZero() {  // else still the same failure: one line, one deadline
 		t.repaired = now
 		log.Printf("tunnel: %s: repaired, waiting for %s", reason, t.Server)
 	}

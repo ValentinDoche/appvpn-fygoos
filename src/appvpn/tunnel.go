@@ -162,6 +162,7 @@ type liveTunnel struct {
 	// NAS's clock does not make the tunnel look dead.
 	alive    time.Time
 	repaired time.Time // no handshake since this repair; zero: none needed
+	port     tunnelPort
 }
 
 // saw takes a handshake read at now.

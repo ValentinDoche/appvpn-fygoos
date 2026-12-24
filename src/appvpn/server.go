@@ -42,6 +42,7 @@ func Handler(m *Manager, prefix string, access *Access) http.Handler {
 	mux.HandleFunc("POST /api/reconnect", a.change(a.reconnect))
 	mux.HandleFunc("POST /api/apps", a.change(a.app))
 	mux.HandleFunc("POST /api/options", a.change(a.options))
+	mux.HandleFunc("POST /api/qbittorrent", a.change(a.qbittorrent))
 	mux.HandleFunc("POST /api/leaktest", a.change(a.leakTest))
 	mux.HandleFunc("POST /api/diagnostics", a.diagnostics)
 	guarded := authorized(access, mux)

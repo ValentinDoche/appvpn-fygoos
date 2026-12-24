@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -46,6 +48,17 @@ func TestMain(m *testing.M) {
 			fmt.Println(err)
 			os.Exit(1)
 		}
+	case "listen":
+		listenOn(os.Args[1], os.Args[2:])
+	case "qbittorrent":
+		l, err := net.Listen("tcp4", os.Args[1])
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println("ready")
+		http.Serve(l, &fakeQBittorrent{port: 6881, upnp: true, Server: &httptest.Server{Listener: l}})
+	case "relay":
+		relay(os.Args[1], os.Args[2])
 	case "count":
 		countPackets()
 	case "traffic":
@@ -121,8 +134,14 @@ func serveAddr(name, addr string) {
 // of the socket, empty to let the kernel choose.
 func ask(network, addr, from string) string {
 	d := net.Dialer{Timeout: 700 * time.Millisecond}
-	if from != "" {
-		d.LocalAddr = &net.TCPAddr{IP: net.ParseIP(from)}
+	if from != "" { // an address, or an address and a port
+		source, err := netip.ParseAddrPort(from)
+		if err != nil {
+			source = netip.AddrPortFrom(netip.MustParseAddr(from), 0)
+		}
+		if d.LocalAddr = net.TCPAddrFromAddrPort(source); strings.HasPrefix(network, "udp") {
+			d.LocalAddr = net.UDPAddrFromAddrPort(source)
+		}
 	}
 	conn, err := d.Dial(network, addr)
 	if err != nil {

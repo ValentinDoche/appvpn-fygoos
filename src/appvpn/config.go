@@ -1,6 +1,7 @@
 package appvpn
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,6 +40,7 @@ type Config struct {
 	// Changed by withCredentials and withoutCredentials only, saved as fields
 	// of the config.
 	Credentials
+	portSettings
 	Country string `json:"country"` // code, "" = recommended
 	City    string `json:"city"`    // "" = fastest
 	// LocationOf is the provider of the location above, while signed out.
@@ -52,6 +54,27 @@ type Config struct {
 	RecoveredUIDs []int `json:"recoveredUids,omitempty"`
 	KillSwitch    bool  `json:"killSwitch"`
 	BlockIPv6     bool  `json:"blockIPv6"`
+}
+
+// portSettings are those of the port forwarding, saved as fields of the config. All
+// go with the provider.
+type portSettings struct {
+	PortForward bool `json:"portForward,omitempty"`
+	// What gives the same port again, see portClaim. Secrets.
+	PortPayload   string `json:"portPayload,omitempty"`
+	PortSignature string `json:"portSignature,omitempty"`
+	// QBittorrent: give the port to the qBittorrent whose web interface is at
+	// QBittorrentAddress ("": defaultQBittorrent).
+	QBittorrent        bool   `json:"qbittorrent,omitempty"`
+	QBittorrentAddress string `json:"qbittorrentAddress,omitempty"`
+}
+
+func (p portSettings) claim() portClaim { return portClaim{p.PortPayload, p.PortSignature} }
+
+func (p *portSettings) setClaim(c portClaim) { p.PortPayload, p.PortSignature = c.Payload, c.Signature }
+
+func (p portSettings) qbittorrentAddress() string {
+	return cmp.Or(p.QBittorrentAddress, defaultQBittorrent)
 }
 
 func defaultConfig() Config {
@@ -90,7 +113,14 @@ func (c Config) withCredentials(provider string, cr Credentials) Config {
 	if provider != before {
 		c.Country, c.City = "", ""
 	}
+	old := c
 	c.Provider, c.Credentials, c.LocationOf = provider, cr.of(findProvider(provider).sign), ""
+	switch {
+	case provider != old.Provider:
+		c.portSettings = portSettings{}
+	case c.credentials() != old.credentials():
+		c.setClaim(portClaim{}) // it is the one of the old account
+	}
 	return c
 }
 
@@ -100,7 +130,7 @@ func (c Config) withoutCredentials() Config {
 	if c.signedIn() && c.Country != "" {
 		c.LocationOf = c.Provider
 	}
-	c.Provider, c.Credentials = "", Credentials{}
+	c.Provider, c.Credentials, c.portSettings = "", Credentials{}, portSettings{}
 	return c
 }
 
@@ -170,7 +200,9 @@ func (c Config) completed(provider string, cr Credentials) Credentials {
 // asksKey: the current provider asks for a private key.
 func (c Config) asksKey() bool { return findProvider(c.Provider).sign == signKey }
 
-func (c Config) location() Location { return Location{Country: c.Country, City: c.City} }
+func (c Config) location() Location {
+	return Location{Country: c.Country, City: c.City, ForwardsPort: c.PortForward}
+}
 
 // hasApp reports whether the app uses the VPN.
 func (c Config) hasApp(name string) bool {
