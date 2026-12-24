@@ -38,6 +38,7 @@ func wireGuardSeeds() []string {
 		confWith("Address = 192.168.1.50/24"), confWith("Address=fd00::2/128, 10.2.0.2/32, 10.9.9.9/32\nDNS=fd00::1, vpn.example, 10.2.0.1"),
 		confWith("Address=10.2.0.2/32\nAddress=fd00::2/128\nDNS=10.2.0.1\nDNS=9.9.9.9"), confWith("Address=::ffff:10.2.0.2/128"),
 		confWith("Address=10.2.0.2/33"), confWith("Address=10.2.0.2/-1"), confWith("Address=010.2.0.2"), confWith("Address=,,,"),
+		valid + "PresharedKey = # none\n", valid + "PresharedKey=" + testKey + "\nPresharedKey=\n",
 		// Endpoints.
 		key + address + peer + "Endpoint=vpn.example", key + address + peer + "Endpoint=vpn.example:51820",
 		key + address + peer + "Endpoint=:51820", key + address + peer + "Endpoint=h:99999", key + address + peer + "Endpoint=h:0",

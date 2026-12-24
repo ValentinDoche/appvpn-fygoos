@@ -311,10 +311,45 @@ func TestAConfigGoesTo050AndBack(t *testing.T) {
 	}
 }
 
+func TestTheNewProvidersGoTo050AndBack(t *testing.T) {
+	for provider, c := range map[string]struct{ given, back Credentials }{
+		ProviderSurfshark: {Credentials{Key: "k"}, Credentials{}}, // not known there: to enter again
+		ProviderProton:    {Credentials{Conf: "c", ConfName: "fr.conf"}, Credentials{Conf: "c", ConfName: "fr.conf"}},
+		ProviderIPVanish:  {Credentials{Conf: "c"}, Credentials{Conf: "c"}},
+	} {
+		dir := t.TempDir()
+		cfg := defaultConfig().withApp("a", true).withCredentials(provider, c.given)
+		cfg.Country, cfg.City = "FR", "Paris"
+		if err := cfg.save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, cfg) || got.Version != 1 {
+			t.Errorf("%s: loaded %+v, %v", provider, got, err)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, configFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var old config050
+		if err := json.Unmarshal(data, &old); err != nil || old.Version != 1 || old.Provider != provider {
+			t.Fatalf("%s: 0.5.0 reads %+v, %v", provider, old, err)
+		}
+		if data, err = json.MarshalIndent(old, "", "  "); err != nil {
+			t.Fatal(err)
+		}
+		writeState(t, dir, configFile, string(data))
+		cfg.Credentials = c.back
+		if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, cfg) || !got.blocksWhenStopped() {
+			t.Errorf("%s: back from 0.5.0: %+v, %v", provider, got, err)
+		}
+	}
+}
+
 func TestOnlyWhatTheProviderAsksForIsSaved(t *testing.T) {
-	all := Credentials{Token: "t", Username: "u", Password: "p", Conf: "c", ConfName: "fr.conf"}
+	all := Credentials{Token: "t", Username: "u", Password: "p", Key: "k", Conf: "c", ConfName: "fr.conf"}
 	for provider, want := range map[string]Credentials{
 		ProviderNordVPN: {Token: "t"}, ProviderPIA: {Username: "u", Password: "p"}, ProviderWireGuard: {Conf: "c", ConfName: "fr.conf"},
+		ProviderSurfshark: {Key: "k"}, ProviderProton: {Conf: "c", ConfName: "fr.conf"}, ProviderIPVanish: {Conf: "c", ConfName: "fr.conf"},
 	} {
 		if got := defaultConfig().withCredentials(provider, all).Credentials; got != want {
 			t.Errorf("%s: %+v", provider, got)

@@ -13,6 +13,7 @@ import (
 // Classes of the errors shown in the window, which never compares sentences.
 const (
 	codeBadCredentials   = "bad_credentials"
+	codeInvalidKey       = "invalid_key"
 	codeRateLimited      = "rate_limited"
 	codeProviderDown     = "provider_down"
 	codeNoServer         = "no_server"
@@ -58,6 +59,8 @@ func errorCode(err error) string {
 		return codeRulesRemain
 	case errors.As(err, &file):
 		return file.code
+	case errors.Is(err, errPrivateKeyInvalid): // before the class that it wraps
+		return codeInvalidKey
 	case errors.Is(err, ErrBadCredentials):
 		return codeBadCredentials
 	case errors.Is(err, ErrRateLimited):
@@ -94,6 +97,10 @@ func userMessage(err error, cfg Config) string {
 		return cfg.providerName() + " did not accept the key of this NAS. Check your subscription, then try again."
 	case errors.Is(err, errLoginMissing):
 		return "Your " + cfg.providerName() + textLoginMissing
+	case errors.Is(err, errPrivateKeyMissing):
+		return "Your " + cfg.providerName() + " private key is missing. Enter it again in Settings."
+	case errors.Is(err, errPrivateKeyInvalid):
+		return "This is not a WireGuard private key. Copy it again from " + cfg.providerName() + "."
 	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
 		return cfg.providerName() + textLoginRefused
 	case errors.Is(err, ErrBadCredentials):
@@ -112,8 +119,11 @@ func userMessage(err error, cfg Config) string {
 		return textUnknownVPN
 	case errors.Is(err, errTunnelLost):
 		return "The VPN connection was lost. App VPN keeps trying."
-	case errors.Is(err, errNoHandshake) && cfg.Provider == ProviderWireGuard:
+	case errors.Is(err, errNoHandshake) && cfg.asksFile():
 		return "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."
+	case errors.Is(err, errNoHandshake) && cfg.asksKey(): // a key that the provider deleted gets no other answer
+		return "The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at " +
+			cfg.providerName() + ", then update it."
 	case errors.Is(err, errNoHandshake):
 		return "The VPN server does not answer. App VPN keeps trying."
 	}
@@ -141,6 +151,8 @@ func actionMessage(err error, cfg Config) string {
 		return "Your change is saved. " + textRulesFailed
 	case errors.Is(err, ErrRulesRemain):
 		return textRulesRemain
+	case errors.Is(err, errPrivateKeyMissing), errors.Is(err, errPrivateKeyInvalid):
+		return userMessage(err, cfg)
 	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
 		return cfg.providerName() + textLoginNotTaken
 	case errors.Is(err, ErrBadCredentials):

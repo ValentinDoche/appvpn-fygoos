@@ -165,7 +165,7 @@ func newFakePIA(t *testing.T) (*fakePIA, *pia) {
 	f.ports = []int{int(f.addr.Port())}
 	p := newPIA()
 	p.tokenURL, p.listURL = f.URL+"/token", f.URL+"/list"
-	p.web = piaClient(f.ca.pool(), "", netip.AddrPort{})
+	p.web = directClient(f.ca.pool(), "", netip.AddrPort{})
 	p.roots, p.listKey = f.ca.pool(), &signer.PublicKey
 	p.checkServer = func(netip.Addr) error { return nil } // all on 127.0.0.1
 	p.networks = func() (ownNetworks, error) { return piaHome, nil }
@@ -429,7 +429,7 @@ func TestPIAFollowsNoRedirectAndUsesNoProxy(t *testing.T) {
 	if err := p.Verify(context.Background(), piaUser); !errors.Is(err, ErrProviderDown) {
 		t.Errorf("err = %v", err)
 	}
-	server := piaClient(f.ca.pool(), "paris1", f.addr)
+	server := directClient(f.ca.pool(), "paris1", f.addr)
 	resp, err := server.Get("https://paris1/unknown")
 	if err != nil || resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("server: %v, %v", resp, err)
@@ -576,7 +576,7 @@ func TestPIADoesNotWaitLongForAnAnswer(t *testing.T) {
 		"connection times": {time.Second, func(p *pia) {
 			r := piaRegion{}
 			r.Servers.WG = []piaServer{{IP: "192.0.2.1", CN: "x"}}
-			if got := p.nearest(context.Background(), slices.Repeat([]piaRegion{r}, 3*piaMaxProbes), 1337); len(got) != 3*piaMaxProbes {
+			if got := p.nearest(context.Background(), slices.Repeat([]piaRegion{r}, 3*maxProbes), 1337); len(got) != 3*maxProbes {
 				t.Errorf("%d regions left", len(got))
 			}
 		}},
@@ -620,8 +620,8 @@ func TestPIALimitsTheProbesAtOnce(t *testing.T) {
 		}
 		r := piaRegion{}
 		r.Servers.WG = []piaServer{{IP: "192.0.2.1", CN: "x"}}
-		p.nearest(context.Background(), slices.Repeat([]piaRegion{r}, 3*piaMaxProbes), 1337)
-		if most != piaMaxProbes || all != 3*piaMaxProbes {
+		p.nearest(context.Background(), slices.Repeat([]piaRegion{r}, 3*maxProbes), 1337)
+		if most != maxProbes || all != 3*maxProbes {
 			t.Errorf("%d at once, %d in all", most, all)
 		}
 	})
@@ -660,7 +660,7 @@ func TestPIARefusesAnOldVersionOfTLS(t *testing.T) {
 	srv.TLS = &tls.Config{Certificates: []tls.Certificate{*cert}, MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS11}
 	srv.StartTLS()
 	defer srv.Close()
-	client := piaClient(ca.pool(), "paris1", netip.MustParseAddrPort(srv.Listener.Addr().String()))
+	client := directClient(ca.pool(), "paris1", netip.MustParseAddrPort(srv.Listener.Addr().String()))
 	if resp, err := client.Get("https://paris1/"); err == nil {
 		resp.Body.Close()
 		t.Error("TLS 1.1 was accepted")

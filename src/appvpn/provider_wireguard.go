@@ -56,7 +56,9 @@ var (
 // errServerNotFound: the name of the file's server has no address now.
 var errServerNotFound = fmt.Errorf("name not found: %w", ErrProviderDown)
 
-// wireGuardFile uses a wg-quick style .conf file from any provider.
+// wireGuardFile uses a wg-quick style .conf file from any provider. The same one
+// serves the providers of kind signFile: nothing in a file proves where it comes
+// from, so that is not checked.
 type wireGuardFile struct {
 	resolver *net.Resolver
 }
@@ -180,7 +182,9 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 			}
 			tc.PeerKey, err = decodeKey(value)
 		case "peer.presharedkey":
-			tc.PresharedKey, err = decodeKey(value)
+			if value != "" { // some files leave it empty: there is none
+				tc.PresharedKey, err = decodeKey(value)
+			}
 		case "peer.endpoint":
 			endpoint = value
 		}

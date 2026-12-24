@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Provider version: Private Internet Access can be used.
+Provider version: Private Internet Access, Surfshark, Proton VPN and IPVanish can be used.
 
 ### Features
 
@@ -10,10 +10,13 @@ Provider version: Private Internet Access can be used.
 - Private Internet Access: choose a country or a city. The virtual locations say so, and the recommended server is a real one when there is one. ([610c85c](https://github.com/ValentinDoche/appvpn-fygoos/commit/610c85c))
 - Private Internet Access: a server that gives an address of your home network, or your NAS as DNS, is not used. ([78dd42f](https://github.com/ValentinDoche/appvpn-fygoos/commit/78dd42f))
 - Settings: "Signed in as" with your username, and "Update password" without signing out. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
+- Surfshark: sign in with a WireGuard private key of your Surfshark account, then choose a country or a city. The key is saved on the NAS and never sent, and the virtual locations say so. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
+- Proton VPN and IPVanish: sign in with the WireGuard file of your account. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
 
 ### Fixes
 
 - Sign-in: in a short window, the form scrolls from its top. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
+- WireGuard file: an empty `PresharedKey` line is read as no preshared key, instead of refusing the file. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
 
 ## 0.5.0-1
 

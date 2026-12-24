@@ -43,6 +43,9 @@ func TestEachErrorHasItsCodeAndItsSentence(t *testing.T) {
 		{fmt.Errorf("%w: disk full", errNotSaved), "", "Your change could not be saved."},
 		{errors.New("secret detail"), "", "Something went wrong."},
 		{errFileTooLarge, "file_too_large", "This file is too large"},
+		{fmt.Errorf("Surfshark: %w", errPrivateKeyInvalid), "invalid_key", "This is not a WireGuard private key."},
+		{fmt.Errorf("Surfshark: %w", errPrivateKeyMissing), "bad_credentials", "Your NordVPN private key is missing."},
+		{errOwnNetwork, "", "Something went wrong."},
 	} {
 		if got := errorCode(c.err); got != c.code {
 			t.Errorf("%v: code %q, want %q", c.err, got, c.code)
@@ -54,8 +57,9 @@ func TestEachErrorHasItsCodeAndItsSentence(t *testing.T) {
 }
 
 func TestEachFailedConnectionHasItsCodeAndItsSentence(t *testing.T) {
-	file, abroad := oneApp(), oneApp()
+	file, abroad, proton, ipvanish, key := oneApp(), oneApp(), oneApp(), oneApp(), oneApp()
 	file.Provider, abroad.Country = ProviderWireGuard, "FR"
+	proton.Provider, ipvanish.Provider, key.Provider = ProviderProton, ProviderIPVanish, ProviderSurfshark
 	for _, c := range []struct {
 		err        error
 		cfg        Config
@@ -68,6 +72,12 @@ func TestEachFailedConnectionHasItsCodeAndItsSentence(t *testing.T) {
 		{ErrNoServer, abroad, "no_server", "No server is available in this location."},
 		{errNoHandshake, oneApp(), "no_handshake", "The VPN server does not answer. App VPN keeps trying."},
 		{errNoHandshake, file, "no_handshake", "The VPN server does not answer. If it lasts, download a new file"},
+		{errNoHandshake, proton, "no_handshake", "The VPN server does not answer. If it lasts, download a new file"},
+		{errNoHandshake, ipvanish, "no_handshake", "The VPN server does not answer. If it lasts, download a new file"},
+		{errNoHandshake, key, "no_handshake", "The VPN server does not answer. If it lasts, your private key may be wrong or deleted."},
+		{errPrivateKeyMissing, key, "bad_credentials", "Your Surfshark private key is missing."},
+		{errPrivateKeyInvalid, key, "invalid_key", "This is not a WireGuard private key."},
+		{errOwnNetwork, key, "", "The VPN could not start."},
 		{fmt.Errorf("endpoint: %w", errEndpointIPv6), file, "invalid_file", "The server of this file uses IPv6"},
 		{errTunnelLost, oneApp(), "", "The VPN connection was lost."},
 		{errors.New("detail"), oneApp(), "", "The VPN could not start."},
@@ -87,8 +97,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nord, abroad, file, login := oneApp(), oneApp(), oneApp(), oneApp()
-	abroad.Country, file.Provider, login.Provider = "FR", ProviderWireGuard, ProviderPIA
+	nord, abroad, file, login, key := oneApp(), oneApp(), oneApp(), oneApp(), oneApp()
+	abroad.Country, file.Provider, login.Provider, key.Provider = "FR", ProviderWireGuard, ProviderPIA, ProviderSurfshark
 	limited := &rateLimitError{12 * time.Second}
 	const rules = "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center."
 	type sentence struct {
@@ -129,6 +139,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		sentence{ErrProviderDown, nord, "provider_down", "The request to NordVPN failed. Check the internet connection of your NAS."},
 		sentence{errServerNotFound, file, "provider_down", "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."},
 		sentence{errNoAccountKey, nord, "", "NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again."},
+		sentence{errPrivateKeyInvalid, key, "invalid_key", "This is not a WireGuard private key. Copy it again from Surfshark."},
+		sentence{errPrivateKeyMissing, key, "bad_credentials", "Your Surfshark private key is missing. Enter it again in Settings."},
 		sentence{errSubscription, login, "", "Your Private Internet Access subscription has expired. Renew it, then try again."},
 		sentence{errKeyRefused, login, "", "Private Internet Access did not accept the key of this NAS. Check your subscription, then try again."})
 	check("form", append(both[:len(both):len(both)], []sentence{
@@ -160,6 +172,7 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{ErrNoServer, nord, "no_server", "No server is available now. App VPN keeps trying."},
 		{errNoHandshake, nord, "no_handshake", "The VPN server does not answer. App VPN keeps trying."},
 		{errNoHandshake, file, "no_handshake", "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."},
+		{errNoHandshake, key, "no_handshake", "The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at Surfshark, then update it."},
 		{ErrUnknownProvider, nord, "bad_request", "This provider is not supported. Choose another one."},
 		{errTunnelLost, nord, "", "The VPN connection was lost. App VPN keeps trying."},
 		{errors.New("x"), nord, "", "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."},
@@ -379,7 +392,7 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 	conf := canaryConfig().Conf
 	const canaryPassword = " canary password+p-canary "
 	secrets := []string{strings.TrimSpace(canaryPassword), token, token[:40], token[8:], strings.TrimRight(canaryPrivate, "="), strings.TrimRight(canaryShared, "="),
-		strings.TrimRight(canaryKey('k'), "="), "PrivateKey", canaryPrivate[:12], strings.TrimRight(canaryTunnelKey, "="), strings.TrimRight(canaryTunnelShared, "=")}
+		strings.TrimRight(canaryKey('k'), "="), "PrivateKey", canaryPrivate[:12], strings.TrimRight(canaryKey('v'), "="), strings.TrimRight(canaryTunnelKey, "="), strings.TrimRight(canaryTunnelShared, "=")}
 	quote := func(s string) string {
 		data, err := json.Marshal(s)
 		if err != nil {
@@ -391,6 +404,9 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 		ProviderNordVPN:   `{"provider":"nordvpn","token":` + quote(token) + `}`,
 		ProviderWireGuard: `{"provider":"wireguard","conf":` + quote(conf) + `,"confName":"` + name + `"}`,
 		ProviderPIA:       `{"provider":"pia","username":"p-canary","password":` + quote(canaryPassword) + `}`,
+		ProviderSurfshark: `{"provider":"surfshark","key":` + quote(" "+canaryKey('v')+"\n") + `}`,
+		ProviderProton:    `{"provider":"protonvpn","conf":` + quote(conf) + `,"confName":"` + name + `"}`,
+		ProviderIPVanish:  `{"provider":"ipvanish","conf":` + quote(conf) + `,"confName":"` + name + `"}`,
 	} {
 		cfg := oneApp()
 		cfg.Provider, cfg.Token = "", ""
@@ -398,7 +414,7 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 		tc := canaryTunnel()
 		tc.Server = "one"
 		net.change(func() { net.servers = []TunnelConfig{tc} })
-		m.providers[ProviderWireGuard], m.providers[ProviderPIA] = m.providers[ProviderNordVPN], m.providers[ProviderNordVPN]
+		m.providers[provider] = m.providers[ProviderNordVPN]
 		srv := managerServer(t, m)
 		check := func(what, body string) {
 			t.Helper()
@@ -433,6 +449,9 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 			ProviderNordVPN:   `"account":{"provider":"nordvpn","sign":"token","tokenEnd":"cdef"}`,
 			ProviderWireGuard: `"account":{"provider":"wireguard","sign":"file","fileName":"` + name + `"}`,
 			ProviderPIA:       `"account":{"provider":"pia","sign":"login","username":"p-canary"}`,
+			ProviderSurfshark: `"account":{"provider":"surfshark","sign":"key"}`,
+			ProviderProton:    `"account":{"provider":"protonvpn","sign":"file","fileName":"` + name + `"}`,
+			ProviderIPVanish:  `"account":{"provider":"ipvanish","sign":"file","fileName":"` + name + `"}`,
 		}[provider]
 		if s := state("signed in"); !strings.Contains(s, want) {
 			t.Errorf("%s: %s, want %s", provider, s, want)
@@ -475,8 +494,11 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 
 func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
-	m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
-	for _, c := range []struct{ provider, want string }{{ProviderWireGuard, "fr.conf"}, {ProviderNordVPN, ""}} {
+	for _, id := range append(fileProviders, ProviderSurfshark) {
+		m.providers[id] = m.providers[ProviderNordVPN]
+	}
+	for _, c := range []struct{ provider, want string }{{ProviderWireGuard, "fr.conf"}, {ProviderNordVPN, ""}, {ProviderProton, "fr.conf"},
+		{ProviderSurfshark, ""}, {ProviderIPVanish, "fr.conf"}} {
 		if err := m.SignIn(context.Background(), c.provider, Credentials{Token: "t", Conf: "c", ConfName: "fr.conf"}); err != nil {
 			t.Fatal(err)
 		}
@@ -499,21 +521,28 @@ func TestTheNameOfTheFileIsCleanedAtSignIn(t *testing.T) {
 }
 
 func TestTheSameFileUnderAnotherNameIsNotAnotherAccount(t *testing.T) {
+	for _, id := range fileProviders {
+		sameFileUnderAnotherName(t, id)
+	}
+}
+
+func sameFileUnderAnotherName(t *testing.T, provider string) {
+	t.Helper()
 	cfg := oneApp()
-	cfg.Provider, cfg.Credentials = ProviderWireGuard, Credentials{Conf: "same", ConfName: "old.conf"}
+	cfg.Provider, cfg.Credentials = provider, Credentials{Conf: "same", ConfName: "old.conf"}
 	for conf, kept := range map[string]bool{"same": true, "other": false} {
 		m, net := fakeManager(t, cfg)
-		m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+		m.providers[provider] = m.providers[ProviderNordVPN]
 		m.connect()
 		m.wg.Wait()
 		m.lastLeak = &LastLeak{}
 		net.change(func() { net.providerErr = ErrProviderDown }) // so that only a kept tunnel stays
-		if err := m.SignIn(context.Background(), ProviderWireGuard, Credentials{Conf: conf, ConfName: "new.conf"}); err != nil {
+		if err := m.SignIn(context.Background(), provider, Credentials{Conf: conf, ConfName: "new.conf"}); err != nil {
 			t.Fatal(err)
 		}
 		m.wg.Wait()
 		if v := m.View(); (v.LastLeak != nil) != kept || (v.Last != nil) != kept || (v.Status.State == StateConnected) != kept || v.Account.FileName != "new.conf" {
-			t.Errorf("%s: last %+v, leak %+v, status %+v, account %+v", conf, v.Last, v.LastLeak, v.Status, v.Account)
+			t.Errorf("%s, %s: last %+v, leak %+v, status %+v, account %+v", provider, conf, v.Last, v.LastLeak, v.Status, v.Account)
 		}
 	}
 }
@@ -532,6 +561,90 @@ func TestARefusedSignInWithAPasswordSpeaksOfThePassword(t *testing.T) {
 	for _, field := range []string{"username", "password"} {
 		if _, body := post(t, srv, "signin", `{"provider":"pia","`+field+`":"`+strings.Repeat("a", maxLogin+1)+`"}`); !strings.Contains(body, `"bad_request"`) {
 			t.Errorf("a very long %s: %s", field, body)
+		}
+	}
+}
+
+func TestAPrivateKeyIsCheckedCleanedAndSavedAndCanBeUpdatedWhileSignedIn(t *testing.T) {
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	m, _ := fakeManager(t, oneApp())
+	f, s := newFakeSurfshark(t)
+	m.providers[ProviderSurfshark] = s
+	srv := managerServer(t, m)
+	signIn := func(key, want string) {
+		t.Helper()
+		body, err := json.Marshal(map[string]string{"provider": "surfshark", "key": key, "token": "x", "conf": "x"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, answer := post(t, srv, "signin", string(body))
+		m.wg.Wait()
+		if want == "" && code != http.StatusOK || want != "" && (code != http.StatusBadRequest || strings.TrimSpace(answer) != want) {
+			t.Errorf("%d %s, want %s", code, answer, want)
+		}
+	}
+	const invalid = `{"error":"This is not a WireGuard private key. Copy it again from Surfshark.","code":"invalid_key"}`
+	signIn("canary", invalid)
+	signIn("", invalid)
+	if m.config().Provider != ProviderNordVPN || f.requests() != 0 {
+		t.Errorf("a refused sign-in was saved, or asked %q", f.asked)
+	}
+	first, second := canaryKey('v'), canaryKey('t')
+	signIn(" "+first+"\n", "")
+	if v := m.View(); v.Status.State != StateConnected || v.Account.Sign != signKey || v.Status.City == "" {
+		t.Errorf("signed in: %+v, account %+v", v.Status, v.Account)
+	}
+	if err := m.SetLocation(Location{Country: "FR", City: "Paris"}); err != nil {
+		t.Fatal(err)
+	}
+	signIn(second, "")
+	signIn(surfsharkKey("fr-par.prod.surfshark.com"), invalid) // the key of a server
+	saved, err := loadConfig(m.opts.StateDir)
+	if want := (Credentials{Key: second}); err != nil || saved.Credentials != want || saved.Country != "FR" || saved.Version != 1 {
+		t.Errorf("saved %+v, %v", saved, err)
+	}
+	report := m.Diagnostics(output)
+	for _, secret := range []string{first, second, "canary", surfsharkDomain, surfsharkIP("fr-par.prod.surfshark.com").String()} {
+		if strings.Contains(report, secret) || strings.Contains(strings.Join(f.asked, ""), secret) {
+			t.Errorf("%s is in the diagnostics or in a request:\n%s", secret, report)
+		}
+		if strings.HasPrefix(secret, "canary") || len(secret) == 44 {
+			if strings.Contains(logged.String(), secret) {
+				t.Errorf("%s is in the log:\n%s", secret, &logged)
+			}
+		}
+	}
+}
+
+func TestAKeyLostByAnOlderVersionIsAskedAgainWithoutAnyRequest(t *testing.T) {
+	cfg := oneApp()
+	cfg.Provider, cfg.Token = ProviderSurfshark, ""
+	m, _ := fakeManager(t, cfg)
+	f, s := newFakeSurfshark(t)
+	m.providers[ProviderSurfshark] = s
+	m.connect()
+	m.wg.Wait()
+	v := m.View()
+	if st := v.Status; st.State != StateError || st.Code != "bad_credentials" || st.Error != "Your Surfshark private key is missing. Enter it again in Settings." {
+		t.Errorf("status %+v", st)
+	}
+	if v.Protection != "blocked" || len(f.asked)+len(f.looked) != 0 {
+		t.Errorf("protection %s, asked %q, looked up %q", v.Protection, f.asked, f.looked)
+	}
+}
+
+func TestTheServerOfAFileIsNotInWhatIsKnownOfTheLastTunnel(t *testing.T) {
+	for _, p := range registry {
+		cfg := oneApp()
+		cfg.Provider = p.id
+		m, _ := fakeManager(t, cfg)
+		m.providers[p.id] = m.providers[ProviderNordVPN]
+		m.connect()
+		m.wg.Wait()
+		if last := m.View().Last; last == nil || (last.Server == "") != (p.sign == signFile) {
+			t.Errorf("%s: %+v", p.id, last)
 		}
 	}
 }
@@ -677,7 +790,7 @@ func TestAProviderThatDoesNotWorkYetIsRefusedLikeAnUnknownOne(t *testing.T) {
 			ids = append(ids, p.id)
 		}
 	}
-	if len(ids) != 8 {
+	if len(ids) != 5 {
 		t.Fatalf("refused: %q", ids)
 	}
 	for _, id := range ids {
