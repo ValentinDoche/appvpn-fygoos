@@ -1,0 +1,69 @@
+{
+  "version": "",
+  "signedIn": false,
+  "protection": "none",
+  "provider": "",
+  "providers": [
+    {
+      "id": "protonvpn",
+      "name": "Proton VPN",
+      "sign": "file"
+    },
+    {
+      "id": "surfshark",
+      "name": "Surfshark",
+      "sign": "key"
+    },
+    {
+      "id": "nordvpn",
+      "name": "NordVPN",
+      "sign": "token"
+    },
+    {
+      "id": "pia",
+      "name": "Private Internet Access",
+      "sign": "login"
+    },
+    {
+      "id": "expressvpn",
+      "name": "ExpressVPN",
+      "sign": "file_login"
+    },
+    {
+      "id": "cyberghost",
+      "name": "CyberGhost",
+      "sign": "file_login"
+    },
+    {
+      "id": "ipvanish",
+      "name": "IPVanish",
+      "sign": "file"
+    },
+    {
+      "id": "wireguard",
+      "name": "WireGuard file",
+      "sign": "file"
+    },
+    {
+      "id": "openvpn",
+      "name": "OpenVPN file",
+      "sign": "file_login"
+    }
+  ],
+  "status": {
+    "state": "disconnected",
+    "reconnecting": false
+  },
+  "country": "",
+  "city": "",
+  "killSwitch": true,
+  "blockIPv6": true,
+  "ipv6Blocked": true,
+  "apps": [],
+  "speed": [],
+  "totalDown": 0,
+  "totalUp": 0,
+  "leak": null,
+  "leakRunning": false,
+  "rulesFailed": false
+}
