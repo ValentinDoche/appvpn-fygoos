@@ -56,6 +56,8 @@ func TestMain(m *testing.M) {
 		}
 	case "openvpn":
 		playOpenVPN()
+	case "wait":
+		time.Sleep(time.Hour)
 	default:
 		os.Exit(m.Run())
 	}

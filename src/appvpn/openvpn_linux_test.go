@@ -268,7 +268,7 @@ func TestANewClientWaitsForTheEndOfTheOneBefore(t *testing.T) {
 func TestOnlyAClientOfAPreviousRunIsKilled(t *testing.T) {
 	dir := t.TempDir()
 	copyOf := func(name string) string {
-		data, err := os.ReadFile("/bin/sleep")
+		data, err := os.ReadFile("/proc/self/exe") // not "sleep", which may be several programs in one, found by its name
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -278,7 +278,8 @@ func TestOnlyAClientOfAPreviousRunIsKilled(t *testing.T) {
 		return filepath.Join(dir, name)
 	}
 	start := func(path string) (*exec.Cmd, <-chan struct{}) {
-		cmd, done := exec.Command(path, "60"), make(chan struct{})
+		cmd, done := exec.Command(path), make(chan struct{})
+		cmd.Env = []string{"APPVPN_HELPER=wait"}
 		cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)

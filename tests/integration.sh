@@ -34,6 +34,26 @@ settings() { # kill switch
   printf '{"version":1,"provider":"nordvpn","token":"test","apps":["mine"],"appUids":{"mine":%s},"killSwitch":%s,"blockIPv6":true}' "$APP_UID" "$1" > "$TRIM_PKGVAR/config.json"
   cp "$TRIM_PKGVAR/config.json" "$TRIM_PKGVAR/config.json.bak"
 }
+OPENVPN_UID=2000005180
+openvpn_settings() { # the certificate was made for the tests, its key is not kept
+  local ca="MIH8MIGvoAMCAQICAQcwBQYDK2VwMA0xCzAJBgNVBAMTAmNhMCAXDTIwMDEwMTAwMDAwMFoYDzIwOTAwMTAxMDAwMDAwWjANMQswCQYDVQQDEwJjYTAqMAUGAytlcAMhAIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cozIwMDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBQ0dQ+YvVn8/JRtpFqqvpM74VSktTAFBgMrZXADQQDcDdSeJnnT0rbajKVmc0jSpibxyS9KjrFboH9MjF+5iX9jaMLpXUBjuy32oNQA8c1FXQUsWCH+jdlwhsF4/r4F"
+  printf '{"version":1,"provider":"openvpn","username":"test","password":"test","conf":"%s","apps":["mine"],"appUids":{"mine":%s},"killSwitch":true,"blockIPv6":true}' \
+    "client\\ndev tun\\nremote 203.0.113.9 1194\\nauth-user-pass\\n<ca>\\n-----BEGIN CERTIFICATE-----\\n$ca\\n-----END CERTIFICATE-----\\n</ca>\\n" "$APP_UID" > "$TRIM_PKGVAR/config.json"
+  cp "$TRIM_PKGVAR/config.json" "$TRIM_PKGVAR/config.json.bak"
+}
+# openvpn_client: the user and the rights of the client that runs, waited for up
+# to $1 tenths of a second (50 when not given). Found in its own namespace only.
+openvpn_client() {
+  local n dir
+  for ((n = 0; n < ${1:-50}; n++)); do
+    for dir in /proc/[0-9]*; do
+      [ "$(readlink "$dir/exe" 2>/dev/null)" = "$(readlink -f "$W/app/bin/openvpn-$ARCH")" ] || continue
+      awk '$1 == "Uid:" { u = $3 } $1 == "CapEff:" { printf "Uid: %s CapEff: %s\n", u, $2 }' "$dir/status"
+      return
+    done
+    sleep 0.1
+  done
+}
 # upgrade runs the scripts in the order of FygoOS 1.2.1202, the binaries being
 # replaced in between. $1: yes when the uninstall script is an old one, which
 # removes the rules; $2: name of the checks.
@@ -89,6 +109,15 @@ network_checks() {
   settings false
   check "upgrade with the kill switch off" 0 "$(TRIM_APP_STATUS=UPGRADE script install_callback)"
   check "the apps are not blocked" "$OPEN" "$(protection)"
+
+  # The OpenVPN client of the package, with a server that does not answer.
+  openvpn_settings
+  check "start with an OpenVPN file" 0 "$(script main start)"
+  check "the OpenVPN client runs without any right" "Uid: $OPENVPN_UID CapEff: 0000000000000000" "$(openvpn_client)"
+  check "the selected app is blocked meanwhile" "$BLOCKED" "$(protection)"
+  check "stop with an OpenVPN file" 0 "$(script main stop)"
+  check "no OpenVPN client after the stop" "" "$(openvpn_client 1)"
+  check "no OpenVPN folder nor interface after the stop" 0 "$({ ls -d /run/appvpn-openvpn-*; ip -o link show appvpn0; } 2>/dev/null | wc -l)"
 
   settings true
   check "upgrade with the rules gone" 0 "$(TRIM_APP_STATUS=UPGRADE script install_callback)"

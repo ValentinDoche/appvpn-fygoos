@@ -233,8 +233,9 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 	return nil
 }
 
-// waitHandshake returns the state of a new tunnel at its first handshake. No lock is held:
-// the user can sign out or change the settings, and a stop does not wait.
+// waitHandshake returns the state of a new tunnel at its first handshake. No
+// lock is held: the user can sign out or change the settings, and a stop does not
+// wait.
 func (m *Manager) waitHandshake(ctx context.Context, tc TunnelConfig) (tunnelState, error) {
 	limit := handshakeWait
 	if tc.OpenVPN != nil {
