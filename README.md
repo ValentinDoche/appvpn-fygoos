@@ -70,7 +70,7 @@ New versions come as new packages. Your sign-in, location and apps are kept. Whe
 
 ## Build
 
-Requires Go and [fnpack](https://developer.fnnas.com).
+Requires Go and [fnpack](https://developer.fnnas.com), on Linux x86-64. `tools/openvpn.sh`, called by `build.sh`, builds the OpenVPN client from pinned sources; it lists the tools it needs.
 
 ```bash
 FNPACK=/path/to/fnpack bash build.sh
@@ -95,5 +95,6 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 ## Credits
 
 - [WireGuard](https://www.wireguard.com) (kernel module, configured through its netlink API).
+- The package contains the [OpenVPN](https://openvpn.net/community/) client (GPL-2.0), built from source and not used yet, with OpenSSL (Apache-2.0), libcap-ng (LGPL-2.1) and musl (MIT). License texts in [`package/app/licenses`](package/app/licenses); the sources are attached to each release (`openvpn-sources.tar`).
 - Inspired by [gluetun](https://github.com/qdm12/gluetun).
 - Provider logos from [Simple Icons](https://simpleicons.org). The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.

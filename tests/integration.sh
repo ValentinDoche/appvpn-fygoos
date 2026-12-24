@@ -109,6 +109,7 @@ fi
 
 # ---------- The package ----------
 PKG="${1:-dist/appvpn.fpk}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"
 # The daemon only trusts root on the socket (no -socket-uids): FygoOS is played
 # by root, a rogue app by an ordinary user.
@@ -132,6 +133,12 @@ cmd() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
 
 check "no CRLF in cmd/*" 0 "$(grep -l $'\r' "$W"/pkg/cmd/* | wc -l)"
 check "cmd/main is executable" yes "$([ -x "$W/pkg/cmd/main" ] && echo yes || echo no)"
+check "OpenVPN client of both architectures, executable" yes "$([ -x "$W/app/bin/openvpn-arm64" ] && [ -x "$W/app/bin/openvpn-amd64" ] && echo yes || echo no)"
+check "OpenVPN client, expected binaries" 0 "$(cd "$W/app/bin" && sha256sum -c --quiet "$ROOT/tools/openvpn.sha256" >/dev/null 2>&1; echo $?)"
+bash "$ROOT/tests/openvpn.sh" "$W/app/bin/openvpn-$ARCH" || fails=$((fails + 1))
+for f in README openvpn openvpn-GPL-2 openssl libcap-ng-LGPL-2.1 musl zig; do
+  check "license text $f" yes "$([ -s "$W/app/licenses/$f.txt" ] && echo yes || echo no)"
+done
 check "no install or settings form" 0 "$(ls "$W/pkg/wizard/install" "$W/pkg/wizard/config" 2>/dev/null | wc -l)"
 
 touch "$W/var/server.log" && chmod 700 "$W/var/server.log" # as left by 0.2.0

@@ -23,7 +23,11 @@ env:
   TEST_FPK: dist/appvpn.fpk
 
 jobs:
+  openvpn:
+    uses: ./.github/workflows/openvpn.yml
+
   test:
+    needs: openvpn
     runs-on: ubuntu-latest
     outputs:
       sha256: ${{ steps.build.outputs.sha256 }}
@@ -55,8 +59,8 @@ jobs:
 
       - name: Lint
         run: |
-          if grep -rlI $'\r' package build.sh tests; then echo "CRLF line endings found"; exit 1; fi
-          shellcheck -S error package/cmd/* build.sh tests/*.sh
+          if grep -rlI $'\r' package build.sh tests tools; then echo "CRLF line endings found"; exit 1; fi
+          shellcheck -S error package/cmd/* build.sh tests/*.sh tools/*.sh
           for f in package/wizard/* package/config/* package/app/ui/config; do
             python -I -m json.tool "$f" > /dev/null || { echo "Invalid JSON: $f"; exit 1; }
           done
@@ -75,6 +79,12 @@ jobs:
           curl -fsSL "$FNPACK_URL" -o fnpack
           echo "$FNPACK_SHA256  fnpack" | sha256sum -c -
           sudo install -m 0755 fnpack /usr/local/bin/fnpack
+
+      # build.sh checks them against tools/openvpn.sha256.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: openvpn
+          path: .cache/openvpn
 
       - name: Build
         id: build
@@ -118,7 +128,7 @@ jobs:
     uses: ValentinDoche/ci-fygoos/.github/workflows/fygoos-test.yml@d91c8a0674a25df4daa9d42d2a52786f6cef63c2 # main, 2026-12-23
 
   release:
-    needs: [test, test-arm64, network, test-fygoos]
+    needs: [openvpn, test, test-arm64, network, test-fygoos]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -144,17 +154,23 @@ jobs:
           name: packages
           path: dist
 
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: openvpn-sources
+          path: dist
+
       # The section of this version in CHANGELOG.md, checked by the FygoOS test.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-notes
           path: .notes
 
-      # The other jobs of the run could have replaced the artifact.
+      # The other jobs of the run could have replaced the artifacts.
       - name: The package is the one built and tested
         env:
           SHA256: ${{ needs.test.outputs.sha256 }}
-        run: echo "$SHA256  $TEST_FPK" | sha256sum -c -
+          SOURCES_SHA256: ${{ needs.openvpn.outputs.sources-sha256 }}
+        run: printf '%s  %s\n' "$SHA256" "$TEST_FPK" "$SOURCES_SHA256" dist/openvpn-sources.tar | sha256sum -c -
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -165,8 +181,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           get() { sed -n "s/^$1=//p" package/manifest; }
-          (cd dist && sha256sum -- "${TEST_FPK##*/}" > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" "$TEST_FPK" dist/SHA256SUMS \
+          (cd dist && sha256sum -- "${TEST_FPK##*/}" openvpn-sources.tar > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" "$TEST_FPK" dist/openvpn-sources.tar dist/SHA256SUMS \
             --title "$(get display_name) ${GITHUB_REF_NAME#v}" --notes-file .notes/release-notes.md --verify-tag
 
   # The README images of this version, taken on FygoOS by the test. They go to
@@ -212,7 +228,7 @@ jobs:
             --body "Open the pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASE...$branch?expand=1"
 
   failed:
-    needs: [test, test-arm64, network, test-fygoos, release, screenshots]
+    needs: [openvpn, test, test-arm64, network, test-fygoos, release, screenshots]
     if: failure()
     runs-on: ubuntu-latest
     permissions:
