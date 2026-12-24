@@ -766,6 +766,32 @@ func TestAChangeByTheUserStartsTheDelaysAgainEvenDuringAnAttempt(t *testing.T) {
 	}
 }
 
+// The HTTP server goes on after a panic: with the lock still held, App VPN would be
+// alive but frozen.
+func TestAnActionThatPanicsReleasesTheLock(t *testing.T) {
+	for name, act := range map[string]func(*Manager) error{
+		"reconnection": (*Manager).Reconnect,
+		"location":     func(m *Manager) error { return m.SetLocation(Location{Country: "CH"}) },
+		"sign-in": func(m *Manager) error {
+			return m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"})
+		},
+	} {
+		m, _ := fakeManager(t, oneApp())
+		m.ctx = nil // the attempt can't start
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: no panic", name)
+				}
+			}()
+			act(m)
+		}()
+		if !m.mu.TryLock() {
+			t.Errorf("%s: the lock is still held", name)
+		}
+	}
+}
+
 func TestNothingIsRepairedAfterASignOut(t *testing.T) {
 	m, net := connected(t, oneApp())
 	if err := m.SignOut(); err != nil {
