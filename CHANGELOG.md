@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.5.0-1
+
+Providers version: the sign-in is ready for more VPN providers, and the kill switch covers the end of the connections too.
+
+### Features
+
+- Sign-in: square tiles with the logo and the name of each provider. ([13bda16](https://github.com/ValentinDoche/appvpn-fygoos/commit/13bda16))
+- Proton VPN, Surfshark and Private Internet Access are shown as "Soon": they can't be used yet. ([74829d3](https://github.com/ValentinDoche/appvpn-fygoos/commit/74829d3))
+- The logo and the name of your provider are shown in Settings, Location and the dialogs. ([bba6bf0](https://github.com/ValentinDoche/appvpn-fygoos/commit/bba6bf0))
+
+### Fixes
+
+- When a connection made through the VPN is closed, its last packets leave through the VPN only. ([b321821](https://github.com/ValentinDoche/appvpn-fygoos/commit/b321821)) ([b1be731](https://github.com/ValentinDoche/appvpn-fygoos/commit/b1be731))
+- With the kill switch on, the IPv6 block also applies to connections opened before it was turned on. ([fccee23](https://github.com/ValentinDoche/appvpn-fygoos/commit/fccee23)) ([97cc754](https://github.com/ValentinDoche/appvpn-fygoos/commit/97cc754))
+- With the kill switch on, DNS over TLS (port 853) to the local network is also refused by the routing, as a second barrier. ([fccee23](https://github.com/ValentinDoche/appvpn-fygoos/commit/fccee23))
+- A WireGuard file with a second `[Peer]` section, or with a server address that can't be one, is refused. ([80986af](https://github.com/ValentinDoche/appvpn-fygoos/commit/80986af))
+- The errors of a WireGuard file have a fixed reason in the log, which never quotes the file. ([8db035f](https://github.com/ValentinDoche/appvpn-fygoos/commit/8db035f))
+- A failed or incomplete answer of the system about WireGuard is no longer taken for a success. ([6625311](https://github.com/ValentinDoche/appvpn-fygoos/commit/6625311)) ([8409580](https://github.com/ValentinDoche/appvpn-fygoos/commit/8409580))
+- The diagnostics can be downloaded even when a server name has invalid characters. ([d3a36d2](https://github.com/ValentinDoche/appvpn-fygoos/commit/d3a36d2))
+- Error messages name the provider in use, or the one that was asked. ([6ea89e8](https://github.com/ValentinDoche/appvpn-fygoos/commit/6ea89e8)) ([fe11a60](https://github.com/ValentinDoche/appvpn-fygoos/commit/fe11a60))
+- Settings: the provider and its token are no longer cut in a narrow window. ([f3dc3f7](https://github.com/ValentinDoche/appvpn-fygoos/commit/f3dc3f7))
+- After a sign-out from another window, the sign-in starts again at the choice of the provider. ([227d684](https://github.com/ValentinDoche/appvpn-fygoos/commit/227d684))
+- Location: the countries of one provider are not kept for another. ([9573ad5](https://github.com/ValentinDoche/appvpn-fygoos/commit/9573ad5))
+- Settings saved by a newer version with a provider that this one does not know: the window says so, nothing is retried, and the kill switch keeps the apps blocked. ([7d7b39b](https://github.com/ValentinDoche/appvpn-fygoos/commit/7d7b39b))
+- The sign-in says when the list of providers is missing, with a button to try again. ([b14dbb3](https://github.com/ValentinDoche/appvpn-fygoos/commit/b14dbb3))
+
+### Core
+
+- One list of the providers, in the server, which sends it to the window. ([74829d3](https://github.com/ValentinDoche/appvpn-fygoos/commit/74829d3))
+- The credentials are saved and erased in one place, and all of them are hidden in the diagnostics. ([b520403](https://github.com/ValentinDoche/appvpn-fygoos/commit/b520403))
+
+### CI/CD
+
+- The network tests run as root on x86-64 and ARM64, on each pull request and before a release; a skipped test is a failure. ([ac750f9](https://github.com/ValentinDoche/appvpn-fygoos/commit/ac750f9)) ([2378970](https://github.com/ValentinDoche/appvpn-fygoos/commit/2378970))
+- The parser of WireGuard files is fuzzed on each pull request. ([351b843](https://github.com/ValentinDoche/appvpn-fygoos/commit/351b843)) ([6b5a6d5](https://github.com/ValentinDoche/appvpn-fygoos/commit/6b5a6d5))
+
 ## 0.4.0-2
 
 Dependency version: nothing changes in the app.
