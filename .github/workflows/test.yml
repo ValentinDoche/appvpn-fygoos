@@ -28,6 +28,19 @@ jobs:
         working-directory: src
         run: go vet ./... && go test ./...
 
+      # On Linux: most of the concurrent code is not compiled elsewhere.
+      - name: Race detector
+        working-directory: src
+        run: go test -race ./...
+
+      # Both systems in one run: what only the Linux files use is not reported as
+      # unused on Windows. The checks are in src/staticcheck.conf.
+      - name: Staticcheck
+        working-directory: src
+        run: |
+          printf 'linux: GOOS=linux\nwindows: GOOS=windows\n' |
+            go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -matrix ./...
+
       # With the Node of the runner. The files are modules without a package.json.
       - name: Window tests
         run: node --test "tests/ui/*.test.mjs"
