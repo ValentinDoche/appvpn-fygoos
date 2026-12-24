@@ -479,6 +479,8 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `bad_credentials` | form, username and password | Private Internet Access did not accept this username or password. Check both, then try again. | New |
 | `bad_credentials` | status, username and password | Private Internet Access refused your username or password. Update your password to connect again. | New |
 | `bad_credentials` | status, username and password missing (see `set.loginmissing`): nothing was asked to the provider | Your Private Internet Access username and password are missing. Enter them again in Settings. | New |
+| `bad_credentials` | form and status, private key missing (settings saved by an older version): nothing was asked to the provider | Your Surfshark private key is missing. Enter it again in Settings. | New |
+| `invalid_key` | form and status, private key: not the form of a key, or the public key of a server. Surfshark was not asked | This is not a WireGuard private key. Copy it again from Surfshark. | New |
 | `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
 | `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
 | `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |
@@ -488,8 +490,9 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `no_server` | place known by the window | No server is available in {place}. Choose another location. | "No server available there. Pick another location." |
 | `no_server` | country chosen, place not known (sent by the server) | No server is available in this location. Choose another location. | same |
 | `no_server` | any country (sent by the server) | No server is available now. App VPN keeps trying. | same |
-| `no_handshake` | not a file | The VPN server does not answer. App VPN keeps trying. | "The VPN server does not answer." |
-| `no_handshake` | WireGuard file | The VPN server does not answer. If it lasts, download a new file from your provider and replace this one. | same |
+| `no_handshake` | not a file nor a private key | The VPN server does not answer. App VPN keeps trying. | "The VPN server does not answer." |
+| `no_handshake` | WireGuard file, of a brand too | The VPN server does not answer. If it lasts, download a new file from your provider and replace this one. | same |
+| `no_handshake` | private key: a server that does not know it stays silent | The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at Surfshark, then update it. | New |
 | `tunnel_kept` | Reconnect or change of location | The first sentence of the cause, then: Your current connection is kept. | "The current connection is kept." |
 | `rules_failed` | status | The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center. | "The protection rules could not be applied. ..." |
 | `rules_failed` | after a change | Your change is saved. Then the sentence above. | "The change is saved, but the protection rules could not be applied. App VPN keeps trying." |

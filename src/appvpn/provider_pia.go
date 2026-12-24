@@ -9,7 +9,6 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
 	_ "embed"
 	"encoding/base64"
@@ -17,13 +16,11 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"io"
 	"mime/multipart"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,11 +41,10 @@ const (
 	piaListRetry = 10 * time.Minute
 
 	// Together, with piaTries servers, less than connectTimeout.
-	piaTokenTimeout   = 15 * time.Second
-	piaListTimeout    = 10 * time.Second
-	piaLatencyTimeout = time.Second
-	piaKeyTimeout     = 5 * time.Second // per server
-	piaSpareTimeout   = 2 * time.Second // the same, once a server accepted a key: it waits for the others
+	piaTokenTimeout = 15 * time.Second
+	piaListTimeout  = 10 * time.Second
+	piaKeyTimeout   = 5 * time.Second // per server
+	piaSpareTimeout = 2 * time.Second // the same, once a server accepted a key: it waits for the others
 
 	// A key stays on its server for hours: few of them, and one after the other.
 	piaCandidates = 2 // servers that accepted a key, per attempt
@@ -57,7 +53,6 @@ const (
 	piaMaxList    = 4 << 20
 	piaMaxAnswer  = 64 << 10
 	piaMaxRegions = 1000 // the others are left out: there are about 200
-	piaMaxProbes  = 100  // at once
 )
 
 // The CA of PIA's servers and the key that signs their list, both from PIA's
@@ -102,7 +97,7 @@ type pia struct {
 	// Changed by the tests only.
 	keyTimeout, spareTimeout time.Duration
 	now                      func() time.Time
-	latency                  func(context.Context, netip.AddrPort) (time.Duration, error)
+	latency                  latencyFunc
 	networks                 func() (ownNetworks, error)
 	checkServer              func(netip.Addr) error // the address of a server in the list
 
@@ -126,58 +121,10 @@ func newPIA() *pia {
 	}
 	return &pia{
 		tokenURL: piaTokenURL, listURL: piaListURL,
-		web: piaClient(nil, "", netip.AddrPort{}), roots: roots, listKey: key.(*rsa.PublicKey),
+		web: directClient(nil, "", netip.AddrPort{}), roots: roots, listKey: key.(*rsa.PublicKey),
 		keyTimeout: piaKeyTimeout, spareTimeout: piaSpareTimeout, now: time.Now, latency: connectTime,
 		networks: readOwnNetworks, checkServer: checkHost,
 	}
-}
-
-// piaClient has no proxy and follows no redirect: the password or the token
-// would go to another host. roots nil: the CAs of the system. With an address,
-// it connects there and expects the certificate of name.
-func piaClient(roots *x509.CertPool, name string, addr netip.AddrPort) *http.Client {
-	tr := &http.Transport{
-		TLSClientConfig:   &tls.Config{RootCAs: roots, ServerName: name, MinVersion: tls.VersionTLS12},
-		DisableKeepAlives: true,
-	}
-	if addr.IsValid() {
-		tr.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return new(net.Dialer).DialContext(ctx, "tcp4", addr.String())
-		}
-	}
-	return &http.Client{
-		Transport:     tr,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-}
-
-// connectTime is how long a TCP connection takes.
-func connectTime(ctx context.Context, addr netip.AddrPort) (time.Duration, error) {
-	start := time.Now()
-	conn, err := new(net.Dialer).DialContext(ctx, "tcp4", addr.String())
-	if err != nil {
-		return 0, err
-	}
-	conn.Close()
-	return time.Since(start), nil
-}
-
-// answer sends the request and returns the status and the body. Its errors have
-// a fixed text.
-func (p *pia) answer(client *http.Client, req *http.Request, limit int64) (*http.Response, []byte, error) {
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, nil, fmt.Errorf("no answer: %w", ErrProviderDown)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusTooManyRequests {
-		return nil, nil, &rateLimitError{parseRetryAfter(resp.Header.Get("Retry-After"), p.now())}
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, limit))
-	if err != nil {
-		return nil, nil, fmt.Errorf("incomplete answer: %w", ErrProviderDown)
-	}
-	return resp, body, nil
 }
 
 // askToken gets a new token and keeps it. A refusal leaves the one in place.
@@ -197,7 +144,7 @@ func (p *pia) askToken(ctx context.Context, c Credentials) (string, error) {
 		return "", err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
-	resp, body, err := p.answer(p.web, req, piaMaxAnswer)
+	resp, body, err := fetch(p.web, req, piaMaxAnswer, p.now())
 	if err != nil {
 		return "", fmt.Errorf("PIA token: %w", err)
 	}
@@ -285,18 +232,12 @@ type piaRegion struct {
 
 func (r piaRegion) streaming() bool { return strings.HasSuffix(r.Name, piaStreaming) }
 
-const (
-	piaStreaming = "Streaming Optimized"
-	piaVirtual   = " (virtual)" // after the name of a virtual location
-)
+const piaStreaming = "Streaming Optimized"
 
 type piaList struct {
 	port    uint16 // where the servers accept keys
 	regions []piaRegion
 }
-
-// piaServerName is the name of a machine: it goes into a URL and the log.
-var piaServerName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,9}$`)
 
 // parsePIAList reads the list: one line of JSON, then its signature in base64.
 // check refuses the addresses that are not a server's.
@@ -327,7 +268,7 @@ func parsePIAList(data []byte, key *rsa.PublicKey, check func(netip.Addr) error)
 	for _, r := range raw.Regions {
 		r.Servers.WG = slices.DeleteFunc(r.Servers.WG, func(s piaServer) bool {
 			ip, err := netip.ParseAddr(s.IP)
-			return err != nil || !ip.Is4() || check(ip) != nil || !piaServerName.MatchString(s.CN)
+			return err != nil || !ip.Is4() || check(ip) != nil || !serverName.MatchString(s.CN)
 		})
 		if !r.Offline && r.Name != "" && r.Country != "" && len(r.Servers.WG) > 0 && len(l.regions) < piaMaxRegions {
 			l.regions = append(l.regions, r)
@@ -386,9 +327,9 @@ func (l *piaList) name() {
 		}
 		switch {
 		case !physical[r.Country]:
-			r.country += piaVirtual
+			r.country += virtualMark
 		case r.Geo:
-			r.city += piaVirtual
+			r.city += virtualMark
 		}
 	}
 }
@@ -401,7 +342,7 @@ func (l *piaList) at(loc Location) []piaRegion {
 		return l.where(func(r piaRegion) bool { return !r.Geo && !r.streaming() })
 	}
 	// A location that became virtual, or real, is still the one that was chosen.
-	real := func(city string) string { return strings.TrimSuffix(city, piaVirtual) }
+	real := func(city string) string { return strings.TrimSuffix(city, virtualMark) }
 	here := func(r piaRegion) bool { return strings.EqualFold(r.Country, loc.Country) }
 	if loc.City != "" {
 		return l.where(func(r piaRegion) bool { return here(r) && strings.EqualFold(real(r.city), real(loc.City)) })
@@ -457,7 +398,7 @@ func (p *pia) askServers(ctx context.Context) (*piaList, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, body, err := p.answer(p.web, req, piaMaxList)
+	resp, body, err := fetch(p.web, req, piaMaxList, p.now())
 	if err != nil {
 		return nil, fmt.Errorf("PIA list: %w", err)
 	}
@@ -498,48 +439,15 @@ func (p *pia) Countries(ctx context.Context) ([]Country, error) {
 			c.Cities = append(c.Cities, City{Name: r.city})
 		}
 	}
-	res := make([]Country, 0, len(byCode))
-	for _, c := range byCode {
-		slices.SortFunc(c.Cities, func(a, b City) int { return strings.Compare(a.Name, b.Name) })
-		res = append(res, *c)
-	}
-	slices.SortFunc(res, func(a, b Country) int { return strings.Compare(a.Name, b.Name) })
-	return res, nil
+	return sortedCountries(byCode), nil
 }
 
 // nearest sorts the regions by the time their first server takes to accept a
-// connection. Those that do not answer in time go last, never left out.
+// connection.
 func (p *pia) nearest(ctx context.Context, regions []piaRegion, port uint16) []piaRegion {
-	if len(regions) < 2 {
-		return regions
-	}
-	ctx, cancel := context.WithTimeout(ctx, piaLatencyTimeout)
-	defer cancel()
-	type timed struct {
-		piaRegion
-		took time.Duration
-	}
-	list := make([]timed, len(regions))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, piaMaxProbes)
-	for i, r := range regions {
-		wg.Go(func() {
-			slots <- struct{}{} // never for long: they all end with ctx
-			defer func() { <-slots }()
-			took, err := p.latency(ctx, netip.AddrPortFrom(netip.MustParseAddr(r.Servers.WG[0].IP), port))
-			if err != nil {
-				took = time.Hour
-			}
-			list[i] = timed{r, took}
-		})
-	}
-	wg.Wait()
-	slices.SortStableFunc(list, func(a, b timed) int { return cmp.Compare(a.took, b.took) })
-	res := make([]piaRegion, len(list))
-	for i, t := range list {
-		res[i] = t.piaRegion
-	}
-	return res
+	return nearest(ctx, regions, func(r piaRegion) netip.AddrPort {
+		return netip.AddrPortFrom(netip.MustParseAddr(r.Servers.WG[0].IP), port)
+	}, p.latency)
 }
 
 // Tunnels registers a new key on the servers one after the other, until
@@ -629,7 +537,7 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 	if err != nil {
 		return fail("bad name", ErrProviderDown) // the error quotes the URL
 	}
-	resp, body, err := p.answer(piaClient(p.roots, s.Server, s.Endpoint), req, piaMaxAnswer)
+	resp, body, err := fetch(directClient(p.roots, s.Server, s.Endpoint), req, piaMaxAnswer, p.now())
 	if err != nil {
 		return fail("key", err)
 	}

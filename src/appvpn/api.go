@@ -17,6 +17,7 @@ type (
 		Token    string `json:"token"`
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Key      string `json:"key"`
 		Conf     string `json:"conf"`
 		ConfName string `json:"confName"`
 	}
@@ -49,7 +50,7 @@ func (a api) signIn(r *http.Request, body json.RawMessage) error {
 		return errBadRequest
 	}
 	return a.m.SignIn(r.Context(), req.Provider, Credentials{Token: req.Token, Username: req.Username, Password: req.Password,
-		Conf: req.Conf, ConfName: req.ConfName})
+		Key: req.Key, Conf: req.Conf, ConfName: req.ConfName})
 }
 
 func (a api) signOut(*http.Request, json.RawMessage) error { return a.m.SignOut() }

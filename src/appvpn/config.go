@@ -135,6 +135,12 @@ func (c Config) providerName() string { return findProvider(c.Provider).name }
 // asksLogin: the current provider asks for a user name and a password.
 func (c Config) asksLogin() bool { return findProvider(c.Provider).sign == signLogin }
 
+// asksFile: the current provider asks for a WireGuard file, of any brand.
+func (c Config) asksFile() bool { return findProvider(c.Provider).sign == signFile }
+
+// asksKey: the current provider asks for a private key.
+func (c Config) asksKey() bool { return findProvider(c.Provider).sign == signKey }
+
 func (c Config) location() Location { return Location{Country: c.Country, City: c.City} }
 
 // hasApp reports whether the app uses the VPN.

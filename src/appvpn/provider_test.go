@@ -36,11 +36,12 @@ func TestEveryProviderThatWorksIsInTheRegistry(t *testing.T) {
 
 func TestTheSignInShowsTheWorkingProvidersFirstAndNotTheHiddenOnes(t *testing.T) {
 	want := []ProviderChoice{
+		{ID: "protonvpn", Name: "Proton VPN", Sign: signFile},
+		{ID: "surfshark", Name: "Surfshark", Sign: signKey},
 		{ID: "nordvpn", Name: "NordVPN", Sign: signToken},
 		{ID: "pia", Name: "Private Internet Access", Sign: signLogin},
+		{ID: "ipvanish", Name: "IPVanish", Sign: signFile},
 		{ID: "wireguard", Name: "WireGuard file", Sign: signFile},
-		{ID: "protonvpn", Name: "Proton VPN", Sign: signKey, Soon: true},
-		{ID: "surfshark", Name: "Surfshark", Sign: signKey, Soon: true},
 	}
 	if got := providerChoices(newProviders(http.DefaultClient)); !slices.Equal(got, want) {
 		t.Errorf("got %+v", got)
@@ -85,6 +86,32 @@ func TestAProviderIsNoLongerSoonNorHiddenOnceItWorks(t *testing.T) {
 	want := []ProviderChoice{{ID: "surfshark", Name: "Surfshark", Sign: signKey}, {ID: "openvpn", Name: "OpenVPN file", Sign: signFile}}
 	if len(got) < 2 || !slices.Equal(got[:2], want) {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// fileProviders are those that take a WireGuard file, of a brand or not.
+var fileProviders = []string{ProviderProton, ProviderIPVanish, ProviderWireGuard}
+
+func TestAProviderShownButThatDoesNotWorkYetIsSoon(t *testing.T) {
+	got := providerChoices(map[string]Provider{ProviderNordVPN: nil})
+	if len(got) != 6 || got[0].ID != ProviderNordVPN || got[0].Soon || slices.ContainsFunc(got[1:], func(c ProviderChoice) bool { return !c.Soon }) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestTheProvidersThatTakeAFileShareTheSameOne(t *testing.T) {
+	working := newProviders(http.DefaultClient)
+	var got []string
+	for _, p := range registry {
+		if _, ok := working[p.id].(wireGuardFile); ok {
+			got = append(got, p.id)
+		}
+		if cfg := (Config{Provider: p.id}); cfg.asksFile() != (p.sign == signFile) || cfg.asksKey() != (p.sign == signKey) {
+			t.Errorf("%s: %+v", p.id, p)
+		}
+	}
+	if !slices.Equal(got, fileProviders) {
+		t.Errorf("got %q", got)
 	}
 }
 

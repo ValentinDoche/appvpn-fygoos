@@ -306,7 +306,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 	seen := leakAnswers{leakConditions: cond, vpnIP: parseAddr(status.PublicIP)}
 	var wg sync.WaitGroup
 	if dns := parseAddr(status.DNS); cond.connected && dns.IsValid() {
-		seen.sharedDNS = cfg.Provider == ProviderWireGuard && isPublic(dns)
+		seen.sharedDNS = cfg.asksFile() && isPublic(dns)
 		wg.Go(func() { seen.expected = probes.expected(ctx, dns) })
 	}
 	home := probes.home(ctx, askResolver) // root: the NAS's normal route

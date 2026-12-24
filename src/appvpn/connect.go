@@ -276,7 +276,7 @@ func (m *Manager) route(ctx context.Context, handshake time.Time, gen int) error
 	m.cancelAttempt = nil                           // done
 	m.attempts, m.connectErr, m.failed = 0, "", nil // the backoff: once it has lasted
 	m.last = &LastTunnel{Server: t.Server, Country: t.Country, City: t.City}
-	if m.cfg.Provider == ProviderWireGuard {
+	if m.cfg.asksFile() {
 		m.last.Server = ""
 	}
 	m.speed.reset(now)

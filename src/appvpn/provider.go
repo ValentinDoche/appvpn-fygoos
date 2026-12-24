@@ -15,8 +15,11 @@ import (
 
 // Provider ids, as saved in the config and sent by the UI: never changed.
 const (
+	ProviderProton    = "protonvpn"
+	ProviderSurfshark = "surfshark"
 	ProviderNordVPN   = "nordvpn"
 	ProviderPIA       = "pia"
+	ProviderIPVanish  = "ipvanish"
 	ProviderWireGuard = "wireguard"
 )
 
@@ -41,19 +44,19 @@ type providerInfo struct {
 	id, name  string
 	sign      signKind
 	protocols []string
-	// hidden: not shown before it works. These need OpenVPN, which is not planned.
+	// hidden: not shown before it works. These need OpenVPN.
 	hidden bool
 }
 
 // registry lists the providers in the order they are shown, the ones that work
 // first (see providerChoices). Never changed.
 var registry = [...]providerInfo{
-	{id: "protonvpn", name: "Proton VPN", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
-	{id: "surfshark", name: "Surfshark", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: ProviderProton, name: "Proton VPN", sign: signFile, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: ProviderSurfshark, name: "Surfshark", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: "expressvpn", name: "ExpressVPN", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: ProviderNordVPN, name: "NordVPN", sign: signToken, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: ProviderPIA, name: "Private Internet Access", sign: signLogin, protocols: []string{protocolWireGuard, protocolOpenVPN}},
-	{id: "ipvanish", name: "IPVanish", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
+	{id: ProviderIPVanish, name: "IPVanish", sign: signFile, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: "cyberghost", name: "CyberGhost", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: ProviderWireGuard, name: "WireGuard file", sign: signFile, protocols: []string{protocolWireGuard}},
 	{id: "openvpn", name: "OpenVPN file", sign: signFile, protocols: []string{protocolOpenVPN}, hidden: true},
@@ -61,10 +64,14 @@ var registry = [...]providerInfo{
 
 // newProviders returns the providers that work, by id.
 func newProviders(client *http.Client) map[string]Provider {
+	file := wireGuardFile{resolver: net.DefaultResolver}
 	return map[string]Provider{
+		ProviderProton:    file,
+		ProviderSurfshark: newSurfshark(),
 		ProviderNordVPN:   newNordVPN(client),
 		ProviderPIA:       newPIA(),
-		ProviderWireGuard: wireGuardFile{resolver: net.DefaultResolver},
+		ProviderIPVanish:  file,
+		ProviderWireGuard: file,
 	}
 }
 
@@ -113,12 +120,13 @@ var (
 )
 
 // Credentials are what the user gives at sign-in: a token, a user name and a
-// password, or a file. They are saved as fields of Config. Strings only, they
+// password, a private key, or a file. They are saved as fields of Config. Strings only, they
 // are compared; a new field also goes into secrets and of.
 type Credentials struct {
 	Token    string `json:"token,omitempty"`
 	Username string `json:"username,omitempty"`
 	Password string `json:"password,omitempty"`
+	Key      string `json:"key,omitempty"` // WireGuard private key
 	Conf     string `json:"conf,omitempty"`
 	// ConfName is the name of the file, only to show it.
 	ConfName string `json:"confName,omitempty"`
@@ -126,7 +134,7 @@ type Credentials struct {
 
 // secrets are the values that the diagnostics must never show.
 func (c Credentials) secrets() []string {
-	return []string{c.Token, c.Username, c.Password, c.Conf}
+	return []string{c.Token, c.Username, c.Password, c.Key, c.Conf}
 }
 
 // of keeps only what this kind of sign-in needs.
@@ -136,6 +144,8 @@ func (c Credentials) of(sign signKind) Credentials {
 		return Credentials{Token: c.Token}
 	case signLogin:
 		return Credentials{Username: c.Username, Password: c.Password}
+	case signKey:
+		return Credentials{Key: c.Key}
 	case signFile:
 		return Credentials{Conf: c.Conf, ConfName: cleanFileName(c.ConfName)}
 	}
@@ -170,6 +180,17 @@ type Country struct {
 type City struct {
 	Name    string `json:"name"`
 	Servers int    `json:"servers"`
+}
+
+// sortedCountries sorts the countries and their cities by name.
+func sortedCountries(byCode map[string]*Country) []Country {
+	res := make([]Country, 0, len(byCode))
+	for _, c := range byCode {
+		slices.SortFunc(c.Cities, func(a, b City) int { return strings.Compare(a.Name, b.Name) })
+		res = append(res, *c)
+	}
+	slices.SortFunc(res, func(a, b Country) int { return strings.Compare(a.Name, b.Name) })
+	return res
 }
 
 // Provider gets tunnel settings from a VPN service.
