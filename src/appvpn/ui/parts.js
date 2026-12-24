@@ -434,6 +434,20 @@ export function brand(right = "") {
   return `<header class="top brand"><span class="logo">${icon("shield", 26)}</span><span>App VPN</span><div class="grow"></div>${right}</header>`;
 }
 
+// ---------- Cards of Settings ----------
+
+export function setCard(name, title, body, kind = "") {
+  return `<section class="card setcard${kind}" aria-labelledby="${name}-title" data-region="${name}">` +
+    `<h2 class="lbl" id="${name}-title">${title}</h2>${body}</section>`;
+}
+
+// option is a switch, whose key is also its action. text: HTML.
+export function option(ui, key, title, text, on, locked = false) {
+  return `<div class="setting"><div class="grow"><b id="${key}-label">${title}</b><span class="muted" id="${key}-text">${text}</span></div>` +
+    `<button type="button" class="switch" role="switch" aria-checked="${!!on}" aria-labelledby="${key}-label" aria-describedby="${key}-text" ` +
+    `data-action="${key}" data-key="${key}"${locked ? " disabled" : off(ui)}></button></div>`;
+}
+
 // ---------- Values ----------
 
 export const NONE = '<span aria-hidden="true">-</span><span class="sr">Not available</span>';

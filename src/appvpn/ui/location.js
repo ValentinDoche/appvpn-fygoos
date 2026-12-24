@@ -1,5 +1,6 @@
 // Location: country and city. Choosing changes nothing until Connect.
 import { fileChosen } from "./dialog.js";
+import { noPorts } from "./port.js";
 import { NONE, changeError, count, esc, fileButton, fileWord, header, icon, isBrand, isFile, logo, off, place, providerName, signKind } from "./parts.js";
 
 const ANY = { country: "", city: "" }; // the provider chooses: a real choice, not a missing one
@@ -10,7 +11,7 @@ const isOn = (state) => state.status.state === "connected";
 function chosen(state, ui) {
   const u = ui.location, { country, city } = u.country === null ? state : u;
   const found = u.countries.find((c) => c.code === country);
-  return found ? { country, city: city || "", name: found.name, cities: found.cities || [] } : ANY;
+  return found ? { country, city: city || "", name: found.name, cities: found.cities || [], noPort: found.noPort } : ANY;
 }
 
 // isCurrent: a reconnection would lead to the same place. The saved location is
@@ -114,6 +115,8 @@ function countryRow(value, code, name, note, checked) {
 // serversNote is "" when the provider does not count its servers (0).
 const serversNote = (servers) => servers > 0 ? count(servers, "server") : "";
 
+const NO_PORTS = "No port forwarding";
+
 // citiesNote names the city of a country that has only one, when all its servers
 // are there: without a count, there may be others outside this city.
 function citiesNote(cities) {
@@ -125,7 +128,7 @@ function citiesNote(cities) {
 function countryList(state, ui) {
   const u = ui.location, q = u.search.trim().toLowerCase(), now = chosen(state, ui).country;
   const found = u.countries.filter((c) => c.name.toLowerCase().includes(q));
-  const rows = found.map((c) => countryRow(c.code, esc(c.code), c.name, citiesNote(c.cities || []), c.code === now)).join("");
+  const rows = found.map((c) => countryRow(c.code, esc(c.code), c.name, noPorts(state, c) ? NO_PORTS : citiesNote(c.cities || []), c.code === now)).join("");
   const list = found.length
     ? `<div class="list" role="radiogroup" aria-label="Country" data-region="countries">${q ? "" : countryRow("", icon("globe", 16), "Any country", "Recommended server", now === "")}${rows}</div>`
     : '<div class="empty" data-region="countries"><b data-live="polite">No country found</b><p class="muted">Check the spelling, or clear the search to see all countries.</p>' +
@@ -142,9 +145,10 @@ function cityList(state, ui) {
   const list = now.country === "" ? '<p class="muted">Choose a country to see its cities.</p><div class="grow"></div>'
     : `<p class="place">${esc(now.name)}</p><div class="options" role="radiogroup" aria-label="City in ${esc(now.name)}" data-scroll="cities">` +
       option("", "Recommended server", "Any city") +
-      now.cities.map((c) => option(c.name, c.name, serversNote(c.servers), isHere(c.name) ? '<span class="chip now">Current</span>' : "")).join("") + "</div>";
+      now.cities.map((c) => option(c.name, c.name, !now.noPort && noPorts(state, c) ? NO_PORTS : serversNote(c.servers), isHere(c.name) ? '<span class="chip now">Current</span>' : "")).join("") + "</div>";
   const target = now.country === "" ? "the recommended server" : place({ country: now.name, city: now.city });
-  return list + `<p class="muted small">${state.killSwitch ? "Your apps have no internet access while the VPN changes location."
+  const closed = noPorts(state, now) || noPorts(state, now.cities?.find((c) => c.name === now.city));
+  return list + (closed ? '<p class="small" data-live="polite">Port forwarding is not available at this location.</p>' : "") + `<p class="muted small">${state.killSwitch ? "Your apps have no internet access while the VPN changes location."
     : "Your apps may use your home connection while the VPN changes location."}</p>` +
     `<button type="button" class="btn primary lg" data-action="connect" data-key="connect"${isCurrent(state, now) ? " disabled" : off(ui)}>Connect to ${esc(target)}</button>`;
 }

@@ -20,6 +20,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 - **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access and Surfshark, whose virtual locations say so; for Surfshark, one of the least loaded when none answers). A WireGuard or OpenVPN file sets its own location.
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
+- **Port forwarding** (Private Internet Access): turn it on in **Settings** to get a port, which lets people reach a chosen app through the VPN. App VPN can set it in qBittorrent by itself.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
 - **Diagnostics**: download a text file for a bug report from **Settings**; it lists the selected apps and hides your keys and public addresses.
 - **Tunnel reserved to the chosen apps**: nothing else on the NAS can use it.

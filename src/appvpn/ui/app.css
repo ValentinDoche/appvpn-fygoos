@@ -182,6 +182,7 @@ dt { color: var(--muted); }
 dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 dd.bad { color: var(--bad); }
 dd svg { vertical-align: -3px; margin-right: var(--g-s); }
+dd.port { display: flex; flex-wrap: wrap; column-gap: var(--g-m); }
 .speeds { display: flex; gap: calc(2 * var(--g-l)); }
 .speeds .v { font-size: var(--f-xl); line-height: 28px; font-weight: 700; }
 .legend { display: flex; align-items: center; gap: var(--g-s); color: var(--muted); }
@@ -327,6 +328,19 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .about .line { gap: var(--g-l); }
 /* Quiet, for "Sign out" on the page. */
 .btn.danger-text { color: var(--bad); }
+
+/* One switch of Port forwarding, with what it says under it. */
+.part { display: flex; flex-direction: column; gap: var(--g-m); }
+.part + .part { padding-top: 12px; border-top: 1px solid var(--line); }
+.part .setting { padding-bottom: 0; border-bottom: 0; }
+/* A sentence, then its link: beside it, or under it in a narrow card. */
+.says { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--g-s); font-size: var(--f-s); color: var(--muted); }
+.says p { flex: 1 1 160px; overflow-wrap: anywhere; }
+.says svg { margin-top: 1px; }
+.says.ok { color: var(--ok); }
+.says.warn { color: var(--warn); }
+.says .link { min-height: 19px; }
+.copyport { min-width: 104px; }
 
 /* Dialog: a native <dialog>. The padding is on the box inside: a click on the dialog itself is a click outside.
    --scrim has a fallback for browsers where ::backdrop does not inherit it. */

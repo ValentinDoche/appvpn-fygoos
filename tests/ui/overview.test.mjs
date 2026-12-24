@@ -12,6 +12,7 @@ const COUNTRIES = [{ code: "FR", name: "France", servers: 40, cities: [{ name: "
 function show(name, change = {}, uiChange = {}) {
   const { ui } = createStore({ fetch() {}, changed() {} });
   ui.location = { countries: COUNTRIES };
+  ui.overview = overview.init();
   Object.assign(ui, uiChange);
   const state = readState(name);
   for (const [key, value] of Object.entries(change)) {
