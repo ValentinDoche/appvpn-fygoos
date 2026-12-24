@@ -287,6 +287,14 @@ func TestTheServerOfAFileIsHiddenEvenWhenItIsAlsoItsDNS(t *testing.T) {
 	}
 }
 
+func TestAPasswordThatHoldsTheUserNameIsHiddenWhole(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Username, cfg.Password = "p1234567", "x-p1234567-y"
+	if got := scrubbed(cfg, "", "", "log: x-p1234567-y p1234567"); got != "log: <secret> <secret>" {
+		t.Errorf("got %s", got)
+	}
+}
+
 // A new field of Credentials is hidden by secrets, or listed here with the reason.
 func TestEveryCredentialIsHiddenInTheDiagnostics(t *testing.T) {
 	notSecret := map[string]string{"ConfName": "only a name, never written to the log"}
@@ -297,4 +305,21 @@ func TestEveryCredentialIsHiddenInTheDiagnostics(t *testing.T) {
 			t.Errorf("%s is shown: add it to Credentials.secrets: %s", name, got)
 		}
 	})
+}
+
+func TestThePortAndWhatGivesItAreHiddenInTheDiagnostics(t *testing.T) {
+	payload := base64.StdEncoding.EncodeToString([]byte(`{"token":"canary-inside","port":47047,"expires_at":"2099-01-01T00:00:00Z"}`))
+	cfg := defaultConfig()
+	cfg.setClaim(portClaim{payload, "canary-signature"})
+	const rule = "-A APPVPN_IN -d 10.5.0.2 -m conntrack --ctproto tcp --ctorigdstport "
+	if got := scrubbed(cfg, "", "", payload+" canary-signature canary-inside "+rule+"47047 -j RETURN"); got != "<secret> <secret> <secret> "+rule+"<secret> -j RETURN" {
+		t.Error(got)
+	}
+	text := diagnostics{Port: "active", QBittorrent: "login_needed"}.text(newScrubber(cfg, TunnelConfig{}, "", "", nil))
+	if !strings.Contains(text, "Port forwarding: active\nPort in qBittorrent: login_needed\n") {
+		t.Errorf("no state of the port:\n%s", text)
+	}
+	if text := (diagnostics{}).text(newScrubber(cfg, TunnelConfig{}, "", "", nil)); strings.Contains(text, "Port") {
+		t.Errorf("a port for a provider that has none:\n%s", text)
+	}
 }

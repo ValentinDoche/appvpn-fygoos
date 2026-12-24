@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -26,6 +27,7 @@ type diagnostics struct {
 	Version     string
 	State       string
 	Provider    string
+	Protocol    string // WireGuard or OpenVPN, "" when signed out
 	Server      string
 	Attempt     int       // since the last success, 0 when connected
 	RetryAt     time.Time // of the next connection, after an error
@@ -33,6 +35,8 @@ type diagnostics struct {
 	KillSwitch  bool
 	IPv6Blocked bool
 	RulesFailed bool
+	Port        string   // state of the port forwarding, "" when the provider has none
+	QBittorrent string   // state of what is given to it
 	Apps        []string // names of the selected apps
 	Network     []commandResult
 	Log         []string
@@ -48,7 +52,7 @@ type commandRunner func(stdin, name string, args ...string) (string, error)
 func (d diagnostics) text(s *scrubber) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "App VPN %s, %s/%s\n\n", orNone(d.Version), runtime.GOOS, runtime.GOARCH)
-	fmt.Fprintf(&b, "State: %s\nProvider: %s\nServer: %s\n", d.State, orNone(d.Provider), orNone(d.Server))
+	fmt.Fprintf(&b, "State: %s\nProvider: %s\nProtocol: %s\nServer: %s\n", d.State, orNone(d.Provider), orNone(d.Protocol), orNone(d.Server))
 	if d.Attempt > 0 {
 		fmt.Fprintf(&b, "Attempt: %d\n", d.Attempt)
 	}
@@ -57,6 +61,9 @@ func (d diagnostics) text(s *scrubber) string {
 	}
 	fmt.Fprintf(&b, "Last handshake: %s\n", orNone(d.Handshake))
 	fmt.Fprintf(&b, "Kill switch: %s\nIPv6 blocked: %s\nRules failed: %s\n", yesNo(d.KillSwitch), yesNo(d.IPv6Blocked), yesNo(d.RulesFailed))
+	if d.Port != "" {
+		fmt.Fprintf(&b, "Port forwarding: %s\nPort in qBittorrent: %s\n", d.Port, d.QBittorrent)
+	}
 	fmt.Fprintf(&b, "Apps: %s\n", orNone(strings.Join(d.Apps, ", ")))
 	for _, r := range d.Network {
 		fmt.Fprintf(&b, "\n$ %s\n%s\n", r.command, orNone(strings.TrimSpace(r.output)))
@@ -163,7 +170,7 @@ func readLogLines(path string) ([]string, error) {
 // address always gets the same one, so the text can still be followed.
 type scrubber struct {
 	secrets []string         // of the current settings
-	hosts   []*regexp.Regexp // servers of the user's WireGuard files
+	hosts   []*regexp.Regexp // servers of the user's files
 	homeIP  netip.Addr
 	public  map[netip.Addr]bool // of the VPN provider: kept
 	labels  map[string]string   // address: placeholder
@@ -181,6 +188,8 @@ var (
 	ipv4Pattern = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
 	// Also matches the time in the log, see ipv6Label.
 	ipv6Pattern = regexp.MustCompile(`[0-9A-Fa-f:.]*:[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*`)
+	// The forwarded port in our rules, also one that is not ours any more.
+	portPattern = regexp.MustCompile(`(--ctorigdstport|! --dport) \d+`)
 	// 10:11:12, or the 01:00 of a time zone.
 	timePattern = regexp.MustCompile(`^\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$`)
 	// "dial tcp 1.2.3.4:443: refused", left to ipv4Pattern.
@@ -208,6 +217,13 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 	for _, secret := range cfg.secrets() {
 		s.addSecret(secret)
 	}
+	s.addSecret(cfg.PortPayload)
+	s.addSecret(cfg.PortSignature)
+	s.addSecret(payloadToken(cfg.PortPayload))
+	// With the address of the VPN, the port tells who the user is to other people.
+	if port, _, err := claimedPort(cfg.PortPayload); err == nil {
+		s.addSecret(strconv.Itoa(int(port)))
+	}
 	keep := func(text string, ok bool) {
 		if a, err := netip.ParseAddr(text); err == nil {
 			s.public[a.Unmap()] = ok
@@ -220,6 +236,9 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 	// The servers last: the DNS of a file may be the address of its own server.
 	s.addKeys(conf)
 	keep(s.addHost(endpoint), false)
+	for _, host := range remoteHosts(cfg.Conf) {
+		keep(s.addHost(host), false)
+	}
 	s.addKeys(tunnel)
 	if tunnel.Server != "" {
 		nord := strings.HasSuffix(tunnel.Server, nordDomain)
@@ -244,6 +263,8 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 	if a, err := netip.ParseAddr(homeIP); err == nil {
 		s.homeIP = a.Unmap()
 	}
+	// The longest first: one may be a part of another, as a user name in its password.
+	slices.SortStableFunc(s.secrets, func(a, b string) int { return len(b) - len(a) })
 	return s
 }
 
@@ -283,6 +304,7 @@ func (s *scrubber) scrub(text string) string {
 	for _, secret := range s.secrets {
 		text = strings.ReplaceAll(text, secret, "<secret>")
 	}
+	text = portPattern.ReplaceAllString(text, "$1 <secret>")
 	text = keyPattern.ReplaceAllLiteralString(text, "<key>")
 	text = tokenPattern.ReplaceAllLiteralString(text, "<secret>")
 	for _, re := range s.hosts {

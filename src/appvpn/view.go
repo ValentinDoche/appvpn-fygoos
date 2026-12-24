@@ -19,9 +19,11 @@ type AppView struct {
 
 // Account is the sign-in as the window may show it.
 type Account struct {
-	Provider string `json:"provider"`
-	TokenEnd string `json:"tokenEnd,omitempty"` // last 4 characters of a long token
-	FileName string `json:"fileName,omitempty"`
+	Provider string   `json:"provider"`
+	Sign     signKind `json:"sign"`               // token, file, key, login or file_login; "" for a provider we don't know
+	Username string   `json:"username,omitempty"` // of a login. The password is never sent
+	TokenEnd string   `json:"tokenEnd,omitempty"` // last 4 characters of a long token
+	FileName string   `json:"fileName,omitempty"`
 }
 
 // minShownToken: the end of a shorter token would say too much of it.
@@ -32,10 +34,14 @@ func (c Config) account() *Account {
 	if !c.signedIn() {
 		return nil
 	}
-	a := &Account{Provider: c.Provider}
-	switch findProvider(c.Provider).sign { // nothing of a key or a password
+	a := &Account{Provider: c.Provider, Sign: findProvider(c.Provider).sign}
+	switch a.Sign { // nothing of a key or a password
+	case signLogin:
+		a.Username = c.Username
 	case signFile:
 		a.FileName = c.ConfName
+	case signFileLogin: // the login may be saved though the file needs none
+		a.FileName, a.Username = c.ConfName, c.Username
 	case signToken:
 		if r := []rune(c.Token); len(r) >= minShownToken {
 			a.TokenEnd = string(r[len(r)-4:])
@@ -74,6 +80,8 @@ type View struct {
 	// RulesFailed: the network rules could not be applied (the protection may be
 	// incomplete) or, signed out, removed (apps may stay blocked).
 	RulesFailed bool `json:"rulesFailed"`
+	// PortForward, only while signed in with a provider that can forward a port.
+	PortForward *PortView `json:"portForward,omitempty"`
 }
 
 // View returns the current state.
@@ -91,10 +99,11 @@ func (m *Manager) View() View {
 		Version: m.version, Account: m.cfg.account(), Last: m.last,
 	}
 	if v.SignedIn {
-		v.ProviderName = m.cfg.providerName()
+		v.ProviderName, v.Status.Protocol = m.cfg.providerName(), m.cfg.protocol()
 	} else {
 		v.Providers = providerChoices(m.providers)
 	}
+	v.PortForward = m.portViewLocked()
 	facts := m.protectionLocked()
 	v.Protection = facts.overall()
 	if v.RulesFailed && v.Status.Code == "" { // else the flag alone says it
@@ -119,6 +128,14 @@ func (m *Manager) View() View {
 	}
 	for i := range v.Apps {
 		v.Apps[i].Protection = facts.app(v.Apps[i])
+	}
+	if use := m.portUseShownLocked(); v.PortForward != nil && v.PortForward.State == portActive && use.uid != 0 {
+		for _, a := range v.Apps {
+			if a.UID == use.uid && (a.Selected || a.Recovered) {
+				v.PortForward.App = a.Title
+				break
+			}
+		}
 	}
 	// Protected apps first, Docker apps (not supported) last.
 	rank := func(a AppView) int {

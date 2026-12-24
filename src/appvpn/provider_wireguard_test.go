@@ -44,6 +44,53 @@ func TestParseWireGuardReadsKeysAddressDNSAndEndpoint(t *testing.T) {
 	}
 }
 
+func TestAnEmptyPresharedKeyIsNoPresharedKey(t *testing.T) {
+	for _, line := range []string{"PresharedKey =", "PresharedKey=", "PresharedKey = # none", "presharedkey =\t"} {
+		tc, _, err := parseWireGuard(sampleConf + line + "\n")
+		if err != nil || tc.PresharedKey != nil {
+			t.Errorf("%q: key %x, err %v", line, tc.PresharedKey, err)
+		}
+	}
+	if tc, _, err := parseWireGuard(sampleConf + "PresharedKey = " + testKey + "\n"); err != nil || len(tc.PresharedKey) != 32 {
+		t.Errorf("a key: %x, %v", tc.PresharedKey, err)
+	}
+	for conf, want := range map[string]error{
+		sampleConf + "PresharedKey = abc\n":          errBadKey,
+		strings.Replace(sampleConf, testKey, "", 1):  errBadKey,
+		strings.Replace(sampleConf, testPeer, "", 1): errBadKey,
+	} {
+		if _, _, err := parseWireGuard(conf); !errors.Is(err, want) {
+			t.Errorf("%q: %v, want %v", conf, err, want)
+		}
+	}
+}
+
+// The forms that the providers write, with keys of the test. IPVanish's own file
+// was not seen: only third parties describe it.
+func TestTheFilesOfTheBrandsAreRead(t *testing.T) {
+	proton := func(address, dns, more string) string {
+		return "[Interface]\n# Key for nas\n# NetShield = 1\n# VPN Accelerator = on\nPrivateKey = " + testKey + "\nAddress = " + address + "\nDNS = " + dns +
+			"\n\n[Peer]\n# FR#12\nPublicKey = " + testPeer + "\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n" + more + "PersistentKeepalive = 25\n"
+	}
+	ipvanish := "[Interface]\nPrivateKey = " + testKey + "\nAddress = 100.96.0.2/32\nDNS = 198.18.0.1, 198.18.0.2\n\n[Peer]\nPublicKey = " + testPeer +
+		"\nPresharedKey =\nAllowedIPs = 0.0.0.0/0\nEndpoint = 203.0.113.7:51820\n"
+	for name, c := range map[string]struct{ conf, address, dns string }{
+		"Proton VPN": {proton("10.2.0.2/32", "10.2.0.1", ""), "10.2.0.2/32", "10.2.0.1"},
+		"Proton VPN with IPv6": {proton("10.2.0.2/32, 2a07:b944::2:2/128", "10.2.0.1, 2a07:b944::2:1", "# Endpoint = [2001:db8::1]:51820\n"),
+			"10.2.0.2/32", "10.2.0.1"},
+		"IPVanish": {ipvanish, "100.96.0.2/32", "198.18.0.1"},
+	} {
+		list, err := wireGuardFile{}.Tunnels(context.Background(), Credentials{Conf: c.conf}, Location{}, nil)
+		if err != nil || len(list) != 1 {
+			t.Errorf("%s: %v, %v", name, list, err)
+			continue
+		}
+		if tc := list[0]; tc.Address.String() != c.address || tc.DNS.String() != c.dns || tc.Endpoint.String() != "203.0.113.7:51820" || tc.PresharedKey != nil {
+			t.Errorf("%s: %+v", name, tc)
+		}
+	}
+}
+
 func TestParseWireGuardFallsBackToAPublicDNS(t *testing.T) {
 	conf := "[Interface]\nPrivateKey=" + testKey + "\nAddress=10.0.0.2\n[Peer]\nPublicKey=" + testPeer + "\nEndpoint=vpn.example:51820\n"
 	tc, _, err := parseWireGuard(conf)
@@ -52,6 +99,24 @@ func TestParseWireGuardFallsBackToAPublicDNS(t *testing.T) {
 	}
 	if tc.DNS.String() != fallbackDNS || tc.Address.String() != "10.0.0.2/32" {
 		t.Errorf("dns %s, address %s", tc.DNS, tc.Address)
+	}
+}
+
+func TestTheAddressOfAFileIsNeverItsDNS(t *testing.T) {
+	for dns, want := range map[string]string{"10.2.0.2": fallbackDNS, "10.2.0.2, 10.2.0.1": "10.2.0.1", "10.2.0.2\nDNS = 10.2.0.3": "10.2.0.3"} {
+		conf := strings.Replace(sampleConf, "DNS = 10.2.0.1", "DNS = "+dns, 1)
+		tc, _, err := parseWireGuard(conf)
+		if err != nil || tc.DNS.String() != want {
+			t.Errorf("%q: %s, err %v, want %s", dns, tc.DNS, err, want)
+		}
+		list, err := wireGuardFile{}.Tunnels(context.Background(), Credentials{Conf: conf}, Location{}, nil)
+		if err != nil || len(list) != 1 || list[0].DNS.String() != want {
+			t.Errorf("%q: tunnels %+v, err %v", dns, list, err)
+		}
+	}
+	conf := strings.NewReplacer("10.2.0.2/32", fallbackDNS, "DNS = 10.2.0.1\n", "").Replace(sampleConf)
+	if _, _, err := parseWireGuard(conf); !errors.Is(err, errBadAddress) {
+		t.Errorf("nothing is left to ask: %v", err)
 	}
 }
 

@@ -9,10 +9,15 @@
 <script src="mock.js" defer></script>
 </head>
 <body>
-<!-- The logos of src/appvpn/ui/logos.js, once for all states. The window writes each path in its own <svg>. -->
+<!-- The logos of src/appvpn/ui/logos.js, once for all states. The window writes the paths in its own <svg>. -->
 <svg hidden>
-  <symbol id="logo-nordvpn" viewBox="0 0 24 24"><path d="M2.2838 21.5414A11.9866 11.9866 0 010 14.4832C0 7.8418 5.3727 2.4586 12 2.4586c6.6279 0 12 5.3832 12 12.0246a11.9853 11.9853 0 01-2.2838 7.0582l-5.7636-9.3783-.5565.9419.5645 2.6186L12 8.9338l-2.45 4.1447.5707 2.6451-2.0764-3.5555-5.7605 9.3733z"></path></symbol>
-  <symbol id="logo-wireguard" viewBox="0 0 24 24"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"></path></symbol>
+  <symbol id="logo-nordvpn" viewBox="0 0 24 24"><path fill="#4687FF" d="M2.2838 21.5414A11.9866 11.9866 0 010 14.4832C0 7.8418 5.3727 2.4586 12 2.4586c6.6279 0 12 5.3832 12 12.0246a11.9853 11.9853 0 01-2.2838 7.0582l-5.7636-9.3783-.5565.9419.5645 2.6186L12 8.9338l-2.45 4.1447.5707 2.6451-2.0764-3.5555-5.7605 9.3733z"></path></symbol>
+  <symbol id="logo-wireguard" viewBox="0 0 24 24"><path fill="#88171A" d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"></path></symbol>
+  <symbol id="logo-pia" viewBox="0 0 24 24"><path fill="#1E811F" d="M10.8078 5.7639a.812.812 0 1 0-.812.812.8115.8115 0 0 0 .812-.812m3.196-.8115a.812.812 0 1 0 .8114.8115.812.812 0 0 0-.8115-.8115m-.8757 2.1535a1.686 1.686 0 0 1-2.2571 0 .2106.2106 0 0 0-.2855.3092 2.0645 2.0645 0 0 0 2.8298 0 .2108.2108 0 1 0-.2866-.3092M11.9473 0C7.9939 0 4.789 3.2048 4.789 7.1582V8.543c0 .0084.0016.0202.002.0293-.7826.1443-1.3781.8232-1.3888 1.6464a2.3927 2.3927 0 0 0-.33 1.2208v9.1777a2.4154 2.4154 0 0 0 1.7851 2.3281A1.7667 1.7667 0 0 0 6.4727 24h2.0058a1.7627 1.7627 0 0 0 1.5762-.9668h3.6816c.3009.5943.9101.9678 1.5762.9668h2.0078a1.7718 1.7718 0 0 0 1.5899-1c1.1652-.1914 2.02-1.2 2.0175-2.3809v-9.1777a2.4275 2.4275 0 0 0-.3144-1.1973v-.0098c-.001-.7739-.5211-1.423-1.2305-1.625V7.1582C19.3828 3.2048 16.1761 0 12.2227 0Zm.0312 2.5586h.2149c2.4754 0 4.4824 2.005 4.4824 4.4805V8.543H15.668a1.6666 1.6666 0 0 0-1.1739.4804H9.5273a1.675 1.675 0 0 0-1.1836-.4804h-.8476V7.039c0-2.4754 2.007-4.4804 4.4824-4.4804zm.0254 9.4922v.0039a1.9739 1.9739 0 0 1 1.1055 3.6035.3126.3126 0 0 0-.1328.2988l.4863 3.2969a.307.307 0 0 1-.0703.2461.3137.3137 0 0 1-.2344.1074h-2.3164a.3097.3097 0 0 1-.3047-.3535l.4844-3.2969a.2934.2934 0 0 0-.129-.2949 1.975 1.975 0 0 1 .8848-3.5976 2.176 2.176 0 0 1 .2266-.0137z"></path></symbol>
+  <symbol id="logo-protonvpn" viewBox="0 0 24 24"><path fill="#66DEB1" d="m10.176 20.058.858-1.28 6.513-9.838c.57-.86.026-2.014-1.005-2.131L.378 4.95l8.373 15.055a.84.84 0 0 0 1.424.052h.001zM23.586 7.14l-9.662 14.61c-1.036 1.567-3.38 1.478-4.293-.162l-.093-.168c.3-.01.594-.086.855-.235a1.85 1.85 0 0 0 .612-.57l.86-1.28 6.516-9.844c.46-.694.525-1.56.173-2.314a2.375 2.375 0 0 0-1.899-1.364L.493 3.956l-.476-.054C-.163 2.392 1.101.95 2.784 1.143l18.991 2.16c1.856.21 2.835 2.289 1.812 3.838z"></path></symbol>
+  <symbol id="logo-surfshark" viewBox="0 0 24 24"><path fill="#1EBFBF" d="M11.47 0C7.815.2 6.3 2.293 5.872 3.43c-1.615 4.866-3.127 14.325-3.33 15.662-.201 1.31-.228 2.119-.228 2.119 0 .328.026.705.102 1.059.454 1.286 1.792 2.37 4.768 1.287a192.353 192.353 0 0 0 9.533-4.44c1.387-.807 3.227-2.32 4.236-4.312.404-.807.682-1.716.733-2.65v-.452c-.026-2.295-.052-4.692-.204-7.013 0 0-.125-1.488-.2-2.017-.076-.53-.177-.733-.177-.733C20.626.906 19.693.38 18.71.126 18.23.026 17.7.024 17.095 0Zm4.692 4.44h.252c.277 0 .48.2.48.452V6.53c0 .252-.203.455-.48.455h-.252c-1.589 0-2.875 1.26-2.875 2.8v2.498c0 2.976-2.472 5.37-5.498 5.37h-.254c-.277 0-.478-.2-.478-.452v-1.64c0-.253.226-.454.478-.454h.254c1.589 0 2.875-1.262 2.875-2.8V9.81c0-2.977 2.472-5.373 5.498-5.373z"></path></symbol>
+  <symbol id="logo-expressvpn" viewBox="0 0 24 24"><path fill="#DA3940" d="M11.705 2.349a4.874 4.874 0 00-4.39 2.797L6.033 7.893h14.606c.41 0 .692.308.692.668 0 .359-.282.666-.692.666H2.592L0 14.772h2.824c-.796 1.72-1.002 2.567-1.002 3.26 0 2.105 1.72 3.62 4.416 3.62h8.239c1.771 0 3.337-1.412 3.337-3.03 0-1.411-1.206-2.515-2.772-2.515H5.596c-.873 0-1.284-.59-.924-1.335h11.859c4.004 0 7.469-3.029 7.469-6.802 0-3.183-2.618-5.621-6.16-5.621z"></path></symbol>
+  <symbol id="logo-openvpn" viewBox="0 0 24 24"><path fill="#EA7E20" d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"></path></symbol>
 </svg>
 <main class="frame">
 
@@ -33,7 +38,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-default">
       <h2 class="lbl" id="account-default">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><button type="button" class="btn" data-action="update-token">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-default">
       <h2 class="lbl" id="protection-default">Protection</h2>
@@ -50,7 +55,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-default">
       <h2 class="lbl" id="diag-default">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-default">
@@ -80,7 +85,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-wg">
       <h2 class="lbl" id="account-wg">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-wireguard"></use></svg><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-wireguard"></use></svg><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><div class="acts"><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-wg">
       <h2 class="lbl" id="protection-wg">Protection</h2>
@@ -97,11 +102,105 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-wg">
       <h2 class="lbl" id="diag-wg">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-wg">
       <h2 class="lbl" id="about-wg">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Proton VPN file ===== -->
+<div class="vpn" data-state="proton" data-label="Proton VPN file">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-proton">
+      <h2 class="lbl" id="account-proton">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><div class="grow who"><b>Proton VPN</b><span class="muted small">proton-nl.conf</span></div><div class="acts"><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-proton">
+      <h2 class="lbl" id="protection-proton">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-proton">Kill switch</b><span class="muted" id="killSwitch-text-proton">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-proton" aria-describedby="killSwitch-text-proton" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-proton">Block IPv6</b><span class="muted" id="blockIPv6-text-proton">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-proton" aria-describedby="blockIPv6-text-proton" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-proton">
+      <h2 class="lbl" id="diag-proton">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-proton">
+      <h2 class="lbl" id="about-proton">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== ExpressVPN file ===== -->
+<div class="vpn" data-state="openvpn" data-label="OpenVPN file (ExpressVPN)">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-openvpn">
+      <h2 class="lbl" id="account-openvpn">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-expressvpn"></use></svg><div class="grow who"><b>ExpressVPN</b><span class="muted small">express-nl.ovpn</span><span class="muted small">Username: mock-user</span></div><div class="acts"><label class="btn"><input type="file" class="sr" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="replace-file">Replace file</label><button type="button" class="btn" data-action="update-credentials">Update password</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-openvpn">
+      <h2 class="lbl" id="protection-openvpn">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-openvpn">Kill switch</b><span class="muted" id="killSwitch-text-openvpn">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-openvpn" aria-describedby="killSwitch-text-openvpn" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-openvpn">Block IPv6</b><span class="muted" id="blockIPv6-text-openvpn">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-openvpn" aria-describedby="blockIPv6-text-openvpn" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-openvpn">
+      <h2 class="lbl" id="diag-openvpn">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-openvpn">
+      <h2 class="lbl" id="about-openvpn">About</h2>
       <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
       <p class="muted small">Not affiliated with any VPN provider.</p>
     </section>
@@ -129,7 +228,7 @@
       <h2 class="lbl" id="account-update">Account</h2>
       <form class="field" data-form="update-token" novalidate>
         <label for="token-update">New access token</label>
-        <div class="line"><input class="input grow" id="token-update" type="password" autocomplete="off" spellcheck="false" aria-describedby="token-help-update"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-token">Cancel</button></div>
+        <div class="line"><input class="input grow" id="token-update" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="token-help-update"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
         <p class="help" id="token-help-update">Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p>
       </form>
     </section>
@@ -148,7 +247,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-update">
       <h2 class="lbl" id="diag-update">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-update">
@@ -180,7 +279,7 @@
       <h2 class="lbl" id="account-updrej">Account</h2>
       <form class="field" data-form="update-token" novalidate>
         <label for="token-updrej">New access token</label>
-        <div class="line"><input class="input grow" id="token-updrej" type="password" value="mock-token-not-a-real-one-0000" autocomplete="off" spellcheck="false" aria-describedby="token-error-updrej token-help-updrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-token">Cancel</button></div>
+        <div class="line"><input class="input grow" id="token-updrej" type="password" value="mock-token-not-a-real-one-0000" autocomplete="new-password" spellcheck="false" aria-describedby="token-error-updrej token-help-updrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
         <p class="error" id="token-error-updrej" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>NordVPN did not accept this token. Check it or create a new one. Your current token is still in use.</span></p>
         <p class="help" id="token-help-updrej">Your apps and location stay the same. Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.</p>
       </form>
@@ -200,11 +299,323 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-updrej">
       <h2 class="lbl" id="diag-updrej">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-updrej">
       <h2 class="lbl" id="about-updrej">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Login ===== -->
+<div class="vpn" data-state="login" data-label="Login">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-login">
+      <h2 class="lbl" id="account-login">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update password</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-login">
+      <h2 class="lbl" id="protection-login">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-login">Kill switch</b><span class="muted" id="killSwitch-text-login">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-login" aria-describedby="killSwitch-text-login" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-login">Block IPv6</b><span class="muted" id="blockIPv6-text-login">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-login" aria-describedby="blockIPv6-text-login" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-login">
+      <h2 class="lbl" id="diag-login">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-login">
+      <h2 class="lbl" id="about-login">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Update password ===== -->
+<div class="vpn" data-state="update-password" data-label="Update password">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-uplogin">
+      <h2 class="lbl" id="account-uplogin">Account</h2>
+      <form class="login" data-form="update-password" novalidate>
+        <div class="field">
+        <label for="username-uplogin">Username</label>
+        <input class="input" id="username-uplogin" type="text" value="p1234567" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off">
+        </div>
+        <div class="field">
+        <label for="password-uplogin">Password</label>
+        <div class="line"><input class="input grow" id="password-uplogin" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="password-help-uplogin"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <p class="help" id="password-help-uplogin">Your apps and location stay the same.</p>
+        </div>
+      </form>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-uplogin">
+      <h2 class="lbl" id="protection-uplogin">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-uplogin">Kill switch</b><span class="muted" id="killSwitch-text-uplogin">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-uplogin" aria-describedby="killSwitch-text-uplogin" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-uplogin">Block IPv6</b><span class="muted" id="blockIPv6-text-uplogin">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-uplogin" aria-describedby="blockIPv6-text-uplogin" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-uplogin">
+      <h2 class="lbl" id="diag-uplogin">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-uplogin">
+      <h2 class="lbl" id="about-uplogin">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Password rejected ===== -->
+<div class="vpn" data-state="update-password-rejected" data-label="Password rejected">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-uploginrej">
+      <h2 class="lbl" id="account-uploginrej">Account</h2>
+      <form class="login" data-form="update-password" novalidate>
+        <div class="field">
+        <label for="username-uploginrej">Username</label>
+        <input class="input" id="username-uploginrej" type="text" value="p1234567" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="password-error-uploginrej" aria-invalid="true">
+        </div>
+        <div class="field">
+        <label for="password-uploginrej">Password</label>
+        <div class="line"><input class="input grow" id="password-uploginrej" type="password" value="mock-password" autocomplete="new-password" spellcheck="false" aria-describedby="password-error-uploginrej password-help-uploginrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <p class="error" id="password-error-uploginrej" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>Private Internet Access did not accept this username or password. Check both, then try again. Your current password is still in use.</span></p>
+        <p class="help" id="password-help-uploginrej">Your apps and location stay the same.</p>
+        </div>
+      </form>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-uploginrej">
+      <h2 class="lbl" id="protection-uploginrej">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-uploginrej">Kill switch</b><span class="muted" id="killSwitch-text-uploginrej">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-uploginrej" aria-describedby="killSwitch-text-uploginrej" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-uploginrej">Block IPv6</b><span class="muted" id="blockIPv6-text-uploginrej">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-uploginrej" aria-describedby="blockIPv6-text-uploginrej" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-uploginrej">
+      <h2 class="lbl" id="diag-uploginrej">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-uploginrej">
+      <h2 class="lbl" id="about-uploginrej">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Key ===== -->
+<div class="vpn" data-state="key" data-label="Key">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-key">
+      <h2 class="lbl" id="account-key">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-surfshark"></use></svg><div class="grow who"><b>Surfshark</b><span class="muted small">Signed in with a private key</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update key</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-key">
+      <h2 class="lbl" id="protection-key">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-key">Kill switch</b><span class="muted" id="killSwitch-text-key">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-key" aria-describedby="killSwitch-text-key" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-key">Block IPv6</b><span class="muted" id="blockIPv6-text-key">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-key" aria-describedby="blockIPv6-text-key" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-key">
+      <h2 class="lbl" id="diag-key">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-key">
+      <h2 class="lbl" id="about-key">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Update key ===== -->
+<div class="vpn" data-state="update-key" data-label="Update key">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-updkey">
+      <h2 class="lbl" id="account-updkey">Account</h2>
+      <form class="field" data-form="update-key" novalidate>
+        <label for="key-updkey">New private key</label>
+        <div class="line"><input class="input grow" id="key-updkey" type="password" autocomplete="new-password" spellcheck="false" aria-describedby="key-help-updkey"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <p class="help" id="key-help-updkey">Your apps and location stay the same. Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
+      </form>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-updkey">
+      <h2 class="lbl" id="protection-updkey">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-updkey">Kill switch</b><span class="muted" id="killSwitch-text-updkey">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-updkey" aria-describedby="killSwitch-text-updkey" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-updkey">Block IPv6</b><span class="muted" id="blockIPv6-text-updkey">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-updkey" aria-describedby="blockIPv6-text-updkey" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-updkey">
+      <h2 class="lbl" id="diag-updkey">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-updkey">
+      <h2 class="lbl" id="about-updkey">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Key rejected ===== -->
+<div class="vpn" data-state="update-key-rejected" data-label="Key rejected">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-keyrej">
+      <h2 class="lbl" id="account-keyrej">Account</h2>
+      <form class="field" data-form="update-key" novalidate>
+        <label for="key-keyrej">New private key</label>
+        <div class="line"><input class="input grow" id="key-keyrej" type="password" value="mock-private-key-not-a-real-one" autocomplete="new-password" spellcheck="false" aria-describedby="key-error-keyrej key-help-keyrej" aria-invalid="true"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-action="cancel-credentials">Cancel</button></div>
+        <p class="error" id="key-error-keyrej" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This is not a WireGuard private key. Check it, or create a new one at Surfshark. Your current key is still in use.</span></p>
+        <p class="help" id="key-help-keyrej">Your apps and location stay the same. Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
+      </form>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-keyrej">
+      <h2 class="lbl" id="protection-keyrej">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-keyrej">Kill switch</b><span class="muted" id="killSwitch-text-keyrej">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-keyrej" aria-describedby="killSwitch-text-keyrej" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-keyrej">Block IPv6</b><span class="muted" id="blockIPv6-text-keyrej">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-keyrej" aria-describedby="blockIPv6-text-keyrej" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-keyrej">
+      <h2 class="lbl" id="diag-keyrej">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-keyrej">
+      <h2 class="lbl" id="about-keyrej">About</h2>
       <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
       <p class="muted small">Not affiliated with any VPN provider.</p>
     </section>
@@ -230,7 +641,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-ksoff">
       <h2 class="lbl" id="account-ksoff">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><button type="button" class="btn" data-action="update-token">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-ksoff">
       <h2 class="lbl" id="protection-ksoff">Protection</h2>
@@ -248,7 +659,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-ksoff">
       <h2 class="lbl" id="diag-ksoff">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-ksoff">
@@ -278,7 +689,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-copied">
       <h2 class="lbl" id="account-copied">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><button type="button" class="btn" data-action="update-token">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-copied">
       <h2 class="lbl" id="protection-copied">Protection</h2>
@@ -295,7 +706,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-copied">
       <h2 class="lbl" id="diag-copied">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Copied</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status">Diagnostics copied</span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-copied">
@@ -306,6 +717,406 @@
     </div></div>
   </div>
 </div>
+</div>
+
+<!-- ===== Port: off ===== -->
+<div class="vpn" data-state="port-off" data-label="Port: off">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-off"><h2 class="lbl" id="account-title-port-off">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-off"><h2 class="lbl" id="port-title-port-off">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-off">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="port-title-port-off" aria-describedby="portForward-text-port-off"></button></div></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-off"><h2 class="lbl" id="protection-title-port-off">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-off">Kill switch</b><span class="muted" id="killSwitch-text-port-off">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-off" aria-describedby="killSwitch-text-port-off"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-off">Block IPv6</b><span class="muted" id="blockIPv6-text-port-off">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-off" aria-describedby="blockIPv6-text-port-off" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-off"><h2 class="lbl" id="diagnostics-title-port-off">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-off"><h2 class="lbl" id="about-title-port-off">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== Port: VPN not connected ===== -->
+<div class="vpn" data-state="port-waiting" data-label="Port: VPN not connected">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-waiting"><h2 class="lbl" id="account-title-port-waiting">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-waiting"><h2 class="lbl" id="port-title-port-waiting">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-waiting">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-waiting" aria-describedby="portForward-text-port-waiting"></button></div><div class="says"><p>Waiting for the VPN.</p></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-waiting">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-waiting">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-port-waiting" aria-describedby="qbittorrent-text-port-waiting"></button></div><form class="field qbt" novalidate><label for="qbt-address-port-waiting">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-port-waiting" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-waiting"><h2 class="lbl" id="protection-title-port-waiting">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-waiting">Kill switch</b><span class="muted" id="killSwitch-text-port-waiting">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-waiting" aria-describedby="killSwitch-text-port-waiting"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-waiting">Block IPv6</b><span class="muted" id="blockIPv6-text-port-waiting">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-waiting" aria-describedby="blockIPv6-text-port-waiting" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-waiting"><h2 class="lbl" id="diagnostics-title-port-waiting">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-waiting"><h2 class="lbl" id="about-title-port-waiting">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== Port: asking ===== -->
+<div class="vpn" data-state="port-asking" data-label="Port: asking">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-asking"><h2 class="lbl" id="account-title-port-asking">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-asking"><h2 class="lbl" id="port-title-port-asking">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-asking">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-asking" aria-describedby="portForward-text-port-asking"></button></div><div class="says"><p>Asking for a port…</p></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-asking">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-asking">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="qbittorrent-label-port-asking" aria-describedby="qbittorrent-text-port-asking"></button></div></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-asking"><h2 class="lbl" id="protection-title-port-asking">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-asking">Kill switch</b><span class="muted" id="killSwitch-text-port-asking">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-asking" aria-describedby="killSwitch-text-port-asking"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-asking">Block IPv6</b><span class="muted" id="blockIPv6-text-port-asking">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-asking" aria-describedby="blockIPv6-text-port-asking" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-asking"><h2 class="lbl" id="diagnostics-title-port-asking">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-asking"><h2 class="lbl" id="about-title-port-asking">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== Port: active ===== -->
+<div class="vpn" data-state="port-active" data-label="Port: active">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-active"><h2 class="lbl" id="account-title-port-active">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-active"><h2 class="lbl" id="port-title-port-active">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-active">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-active" aria-describedby="portForward-text-port-active"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div><div class="says"><p>No app uses this port yet. Enter it in your app.</p></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-active">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-active">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="qbittorrent-label-port-active" aria-describedby="qbittorrent-text-port-active"></button></div></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-active"><h2 class="lbl" id="protection-title-port-active">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-active">Kill switch</b><span class="muted" id="killSwitch-text-port-active">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-active" aria-describedby="killSwitch-text-port-active"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-active">Block IPv6</b><span class="muted" id="blockIPv6-text-port-active">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-active" aria-describedby="blockIPv6-text-port-active" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-active"><h2 class="lbl" id="diagnostics-title-port-active">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-active"><h2 class="lbl" id="about-title-port-active">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== Port: used by an app ===== -->
+<div class="vpn" data-state="port-used" data-label="Port: used by an app">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-used"><h2 class="lbl" id="account-title-port-used">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-used"><h2 class="lbl" id="port-title-port-used">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-used">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-used" aria-describedby="portForward-text-port-used"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div><div class="says ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><p>qBittorrent uses this port.</p></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-used">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-used">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="qbittorrent-label-port-used" aria-describedby="qbittorrent-text-port-used"></button></div></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-used"><h2 class="lbl" id="protection-title-port-used">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-used">Kill switch</b><span class="muted" id="killSwitch-text-port-used">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-used" aria-describedby="killSwitch-text-port-used"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-used">Block IPv6</b><span class="muted" id="blockIPv6-text-port-used">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-used" aria-describedby="blockIPv6-text-port-used" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-used"><h2 class="lbl" id="diagnostics-title-port-used">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-used"><h2 class="lbl" id="about-title-port-used">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== Port: used by another program ===== -->
+<div class="vpn" data-state="port-taken" data-label="Port: used by another program">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-taken"><h2 class="lbl" id="account-title-port-taken">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-taken"><h2 class="lbl" id="port-title-port-taken">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-taken">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-taken" aria-describedby="portForward-text-port-taken"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>Another program uses this port, so it is kept closed. Turn this off and on for another port.</p><a class="link" href="apps.html">Choose apps</a></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-taken">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-taken">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="qbittorrent-label-port-taken" aria-describedby="qbittorrent-text-port-taken"></button></div></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-taken"><h2 class="lbl" id="protection-title-port-taken">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-taken">Kill switch</b><span class="muted" id="killSwitch-text-port-taken">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-taken" aria-describedby="killSwitch-text-port-taken"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-taken">Block IPv6</b><span class="muted" id="blockIPv6-text-port-taken">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-taken" aria-describedby="blockIPv6-text-port-taken" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-taken"><h2 class="lbl" id="diagnostics-title-port-taken">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-taken"><h2 class="lbl" id="about-title-port-taken">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== Port: not available here ===== -->
+<div class="vpn" data-state="port-unavailable" data-label="Port: not available here">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-unavailable"><h2 class="lbl" id="account-title-port-unavailable">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-unavailable"><h2 class="lbl" id="port-title-port-unavailable">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-unavailable">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-unavailable" aria-describedby="portForward-text-port-unavailable"></button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>Not available at this location.</p><a class="link" href="location.html">Change location</a></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-unavailable">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-unavailable">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="qbittorrent-label-port-unavailable" aria-describedby="qbittorrent-text-port-unavailable"></button></div></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-unavailable"><h2 class="lbl" id="protection-title-port-unavailable">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-unavailable">Kill switch</b><span class="muted" id="killSwitch-text-port-unavailable">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-unavailable" aria-describedby="killSwitch-text-port-unavailable"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-unavailable">Block IPv6</b><span class="muted" id="blockIPv6-text-port-unavailable">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-unavailable" aria-describedby="blockIPv6-text-port-unavailable" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-unavailable"><h2 class="lbl" id="diagnostics-title-port-unavailable">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-unavailable"><h2 class="lbl" id="about-title-port-unavailable">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== Port: failed ===== -->
+<div class="vpn" data-state="port-failed" data-label="Port: failed">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-failed"><h2 class="lbl" id="account-title-port-failed">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-failed"><h2 class="lbl" id="port-title-port-failed">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-failed">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-failed" aria-describedby="portForward-text-port-failed"></button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>Private Internet Access refused to give a port. App VPN keeps trying.</p></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-failed">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-failed">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="qbittorrent-label-port-failed" aria-describedby="qbittorrent-text-port-failed"></button></div></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-failed"><h2 class="lbl" id="protection-title-port-failed">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-failed">Kill switch</b><span class="muted" id="killSwitch-text-port-failed">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-failed" aria-describedby="killSwitch-text-port-failed"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-failed">Block IPv6</b><span class="muted" id="blockIPv6-text-port-failed">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-failed" aria-describedby="blockIPv6-text-port-failed" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-failed"><h2 class="lbl" id="diagnostics-title-port-failed">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-failed"><h2 class="lbl" id="about-title-port-failed">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: setting ===== -->
+<div class="vpn" data-state="qbt-setting" data-label="qBittorrent: setting">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-qbt-setting"><h2 class="lbl" id="account-title-qbt-setting">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-qbt-setting"><h2 class="lbl" id="port-title-qbt-setting">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-qbt-setting">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-qbt-setting" aria-describedby="portForward-text-qbt-setting"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-qbt-setting">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-qbt-setting">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-qbt-setting" aria-describedby="qbittorrent-text-qbt-setting"></button></div><div class="says"><p>Setting the port in qBittorrent…</p></div><form class="field qbt" novalidate><label for="qbt-address-qbt-setting">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-qbt-setting" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-qbt-setting"><h2 class="lbl" id="protection-title-qbt-setting">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-qbt-setting">Kill switch</b><span class="muted" id="killSwitch-text-qbt-setting">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-qbt-setting" aria-describedby="killSwitch-text-qbt-setting"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-qbt-setting">Block IPv6</b><span class="muted" id="blockIPv6-text-qbt-setting">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-qbt-setting" aria-describedby="blockIPv6-text-qbt-setting" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-qbt-setting"><h2 class="lbl" id="diagnostics-title-qbt-setting">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-qbt-setting"><h2 class="lbl" id="about-title-qbt-setting">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: set ===== -->
+<div class="vpn" data-state="qbt-set" data-label="qBittorrent: set">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-qbt-set"><h2 class="lbl" id="account-title-qbt-set">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-qbt-set"><h2 class="lbl" id="port-title-qbt-set">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-qbt-set">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-qbt-set" aria-describedby="portForward-text-qbt-set"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div><div class="says ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><p>qBittorrent uses this port.</p></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-qbt-set">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-qbt-set">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-qbt-set" aria-describedby="qbittorrent-text-qbt-set"></button></div><form class="field qbt" novalidate><label for="qbt-address-qbt-set">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-qbt-set" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-qbt-set"><h2 class="lbl" id="protection-title-qbt-set">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-qbt-set">Kill switch</b><span class="muted" id="killSwitch-text-qbt-set">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-qbt-set" aria-describedby="killSwitch-text-qbt-set"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-qbt-set">Block IPv6</b><span class="muted" id="blockIPv6-text-qbt-set">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-qbt-set" aria-describedby="blockIPv6-text-qbt-set" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-qbt-set"><h2 class="lbl" id="diagnostics-title-qbt-set">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-qbt-set"><h2 class="lbl" id="about-title-qbt-set">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: set, not used yet ===== -->
+<div class="vpn" data-state="qbt-set-only" data-label="qBittorrent: set, not used yet">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-qbt-set-only"><h2 class="lbl" id="account-title-qbt-set-only">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-qbt-set-only"><h2 class="lbl" id="port-title-qbt-set-only">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-qbt-set-only">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-qbt-set-only" aria-describedby="portForward-text-qbt-set-only"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-qbt-set-only">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-qbt-set-only">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-qbt-set-only" aria-describedby="qbittorrent-text-qbt-set-only"></button></div><div class="says ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><p>The port is set in qBittorrent.</p></div><form class="field qbt" novalidate><label for="qbt-address-qbt-set-only">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-qbt-set-only" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-qbt-set-only"><h2 class="lbl" id="protection-title-qbt-set-only">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-qbt-set-only">Kill switch</b><span class="muted" id="killSwitch-text-qbt-set-only">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-qbt-set-only" aria-describedby="killSwitch-text-qbt-set-only"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-qbt-set-only">Block IPv6</b><span class="muted" id="blockIPv6-text-qbt-set-only">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-qbt-set-only" aria-describedby="blockIPv6-text-qbt-set-only" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-qbt-set-only"><h2 class="lbl" id="diagnostics-title-qbt-set-only">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-qbt-set-only"><h2 class="lbl" id="about-title-qbt-set-only">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: no answer ===== -->
+<div class="vpn" data-state="qbt-no-answer" data-label="qBittorrent: no answer">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-qbt-no-answer"><h2 class="lbl" id="account-title-qbt-no-answer">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-qbt-no-answer"><h2 class="lbl" id="port-title-qbt-no-answer">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-qbt-no-answer">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-qbt-no-answer" aria-describedby="portForward-text-qbt-no-answer"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-qbt-no-answer">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-qbt-no-answer">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-qbt-no-answer" aria-describedby="qbittorrent-text-qbt-no-answer"></button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>qBittorrent does not answer. Check the address, and that it is running.</p></div><form class="field qbt" novalidate><label for="qbt-address-qbt-no-answer">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-qbt-no-answer" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-qbt-no-answer"><h2 class="lbl" id="protection-title-qbt-no-answer">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-qbt-no-answer">Kill switch</b><span class="muted" id="killSwitch-text-qbt-no-answer">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-qbt-no-answer" aria-describedby="killSwitch-text-qbt-no-answer"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-qbt-no-answer">Block IPv6</b><span class="muted" id="blockIPv6-text-qbt-no-answer">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-qbt-no-answer" aria-describedby="blockIPv6-text-qbt-no-answer" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-qbt-no-answer"><h2 class="lbl" id="diagnostics-title-qbt-no-answer">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-qbt-no-answer"><h2 class="lbl" id="about-title-qbt-no-answer">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: asks for a password ===== -->
+<div class="vpn" data-state="qbt-login" data-label="qBittorrent: asks for a password">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-qbt-login"><h2 class="lbl" id="account-title-qbt-login">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-qbt-login"><h2 class="lbl" id="port-title-qbt-login">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-qbt-login">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-qbt-login" aria-describedby="portForward-text-qbt-login"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-qbt-login">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-qbt-login">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-qbt-login" aria-describedby="qbittorrent-text-qbt-login"></button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>qBittorrent asks for a password, which App VPN can&#39;t give. Enter the port by hand: Tools › Options › Connection › Port used for incoming connections.</p></div><form class="field qbt" novalidate><label for="qbt-address-qbt-login">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-qbt-login" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-qbt-login"><h2 class="lbl" id="protection-title-qbt-login">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-qbt-login">Kill switch</b><span class="muted" id="killSwitch-text-qbt-login">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-qbt-login" aria-describedby="killSwitch-text-qbt-login"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-qbt-login">Block IPv6</b><span class="muted" id="blockIPv6-text-qbt-login">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-qbt-login" aria-describedby="blockIPv6-text-qbt-login" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-qbt-login"><h2 class="lbl" id="diagnostics-title-qbt-login">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-qbt-login"><h2 class="lbl" id="about-title-qbt-login">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: another app ===== -->
+<div class="vpn" data-state="qbt-other" data-label="qBittorrent: another app">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-qbt-other"><h2 class="lbl" id="account-title-qbt-other">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-qbt-other"><h2 class="lbl" id="port-title-qbt-other">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-qbt-other">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-qbt-other" aria-describedby="portForward-text-qbt-other"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-qbt-other">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-qbt-other">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-qbt-other" aria-describedby="qbittorrent-text-qbt-other"></button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>This address is not the one of qBittorrent.</p></div><form class="field qbt" novalidate><label for="qbt-address-qbt-other">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-qbt-other" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-qbt-other"><h2 class="lbl" id="protection-title-qbt-other">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-qbt-other">Kill switch</b><span class="muted" id="killSwitch-text-qbt-other">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-qbt-other" aria-describedby="killSwitch-text-qbt-other"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-qbt-other">Block IPv6</b><span class="muted" id="blockIPv6-text-qbt-other">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-qbt-other" aria-describedby="blockIPv6-text-qbt-other" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-qbt-other"><h2 class="lbl" id="diagnostics-title-qbt-other">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-qbt-other"><h2 class="lbl" id="about-title-qbt-other">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: not chosen ===== -->
+<div class="vpn" data-state="qbt-not-chosen" data-label="qBittorrent: not chosen">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-qbt-not-chosen"><h2 class="lbl" id="account-title-qbt-not-chosen">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-qbt-not-chosen"><h2 class="lbl" id="port-title-qbt-not-chosen">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-qbt-not-chosen">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-qbt-not-chosen" aria-describedby="portForward-text-qbt-not-chosen"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>Another program uses this port, so it is kept closed. Turn this off and on for another port.</p><a class="link" href="apps.html">Choose apps</a></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-qbt-not-chosen">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-qbt-not-chosen">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-qbt-not-chosen" aria-describedby="qbittorrent-text-qbt-not-chosen"></button></div><div class="says warn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><p>The program at this address is not a chosen app.</p></div><form class="field qbt" novalidate><label for="qbt-address-qbt-not-chosen">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-qbt-not-chosen" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080"></div></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-qbt-not-chosen"><h2 class="lbl" id="protection-title-qbt-not-chosen">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-qbt-not-chosen">Kill switch</b><span class="muted" id="killSwitch-text-qbt-not-chosen">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-qbt-not-chosen" aria-describedby="killSwitch-text-qbt-not-chosen"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-qbt-not-chosen">Block IPv6</b><span class="muted" id="blockIPv6-text-qbt-not-chosen">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-qbt-not-chosen" aria-describedby="blockIPv6-text-qbt-not-chosen" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-qbt-not-chosen"><h2 class="lbl" id="diagnostics-title-qbt-not-chosen">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-qbt-not-chosen"><h2 class="lbl" id="about-title-qbt-not-chosen">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- ===== qBittorrent: address refused ===== -->
+<div class="vpn" data-state="port-address-error" data-label="qBittorrent: address refused">
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+    <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+    <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-title-port-address-error"><h2 class="lbl" id="account-title-port-address-error">Account</h2><div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn">Update password</button><button type="button" class="btn danger-text">Sign out</button></div></div></section>
+    <section class="card setcard" aria-labelledby="port-title-port-address-error"><h2 class="lbl" id="port-title-port-address-error">Port forwarding</h2><div class="part"><div class="setting"><span class="grow muted" id="portForward-text-port-address-error">Lets other people reach a chosen app.</span><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="port-title-port-address-error" aria-describedby="portForward-text-port-address-error"></button></div><div class="line"><p class="num"><b>Port 47047</b></p><button type="button" class="link" aria-label="Copy port">Copy</button></div><div class="says ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><p>qBittorrent uses this port.</p></div></div><div class="part"><div class="setting"><div class="grow"><b id="qbittorrent-label-port-address-error">Set it in qBittorrent</b><span class="muted" id="qbittorrent-text-port-address-error">Also turns off UPnP in qBittorrent.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="qbittorrent-label-port-address-error" aria-describedby="qbittorrent-text-port-address-error"></button></div><form class="field qbt" novalidate><label for="qbt-address-port-address-error">qBittorrent address</label><div class="line"><input class="input grow" id="qbt-address-port-address-error" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="127.0.0.1:8080" aria-describedby="qbt-address-error-port-address-error" aria-invalid="true"><button type="submit" class="btn">Save</button></div><p class="error" id="qbt-address-error-port-address-error"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This address is not the one of your NAS. Use 127.0.0.1 with the port of qBittorrent.</span></p></form></div></section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="protection-title-port-address-error"><h2 class="lbl" id="protection-title-port-address-error">Protection</h2><div class="setting"><div class="grow"><b id="killSwitch-label-port-address-error">Kill switch</b><span class="muted" id="killSwitch-text-port-address-error">Blocks internet access for the apps that use the VPN when it is down.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-port-address-error" aria-describedby="killSwitch-text-port-address-error"></button></div><div class="setting"><div class="grow"><b id="blockIPv6-label-port-address-error">Block IPv6</b><span class="muted" id="blockIPv6-text-port-address-error">Always on while the kill switch is on.</span></div><button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-port-address-error" aria-describedby="blockIPv6-text-port-address-error" disabled></button></div><p class="muted small">App VPN connects by itself when it starts.</p></section>
+    <section class="card setcard" aria-labelledby="diagnostics-title-port-address-error"><h2 class="lbl" id="diagnostics-title-port-address-error">Diagnostics</h2><p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p><div class="line"><button type="button" class="btn copy">Copy diagnostics</button><button type="button" class="btn">Download diagnostics</button></div></section>
+    <section class="card setcard about" aria-labelledby="about-title-port-address-error"><h2 class="lbl" id="about-title-port-address-error">About</h2><div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div><p class="muted small">Not affiliated with any VPN provider.</p></section>
+    </div></div></div>
+  </div>
 </div>
 
 </main>

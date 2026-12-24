@@ -19,7 +19,7 @@ import (
 var uiFiles embed.FS
 
 const (
-	maxBody         = 64 << 10 // a WireGuard file fits easily
+	maxBody         = 768 << 10 // an OpenVPN file and its companions, 64 KB each at most, with their line breaks escaped
 	contentSecurity = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
 		"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
 )
@@ -42,6 +42,7 @@ func Handler(m *Manager, prefix string, access *Access) http.Handler {
 	mux.HandleFunc("POST /api/reconnect", a.change(a.reconnect))
 	mux.HandleFunc("POST /api/apps", a.change(a.app))
 	mux.HandleFunc("POST /api/options", a.change(a.options))
+	mux.HandleFunc("POST /api/qbittorrent", a.change(a.qbittorrent))
 	mux.HandleFunc("POST /api/leaktest", a.change(a.leakTest))
 	mux.HandleFunc("POST /api/diagnostics", a.diagnostics)
 	guarded := authorized(access, mux)

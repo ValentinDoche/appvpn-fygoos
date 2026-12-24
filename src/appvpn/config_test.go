@@ -1,6 +1,7 @@
 package appvpn
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -245,6 +246,121 @@ func TestAConfigOf040IsReadAndWrittenUnchanged(t *testing.T) {
 	}
 }
 
+// The fields of the settings as 0.5.0 knows them: it drops the others when it
+// saves.
+type config050 struct {
+	Version       int            `json:"version"`
+	Provider      string         `json:"provider"`
+	Token         string         `json:"token,omitempty"`
+	Conf          string         `json:"conf,omitempty"`
+	ConfName      string         `json:"confName,omitempty"`
+	Country       string         `json:"country"`
+	City          string         `json:"city"`
+	LocationOf    string         `json:"locationOf,omitempty"`
+	Apps          []string       `json:"apps"`
+	AppUIDs       map[string]int `json:"appUids,omitempty"`
+	RecoveredUIDs []int          `json:"recoveredUids,omitempty"`
+	KillSwitch    bool           `json:"killSwitch"`
+	BlockIPv6     bool           `json:"blockIPv6"`
+}
+
+func TestAConfigGoesTo050AndBack(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, configFile)
+	saved := func(v any) string { // as 0.5.0 does
+		data, err := json.MarshalIndent(v, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeState(t, dir, configFile, string(data))
+		return string(data)
+	}
+	text := saved(config050{Version: 1, Provider: "nordvpn", Token: "secret", Country: "FR", Apps: []string{"a"}, AppUIDs: map[string]int{"a": 958}, KillSwitch: true})
+	c, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != text {
+		t.Errorf("a file of 0.5.0 is written as %s, %v", data, err)
+	}
+
+	c = c.withCredentials(ProviderPIA, Credentials{Username: "p1", Password: " x "})
+	c.Country, c.City = "US", "Chicago"
+	c.portSettings = portSettings{PortForward: true, PortPayload: "cGF5", PortSignature: "c2ln", QBittorrent: true, QBittorrentAddress: "127.0.0.1:48080"}
+	if err := c.save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, c) {
+		t.Errorf("loaded %+v, %v, want %+v", got, err, c)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old config050
+	if err := json.Unmarshal(data, &old); err != nil || old.Version != 1 || old.Provider != "pia" {
+		t.Fatalf("0.5.0 reads %+v, %v", old, err) // a provider without its code: the apps stay blocked
+	}
+	saved(old)
+	want := c
+	want.Credentials, want.portSettings = Credentials{}, portSettings{} // off, on the safe side
+	if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, want) || !got.blocksWhenStopped() {
+		t.Errorf("back from 0.5.0: %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestTheNewProvidersGoTo050AndBack(t *testing.T) {
+	for provider, c := range map[string]struct{ given, back Credentials }{
+		ProviderSurfshark: {Credentials{Key: "k"}, Credentials{}}, // not known there: to enter again
+		ProviderProton:    {Credentials{Conf: "c", ConfName: "fr.conf"}, Credentials{Conf: "c", ConfName: "fr.conf"}},
+		ProviderIPVanish:  {Credentials{Conf: "c"}, Credentials{Conf: "c"}},
+		// Its login is to enter again.
+		ProviderOpenVPN: {Credentials{Conf: "c", ConfName: "fr.ovpn", Username: "u", Password: " p "}, Credentials{Conf: "c", ConfName: "fr.ovpn"}},
+	} {
+		dir := t.TempDir()
+		cfg := defaultConfig().withApp("a", true).withCredentials(provider, c.given)
+		cfg.Country, cfg.City = "FR", "Paris"
+		if err := cfg.save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, cfg) || got.Version != 1 {
+			t.Errorf("%s: loaded %+v, %v", provider, got, err)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, configFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var old config050
+		if err := json.Unmarshal(data, &old); err != nil || old.Version != 1 || old.Provider != provider {
+			t.Fatalf("%s: 0.5.0 reads %+v, %v", provider, old, err)
+		}
+		if data, err = json.MarshalIndent(old, "", "  "); err != nil {
+			t.Fatal(err)
+		}
+		writeState(t, dir, configFile, string(data))
+		cfg.Credentials = c.back
+		if got, err := loadConfig(dir); err != nil || !reflect.DeepEqual(got, cfg) || !got.blocksWhenStopped() {
+			t.Errorf("%s: back from 0.5.0: %+v, %v", provider, got, err)
+		}
+	}
+}
+
+func TestOnlyWhatTheProviderAsksForIsSaved(t *testing.T) {
+	all := Credentials{Token: "t", Username: "u", Password: "p", Key: "k", Conf: "c", ConfName: "fr.conf"}
+	for provider, want := range map[string]Credentials{
+		ProviderNordVPN: {Token: "t"}, ProviderPIA: {Username: "u", Password: "p"}, ProviderWireGuard: {Conf: "c", ConfName: "fr.conf"},
+		ProviderExpress:   {Conf: "c", ConfName: "fr.conf", Username: "u", Password: "p"},
+		ProviderSurfshark: {Key: "k"}, ProviderProton: {Conf: "c", ConfName: "fr.conf"}, ProviderIPVanish: {Conf: "c", ConfName: "fr.conf"},
+	} {
+		if got := defaultConfig().withCredentials(provider, all).Credentials; got != want {
+			t.Errorf("%s: %+v", provider, got)
+		}
+	}
+}
+
 func TestASignOutErasesEveryCredential(t *testing.T) {
 	c := defaultConfig()
 	c.Provider = ProviderWireGuard
@@ -299,13 +415,13 @@ func TestTheLocationGoesWithItsProvider(t *testing.T) {
 		provider string
 		want     Location
 	}{
-		"new token":                         {nord, ProviderNordVPN, Location{"FR", "Paris"}},
+		"new token":                         {nord, ProviderNordVPN, Location{Country: "FR", City: "Paris"}},
 		"another provider":                  {nord, "surfshark", Location{}},
 		"a file":                            {nord, ProviderWireGuard, Location{}},
-		"signed out, same provider":         {nord.withoutCredentials(), ProviderNordVPN, Location{"FR", "Paris"}},
+		"signed out, same provider":         {nord.withoutCredentials(), ProviderNordVPN, Location{Country: "FR", City: "Paris"}},
 		"signed out, another provider":      {nord.withoutCredentials(), "surfshark", Location{}},
 		"signed out twice":                  {nord.withoutCredentials().withoutCredentials(), "surfshark", Location{}},
-		"signed out by 0.4.0":               {out040, ProviderNordVPN, Location{"FR", "Paris"}},
+		"signed out by 0.4.0":               {out040, ProviderNordVPN, Location{Country: "FR", City: "Paris"}},
 		"signed out by 0.4.0, another":      {out040, "surfshark", Location{}},
 		"back to NordVPN":                   {surfshark, ProviderNordVPN, Location{}},
 		"back to NordVPN, after a sign-out": {surfshark.withoutCredentials(), ProviderNordVPN, Location{}},
@@ -313,6 +429,35 @@ func TestTheLocationGoesWithItsProvider(t *testing.T) {
 		got := c.cfg.withCredentials(c.provider, Credentials{})
 		if got.location() != c.want || got.Provider != c.provider || got.LocationOf != "" {
 			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+func TestThePortSettingsGoWithTheirAccount(t *testing.T) {
+	c := defaultConfig().withCredentials(ProviderPIA, Credentials{Username: "p1", Password: "x"})
+	c.portSettings = portSettings{PortForward: true, PortPayload: "cGF5", PortSignature: "c2ln", QBittorrent: true, QBittorrentAddress: "127.0.0.1:48080"}
+	noClaim := c.portSettings
+	noClaim.setClaim(portClaim{})
+	for name, got := range map[string]struct{ got, want portSettings }{
+		"the same account": {c.withCredentials(ProviderPIA, c.Credentials).portSettings, c.portSettings},
+		"another password": {c.withCredentials(ProviderPIA, Credentials{Username: "p1", Password: "y"}).portSettings, noClaim},
+		"another provider": {c.withCredentials(ProviderNordVPN, Credentials{Token: "t"}).portSettings, portSettings{}},
+		"signed out":       {c.withoutCredentials().portSettings, portSettings{}},
+	} {
+		if got.got != got.want {
+			t.Errorf("%s: %+v, want %+v", name, got.got, got.want)
+		}
+	}
+	dir := t.TempDir()
+	for _, cfg := range []Config{c, c.withoutCredentials()} {
+		if err := cfg.save(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{configFile, configBackup} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || strings.Contains(string(data), "cGF5") || strings.Contains(string(data), "c2ln") {
+			t.Errorf("%s after a sign-out: %s, %v", name, data, err)
 		}
 	}
 }

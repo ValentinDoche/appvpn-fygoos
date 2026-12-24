@@ -3,13 +3,17 @@ package appvpn
 import (
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -23,7 +27,7 @@ import (
 //	GOOS=linux go build -o appvpn .
 //	tests/network.sh <folder of both>
 //
-// which runs APPVPN_NETNS=1 unshare -n ./appvpn.test -test.run Netns -test.v
+// which runs them with APPVPN_NETNS=1 in their own network and process namespaces,
 // and refuses a skipped test. Two more namespaces play the home network and the
 // VPN provider. appvpn0 is a veth here, unless there is a WireGuard server.
 const (
@@ -39,6 +43,24 @@ func TestMain(m *testing.M) {
 		fmt.Print(ask(os.Args[1], os.Args[2], ""))
 	case "askfrom":
 		fmt.Print(ask(os.Args[1], os.Args[2], os.Args[3]))
+	case "forge":
+		if err := forge(os.Args[1], os.Args[2]); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+	case "listen":
+		listenOn(os.Args[1], os.Args[2:])
+	case "qbittorrent":
+		l, err := net.Listen("tcp4", os.Args[1])
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println("ready")
+		http.Serve(l, &fakeQBittorrent{port: 6881, upnp: true, Server: &httptest.Server{Listener: l}})
+	case "ack":
+		sendACK(os.Args[1], os.Args[2])
+	case "relay":
+		relay(os.Args[1], os.Args[2])
 	case "count":
 		countPackets()
 	case "traffic":
@@ -54,6 +76,10 @@ func TestMain(m *testing.M) {
 			fmt.Println(err)
 			os.Exit(1)
 		}
+	case "openvpn":
+		playOpenVPN()
+	case "wait":
+		time.Sleep(time.Hour)
 	default:
 		os.Exit(m.Run())
 	}
@@ -110,8 +136,14 @@ func serveAddr(name, addr string) {
 // of the socket, empty to let the kernel choose.
 func ask(network, addr, from string) string {
 	d := net.Dialer{Timeout: 700 * time.Millisecond}
-	if from != "" {
-		d.LocalAddr = &net.TCPAddr{IP: net.ParseIP(from)}
+	if from != "" { // an address, or an address and a port
+		source, err := netip.ParseAddrPort(from)
+		if err != nil {
+			source = netip.AddrPortFrom(netip.MustParseAddr(from), 0)
+		}
+		if d.LocalAddr = net.TCPAddrFromAddrPort(source); strings.HasPrefix(network, "udp") {
+			d.LocalAddr = net.UDPAddrFromAddrPort(source)
+		}
 	}
 	conn, err := d.Dial(network, addr)
 	if err != nil {
@@ -130,6 +162,39 @@ func ask(network, addr, from string) string {
 	return string(buf[:n])
 }
 
+// forge sends a UDP packet from an address that this namespace has, whatever
+// listens on the port.
+func forge(from, to string) error {
+	src, err := netip.ParseAddrPort(from)
+	if err != nil {
+		return err
+	}
+	dst, err := netip.ParseAddrPort(to)
+	if err != nil {
+		return err
+	}
+	const text = "forged"
+	packet := binary.BigEndian.AppendUint16(nil, src.Port())
+	packet = binary.BigEndian.AppendUint16(packet, dst.Port())
+	packet = binary.BigEndian.AppendUint16(packet, uint16(8+len(text)))
+	packet = append(append(packet, 0, 0), text...) // the length is even
+	sum := uint32(syscall.IPPROTO_UDP + len(packet))
+	for covered := slices.Concat(src.Addr().AsSlice(), dst.Addr().AsSlice(), packet); len(covered) > 0; covered = covered[2:] {
+		sum += uint32(binary.BigEndian.Uint16(covered))
+	}
+	for sum > 0xffff {
+		sum = sum>>16 + sum&0xffff
+	}
+	binary.BigEndian.PutUint16(packet[6:], ^uint16(sum))
+	conn, err := net.DialIP("ip:udp", &net.IPAddr{IP: src.Addr().AsSlice()}, &net.IPAddr{IP: dst.Addr().AsSlice()})
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write(packet)
+	return err
+}
+
 // helper prepares this test binary as a helper process.
 func helper(mode string, prefix []string, uid int, args ...string) *exec.Cmd {
 	argv := append(append(append([]string{}, prefix...), "/proc/self/exe"), args...)
@@ -140,8 +205,10 @@ func helper(mode string, prefix []string, uid int, args ...string) *exec.Cmd {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Env = append(os.Environ(), "APPVPN_HELPER="+mode)
 	cmd.Stderr = os.Stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL,
-		Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(uid)}}
+	// No death signal, here nor for the other programs of these tests: it follows the
+	// thread, and the one that started an OpenVPN client ends with it. The process
+	// namespace of tests/network.sh ends them all.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(uid)}}
 	return cmd
 }
 
@@ -489,11 +556,16 @@ func wireGuardDevice(port uint16, private, client []byte) error {
 	if err != nil {
 		return err
 	}
-	var ip, allowed, peer, peers, d attrs
+	var ip, ip6, allowed, peer, peers, d attrs
 	ip.u16(wgallowedFamily, syscall.AF_INET)
 	ip.add(wgallowedAddr, []byte{0, 0, 0, 0})
 	ip.add(wgallowedCidr, []byte{0})
 	allowed.nested(0, ip)
+	// Its client refuses IPv6 by itself.
+	ip6.u16(wgallowedFamily, syscall.AF_INET6)
+	ip6.add(wgallowedAddr, make([]byte, 16))
+	ip6.add(wgallowedCidr, []byte{0})
+	allowed.nested(0, ip6)
 	peer.add(wgpeerPublicKey, client)
 	peer.nested(wgpeerAllowedIPs, allowed)
 	peers.nested(0, peer)
@@ -530,7 +602,7 @@ func TestNetnsTheManagerRepairsAWireGuardTunnel(t *testing.T) {
 	l := newLab(t)
 	tc := l.wireGuardServer(51999)
 	m, net := fakeManager(t, oneApp()) // appUID
-	m.net = kernel{}
+	m.net = newKernel()
 	net.servers = []TunnelConfig{tc}
 	m.connect()
 	m.wg.Wait()
@@ -578,7 +650,7 @@ func lostDuringAReconnection(t *testing.T, port uint16, lose string) {
 	l := newLab(t)
 	tc := l.wireGuardServer(port)
 	m, net := fakeManager(t, oneApp())
-	m.net = kernel{}
+	m.net = newKernel()
 	net.servers = []TunnelConfig{tc}
 	m.connect()
 	m.wg.Wait()
@@ -628,7 +700,7 @@ func TestNetnsNoPacketLeavesByTheHomeConnectionWhateverHappensToTheTunnel(t *tes
 	silent := good
 	silent.Server, silent.Endpoint = "silent", netip.MustParseAddrPort("127.0.0.1:9")
 	m, net := fakeManager(t, oneApp())
-	m.net = kernel{}
+	m.net = newKernel()
 	net.servers = []TunnelConfig{silent}
 	connecting := func(when string) {
 		t.Helper()

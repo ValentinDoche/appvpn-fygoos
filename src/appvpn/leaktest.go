@@ -11,7 +11,6 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
-	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -139,12 +138,6 @@ func resolverIn(records []string) netip.Addr {
 	return netip.Addr{}
 }
 
-// parseAddr returns an invalid address when s is not one.
-func parseAddr(s string) netip.Addr {
-	a, _ := netip.ParseAddr(s)
-	return a.Unmap()
-}
-
 func addrString(a netip.Addr) string {
 	if !a.IsValid() {
 		return ""
@@ -181,10 +174,21 @@ func publicIP(ctx context.Context, dialer *net.Dialer) (ip, country string) {
 // tunnelDialer opens App VPN's own sockets through the tunnel: they carry
 // probeMark, which the routing sends there.
 func tunnelDialer() *net.Dialer {
+	return markedDialer("")
+}
+
+// portDialer is tunnelDialer for the secrets of the port forwarding: bound to the
+// tunnel, its sockets fail when there is none, even without the kill switch.
+func portDialer() *net.Dialer { return markedDialer(tunnelIf) }
+
+func markedDialer(device string) *net.Dialer {
 	return &net.Dialer{Timeout: 8 * time.Second, Control: func(_, _ string, c syscall.RawConn) error {
 		var serr error
 		if err := c.Control(func(fd uintptr) {
 			serr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_MARK, probeMark)
+			if serr == nil && device != "" {
+				serr = syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, device)
+			}
 		}); err != nil {
 			return err
 		}
@@ -306,7 +310,7 @@ func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
 	seen := leakAnswers{leakConditions: cond, vpnIP: parseAddr(status.PublicIP)}
 	var wg sync.WaitGroup
 	if dns := parseAddr(status.DNS); cond.connected && dns.IsValid() {
-		seen.sharedDNS = cfg.Provider == ProviderWireGuard && isPublic(dns)
+		seen.sharedDNS = cfg.asksFile() && isPublic(dns)
 		wg.Go(func() { seen.expected = probes.expected(ctx, dns) })
 	}
 	home := probes.home(ctx, askResolver) // root: the NAS's normal route
@@ -402,13 +406,6 @@ func sameNetwork(a, b netip.Addr) bool {
 		bits = 24
 	}
 	return netip.PrefixFrom(a, bits).Contains(b) // false for the other family
-}
-
-// isPublic reports whether an address can be reached without the tunnel.
-func isPublic(a netip.Addr) bool {
-	return a.IsGlobalUnicast() && !slices.ContainsFunc(localNetworks, func(n string) bool {
-		return netip.MustParsePrefix(n).Contains(a)
-	})
 }
 
 // setLeak keeps the result, unless the connection or the options changed since

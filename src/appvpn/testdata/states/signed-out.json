@@ -5,9 +5,39 @@
   "provider": "",
   "providers": [
     {
+      "id": "protonvpn",
+      "name": "Proton VPN",
+      "sign": "file"
+    },
+    {
+      "id": "surfshark",
+      "name": "Surfshark",
+      "sign": "key"
+    },
+    {
       "id": "nordvpn",
       "name": "NordVPN",
       "sign": "token"
+    },
+    {
+      "id": "pia",
+      "name": "Private Internet Access",
+      "sign": "login"
+    },
+    {
+      "id": "expressvpn",
+      "name": "ExpressVPN",
+      "sign": "file_login"
+    },
+    {
+      "id": "cyberghost",
+      "name": "CyberGhost",
+      "sign": "file_login"
+    },
+    {
+      "id": "ipvanish",
+      "name": "IPVanish",
+      "sign": "file"
     },
     {
       "id": "wireguard",
@@ -15,22 +45,9 @@
       "sign": "file"
     },
     {
-      "id": "protonvpn",
-      "name": "Proton VPN",
-      "sign": "key",
-      "soon": true
-    },
-    {
-      "id": "surfshark",
-      "name": "Surfshark",
-      "sign": "key",
-      "soon": true
-    },
-    {
-      "id": "pia",
-      "name": "Private Internet Access",
-      "sign": "login",
-      "soon": true
+      "id": "openvpn",
+      "name": "OpenVPN file",
+      "sign": "file_login"
     }
   ],
   "status": {

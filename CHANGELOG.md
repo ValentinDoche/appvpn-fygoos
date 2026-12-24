@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+Provider version: Private Internet Access, Surfshark, Proton VPN, IPVanish, ExpressVPN, CyberGhost and any OpenVPN file can be used.
+
+### Features
+
+- Private Internet Access: sign in with your username and password, over WireGuard. Both are saved on the NAS, to connect again by itself. ([610c85c](https://github.com/ValentinDoche/appvpn-fygoos/commit/610c85c)) ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
+- Private Internet Access: choose a country or a city. The virtual locations say so, and the recommended server is a real one when there is one. ([610c85c](https://github.com/ValentinDoche/appvpn-fygoos/commit/610c85c))
+- Private Internet Access: a server that gives an address of your home network, or your NAS as DNS, is not used. ([78dd42f](https://github.com/ValentinDoche/appvpn-fygoos/commit/78dd42f))
+- Private Internet Access: port forwarding, off by default. The port stays the same from server to server, is open only while an app you chose listens on it, and "Any country" then uses the servers that forward one. ([e2590d2](https://github.com/ValentinDoche/appvpn-fygoos/commit/e2590d2)) ([40a0750](https://github.com/ValentinDoche/appvpn-fygoos/commit/40a0750))
+- qBittorrent: App VPN can set the forwarded port in it and turn off its UPnP, without any password. ([2bc9fd4](https://github.com/ValentinDoche/appvpn-fygoos/commit/2bc9fd4)) ([40a0750](https://github.com/ValentinDoche/appvpn-fygoos/commit/40a0750))
+- Settings: "Signed in as" with your username, and "Update password" without signing out. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
+- Surfshark: sign in with a WireGuard private key of your Surfshark account, then choose a country or a city. The key is saved on the NAS and never sent, and the virtual locations say so. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
+- ExpressVPN, CyberGhost and any other provider: sign in with an OpenVPN file, and its username and password when it needs them. The file or the password can be replaced alone. ([252e273](https://github.com/ValentinDoche/appvpn-fygoos/commit/252e273))
+- OpenVPN file: its certificates and key can be files of their own, chosen with it. ([252e273](https://github.com/ValentinDoche/appvpn-fygoos/commit/252e273))
+- OpenVPN: the client runs as a user without any right, and App VPN alone changes the network. The kill switch and the leak protections are the same as with WireGuard. ([5022b01](https://github.com/ValentinDoche/appvpn-fygoos/commit/5022b01))
+- Proton VPN and IPVanish: sign in with the WireGuard file of your account. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
+- Provider logos: in the colours of their brands, with the one of CyberGhost instead of its letters. ([937ad44](https://github.com/ValentinDoche/appvpn-fygoos/commit/937ad44))
+- Sign-in: a ZIP file, or a file of another kind than the one expected, is refused with a sentence that says what to choose. ([0657229](https://github.com/ValentinDoche/appvpn-fygoos/commit/0657229))
+- Sign-in: the first page says that a WireGuard or OpenVPN file works with any other provider. ([0657229](https://github.com/ValentinDoche/appvpn-fygoos/commit/0657229))
+- Sign-in: screen readers say how many files are chosen, and their names. ([0657229](https://github.com/ValentinDoche/appvpn-fygoos/commit/0657229))
+
+### Fixes
+
+- Sign-in: in a short window, the form scrolls from its top. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
+- Overview: in a narrow window, the text of the banner stays readable, with its button under it. ([4ed77c4](https://github.com/ValentinDoche/appvpn-fygoos/commit/4ed77c4))
+- WireGuard file: an empty `PresharedKey` line is read as no preshared key, instead of refusing the file. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
+
+### Core
+
+- The log says when a sign-out has removed the network rules, and when App VPN starts signed out. ([8f07d70](https://github.com/ValentinDoche/appvpn-fygoos/commit/8f07d70))
+- The package contains the OpenVPN client 2.6.24, with OpenSSL 3.5.10, built from source for ARM64 and x86-64. The license texts are in the package and the sources are attached to the release. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
+
+### CI/CD
+
+- The OpenVPN client is built from pinned archives, must match its expected checksum and is run on both architectures. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
+- The network tests also run with a real OpenVPN server, on both architectures, and the reader of OpenVPN files is fuzzed. ([5503ca5](https://github.com/ValentinDoche/appvpn-fygoos/commit/5503ca5))
+- An issue is opened for each new version of OpenVPN, OpenSSL, libcap-ng and Zig. ([b36a7ca](https://github.com/ValentinDoche/appvpn-fygoos/commit/b36a7ca))
+
 ## 0.5.0-1
 
 Providers version: the sign-in is ready for more VPN providers, and the kill switch covers the end of the connections too.

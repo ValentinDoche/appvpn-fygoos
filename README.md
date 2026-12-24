@@ -16,12 +16,13 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 ## Features
 
 - **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
-- **Providers**: NordVPN (access token, NordLynx) and any WireGuard `.conf` file. Proton VPN, Surfshark and Private Internet Access are shown as coming soon.
-- **Location**: country and city, or the least busy server (NordVPN).
+- **Providers**: NordVPN (access token, NordLynx), Private Internet Access (username and password, WireGuard), Surfshark (WireGuard private key), Proton VPN and IPVanish (their WireGuard file), ExpressVPN and CyberGhost (their OpenVPN file, with its username and password), and any other WireGuard `.conf` or OpenVPN `.ovpn` file.
+- **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access and Surfshark, whose virtual locations say so; for Surfshark, one of the least loaded when none answers). A WireGuard or OpenVPN file sets its own location.
+- **Port forwarding** (Private Internet Access): turn it on in **Settings** to let other people reach your torrent app through the VPN. The port is open only for the apps you chose. App VPN can also set it in qBittorrent, when its web interface asks the NAS for no password.
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
-- **Diagnostics**: download a text file for a bug report from **Apps**; it lists the selected apps and hides your keys and public addresses.
+- **Diagnostics**: download a text file for a bug report from **Settings**; it lists the selected apps and hides your keys and public addresses.
 - **Tunnel reserved to the chosen apps**: nothing else on the NAS can use it.
 - **Opens in a FygoOS window**, for admins, and follows the FygoOS theme. One package for ARM64 and x86-64, no Docker.
 
@@ -32,8 +33,17 @@ You need **FygoOS 1.2.1010 or later** (System Settings → Device Information sh
 1. Download `appvpn.fpk` from the [latest release](../../releases/latest), or [build it](#build).
 2. In FygoOS, open **App Center → Manual install** and pick the file. The package is unsigned, so FygoOS shows a warning. From 0.2.0 on, you can check first that the file was built from this repository, with the [GitHub CLI](https://cli.github.com): `gh attestation verify appvpn.fpk --repo ValentinDoche/appvpn-fygoos`.
 3. Open **App VPN** from the desktop, choose your provider and sign in:
+   - **Proton VPN**: a WireGuard file, from account.protonvpn.com › Downloads › WireGuard configuration.
+   - **Surfshark**: a private key, from your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Create one for the NAS alone: two devices with the same key disturb each other.
    - **NordVPN**: Nord Account › NordVPN › Set up NordVPN manually › Access token.
+   - **Private Internet Access**: your username (it looks like `p1234567`) and your password. App VPN saves them on your NAS, to connect again by itself.
+   - **ExpressVPN**: an OpenVPN file, with the username and password shown on the same page of your ExpressVPN account (not those of the account).
+   - **CyberGhost**: the OpenVPN file that CyberGhost gives you, with its username and password. If the download is a ZIP file, extract it first: App VPN does not open archives. When the certificates and key are files of their own, choose them together with the `.ovpn` file.
+   - **IPVanish**: the WireGuard file that IPVanish gives you.
    - **WireGuard file**: a `.conf` file from your provider.
+   - **OpenVPN file**: a `.ovpn` file from your provider, with its username and password if it needs them. App VPN refuses files that run a program, use compression or change how OpenVPN is run, and says why.
+
+   The provider logos are trademarks of their owners, shown only to name their service: App VPN is not affiliated with any of them.
 4. In **Apps**, turn on the apps that should use the VPN.
 
 App VPN runs as root: it creates the tunnel and the firewall rules. Apps that run as root cannot be selected.
@@ -66,7 +76,7 @@ New versions come as new packages. Your sign-in, location and apps are kept. Whe
 
 ## Build
 
-Requires Go and [fnpack](https://developer.fnnas.com).
+Requires Go and [fnpack](https://developer.fnnas.com), on Linux x86-64. `tools/openvpn.sh`, called by `build.sh`, builds the OpenVPN client from pinned sources; it lists the tools it needs.
 
 ```bash
 FNPACK=/path/to/fnpack bash build.sh
@@ -77,19 +87,22 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 ## How it works
 
 - A WireGuard interface (`appvpn0`) is set up through netlink.
+- With an OpenVPN file, App VPN reads the file, writes its own configuration and starts the OpenVPN client of the package as a user without any right. App VPN alone sets the address, the routes and the DNS, and the same rules and kill switch apply.
 - Each selected app's user gets an `ip rule uidrange` to a routing table whose default route is the tunnel; local networks are sent back to the normal tables.
 - The apps' DNS (port 53) is routed into the tunnel and rewritten to the provider's resolver.
 - iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. With the kill switch on, the routing rules also block the apps, as a second barrier. Every 30 seconds, App VPN puts back what another program removed.
-- **When App VPN is stopped, updated or crashes, the chosen apps stay cut off from the internet** as long as the kill switch is on; local access still works. To give them their normal connection back, start App VPN, then turn off the kill switch or the app in **Apps**, or disconnect. Uninstalling App VPN also removes every rule. With the kill switch off, stopping App VPN removes everything.
+- **When App VPN is stopped, updated or crashes, the chosen apps stay cut off from the internet** as long as the kill switch is on; local access still works. To give them their normal connection back, start App VPN, then turn off the app in **Apps**, or turn off the kill switch or choose **Sign out** in **Settings**. Uninstalling App VPN also removes every rule. With the kill switch off, stopping App VPN removes everything.
 - **The rules do not survive a restart of the NAS.** The apps are protected again once App VPN has started: an app that FygoOS starts before it uses the normal connection until then. If App VPN is stopped and the NAS restarts, the apps use the normal connection until you start App VPN.
 - Updating from 0.2.0-1 or older opens the apps for about a second: the uninstall script of the old version, which FygoOS runs during an update, removes the rules. Updating from 0.1.0-8 opens them for longer, from the moment that version stops. Stop the apps during this update if that matters. Later updates keep them blocked.
 - If the saved settings are damaged beyond repair, App VPN asks you to sign in and to select your apps again. Until then, the apps that used the VPN stay protected, unless the NAS restarted in between.
 - An app being updated, or whose volume is not mounted yet, stays blocked through its last known user.
 - The leak test runs a probe as the app's user, so it follows the app's rules. The leak test asks Google which DNS resolver was used, from the app and also from your home connection, to compare them.
-- The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for the FygoOS window and the port.
+- Port forwarding asks Private Internet Access for a port through the tunnel, and keeps the same one from server to server. The firewall lets it in only while an app you chose, and no other program, listens on it. App VPN opens nothing on your home router, and when it sets the port in qBittorrent, it turns off its UPnP, which could.
+- The server uses [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) for its FygoOS window.
 
 ## Credits
 
 - [WireGuard](https://www.wireguard.com) (kernel module, configured through its netlink API).
+- The package contains the [OpenVPN](https://openvpn.net/community/) client (GPL-2.0), built from source, with OpenSSL (Apache-2.0), libcap-ng (LGPL-2.1), musl (MIT) and the compiler runtime of Zig (MIT). License texts in [`package/app/licenses`](package/app/licenses); the sources are attached to each release (`openvpn-sources.tar`).
 - Inspired by [gluetun](https://github.com/qdm12/gluetun).
-- Provider logos from [Simple Icons](https://simpleicons.org). The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.
+- Provider logos and their colours from [Simple Icons](https://simpleicons.org), except CyberGhost: its own trademarked logo, redrawn from an image supplied by the owner of this project, without any license claim. The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.

@@ -45,6 +45,7 @@ func (s *speedMeter) add(now time.Time) {
 
 // monitor samples the speed and looks up the users of the selected apps (one
 // may have been reinstalled with a new user), the interface and the handshake.
+// It keeps the forwarded port, and opens it only for the chosen apps.
 // Every 30 s it puts back the rules and the routes to the tunnel (another program
 // may have removed them). It reconnects a silent tunnel, and a failed one once
 // its delay is over.
@@ -74,7 +75,8 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if signedIn {
 		m.resolveAppsLocked()
 	}
-	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids)) {
+	m.checkPortLocked(now)
+	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids) || m.openPortLocked() != m.open) {
 		if err := m.applyRulesLocked(); err == nil && failed && signedIn {
 			m.leak = nil // of a test made meanwhile
 			m.retestLocked()
@@ -105,7 +107,7 @@ func (m *Manager) watchKeptTunnelLocked() {
 	if m.status.State != StateConnected {
 		return
 	}
-	if st, err := m.net.tunnelState(); err != nil || st.exists && st.up && !m.routesLost() {
+	if st, err := m.net.tunnelState(); err != nil || st.ended == nil && st.exists && st.up && !m.routesLost() {
 		return
 	}
 	log.Printf("tunnel: %s or its routes were lost during a reconnection", tunnelIf)
@@ -126,6 +128,11 @@ func (m *Manager) routesLost() bool {
 func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 	t := m.tunnel
 	st, err := m.net.tunnelState()
+	if err == nil && st.ended != nil {
+		log.Printf("tunnel: %v: reconnecting", st.ended)
+		m.serverFailedLocked(t.TunnelConfig)
+		return st.ended
+	}
 	if err == nil && !st.exists {
 		log.Printf("tunnel: %s is gone: reconnecting", tunnelIf)
 		return errTunnelLost
@@ -170,7 +177,7 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 	default:
 		log.Printf("tunnel: no answer from %s after the repair: reconnecting", t.Server)
 	}
-	m.serverFailedLocked(t.Server)
+	m.serverFailedLocked(t.TunnelConfig)
 	return errNoHandshake
 }
 
@@ -187,7 +194,8 @@ func (m *Manager) repairLocked(now time.Time, reason string) error {
 		log.Printf("tunnel: %s, the repair failed: %v: reconnecting", reason, err)
 		return errTunnelLost
 	}
-	if t.repaired.IsZero() { // else still the same failure: one line, one deadline
+	t.port.next = time.Time{} // to be asked again, once it answers
+	if t.repaired.IsZero() {  // else still the same failure: one line, one deadline
 		t.repaired = now
 		log.Printf("tunnel: %s: repaired, waiting for %s", reason, t.Server)
 	}

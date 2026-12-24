@@ -1,7 +1,8 @@
 // Overview: the status banner, then connection, speed, apps and leak test.
 // Every text, and when it may be shown: design/COPY.md, 3.3 to 3.5 and 5.
 import { countryNames } from "./location.js";
-import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, header, icon, isFile, off, place, providerName, since, vpnBanner } from "./parts.js";
+import { copyPort, portRow } from "./port.js";
+import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, fileWord, header, icon, isBrand, isFile, off, place, protocol, providerName, signKind, since, vpnBanner } from "./parts.js";
 
 const isOn = (state) => state.status.state === "connected";
 const isConnecting = (state) => state.status.state === "connecting";
@@ -17,7 +18,7 @@ function connection(state, ui) {
   return `<div class="row"><h2 class="lbl">Connection</h2>${link}</div><p class="place cut"${title ? ` title="${esc(title)}">${esc(title)}` : ">" + NONE}</p><dl>` +
     `<dt>VPN IP address</dt><dd class="num">${on && st.publicIP ? esc(st.publicIP) : NONE}</dd>` +
     `<dt>${file ? "Server address" : "Server"}</dt><dd>${on ? esc(st.server) : isConnecting(state) ? esc(trying(st, file)) : NONE}</dd>` +
-    `<dt>Connected for</dt><dd>${on ? since(st.since) : NONE}</dd></dl>`;
+    `<dt>Connected for</dt><dd>${on ? since(st.since) : NONE}</dd>${portRow(state, ui)}</dl>`;
 }
 
 // trying says what a connection in progress is doing. Without an attempt, the
@@ -91,7 +92,7 @@ function verdict(state, ui, leak) {
         action: `<button type="button" class="btn" data-action="blockipv6" data-key="blockipv6"${off(ui)}>Block IPv6</button>` };
     }
     return { icon: "question", title: "Test not conclusive", text: "No leak was seen, but App VPN could not confirm every result. " +
-      (isFile(state) ? "This can happen each time with a WireGuard file that uses a public DNS server." : "Run the test again.") };
+      (isFile(state) ? `This can happen each time with ${signKind(state) === "file" ? "a" : "an"} ${fileWord(state)} that uses a public DNS server.` : "Run the test again.") };
   }
   const { homeIP, dnsLeak } = leak, ipv6 = leak.ipv6 && state.ipv6Blocked;
   const title = homeIP && dnsLeak && !ipv6 ? "IP address and DNS leak found"
@@ -122,14 +123,19 @@ function leakCard(state, ui) {
     (v.rows ? `<dl>${v.rows.map(([name, value, bad]) => `<dt>${name}</dt><dd${bad ? ' class="bad"' : ""}>${bad ? icon("warning", 16) : ""}${esc(value)}</dd>`).join("")}</dl>` : "");
 }
 
+// provider is the end of the header, under the title in a narrow window.
+function provider(state) {
+  return `<span class="muted provider">${esc(providerName(state))}${isFile(state) && !isBrand(state) ? "" : esc(" · " + protocol(state))}</span>`;
+}
+
 export const overview = {
   title: "Overview",
   ownStatus: true,
-  init: () => ({}),
+  init: () => ({ portCopy: null }),
   enter: countryNames,
   render(state, ui) {
     const top = vpnBanner(state, ui), card = (name, html) => `<section class="card" data-region="${name}">${html}</section>`;
-    return header("Overview", `<span class="muted">${esc(providerName(state))}${isFile(state) ? "" : " · WireGuard"}</span>` +
+    return header("Overview", provider(state) +
       `<span data-region="reconnect">${top.includes('data-action="reconnect"') ? "" : `<button type="button" class="btn" data-action="reconnect" data-key="reconnect"${off(ui)}>Reconnect</button>`}</span>`) +
       `<div class="content fit"><div data-region="banner">${top}</div><div class="alerts in" data-region="problem">${changeError(ui)}</div>` +
       `<div class="grid2${ui.stale ? " stale" : ""}">${card("connection", connection(state, ui))}${card("speed", speed(state))}` +
@@ -138,6 +144,7 @@ export const overview = {
   on: {
     click: {
       ...bannerClicks,
+      "copy-port": copyPort("overview"),
       blockipv6(el, ctx) { ctx.change("options", { blockIPv6: true }); },
       leaktest(el, ctx) { ctx.change("leaktest"); }
     }

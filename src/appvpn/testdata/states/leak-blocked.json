@@ -3,6 +3,7 @@
   "signedIn": true,
   "account": {
     "provider": "nordvpn",
+    "sign": "token",
     "tokenEnd": "3f9a"
   },
   "protection": "blocked",
@@ -16,6 +17,7 @@
   "status": {
     "state": "error",
     "reconnecting": false,
+    "protocol": "WireGuard",
     "error": "The VPN server does not answer. App VPN keeps trying.",
     "code": "no_handshake",
     "retryAt": "2026-12-23T14:22:00Z",

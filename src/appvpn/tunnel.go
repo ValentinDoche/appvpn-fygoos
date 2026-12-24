@@ -14,13 +14,20 @@ import (
 )
 
 const (
-	tunnelIf   = "appvpn0"
 	defaultMTU = 1420
 	// encryptedMark is set on the tunnel's own encrypted packets: they keep
 	// the app's socket owner, and the kill switch must let them out.
 	encryptedMark    = 0x5c1
 	encryptedMarkStr = "0x5c1/0xfff"
 )
+
+// linked is tc with what the server of an OpenVPN tunnel gave.
+func (tc TunnelConfig) linked(link tunnelLink) TunnelConfig {
+	if tc.OpenVPN != nil {
+		tc.Address, tc.DNS, tc.MTU = netip.PrefixFrom(link.address, 32), link.dns, link.mtu
+	}
+	return tc
+}
 
 // tunnelUp creates the WireGuard interface and configures it. The server is
 // asked for a handshake at once, but nothing is routed to the tunnel yet.
@@ -50,7 +57,7 @@ func configureLink(tc TunnelConfig) error {
 	if mtu == 0 {
 		mtu = defaultMTU
 	}
-	if err := guardSource(tc.Address.Addr()); err != nil {
+	if err := guardAddress(tc.Address.Addr()); err != nil {
 		return err
 	}
 	var b batch
@@ -107,13 +114,17 @@ func tunnelDown() {
 	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", appsTable)
 	remove("ip", "route", "del", "default", "dev", tunnelIf, "table", dnsTable)
 	remove("ip", "link", "del", tunnelIf)
-	unguardSource()
+	unguardAddress()
 }
 
-// tunnelState is what the kernel says of the tunnel.
+// tunnelState is what the kernel says of the tunnel, and the client for OpenVPN.
 type tunnelState struct {
 	exists, up bool
-	handshake  time.Time // the last one, zero when there was none
+	// handshake is the last one, zero when there was none. For OpenVPN: when the
+	// tunnel last showed that it works, see health.
+	handshake time.Time
+	link      tunnelLink // OpenVPN only, once there is a handshake
+	ended     error      // OpenVPN only: why the client has ended
 }
 
 // readTunnel reads the tunnel's interface and its last handshake.
@@ -151,6 +162,7 @@ type liveTunnel struct {
 	// NAS's clock does not make the tunnel look dead.
 	alive    time.Time
 	repaired time.Time // no handshake since this repair; zero: none needed
+	port     tunnelPort
 }
 
 // saw takes a handshake read at now.

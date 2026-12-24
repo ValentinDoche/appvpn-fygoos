@@ -5,14 +5,13 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 )
 
 func TestTheRegistryKnowsTheProvidersOfTheDesign(t *testing.T) {
 	var ids []string
 	for _, p := range registry {
-		if p.name == "" || len(p.protocols) == 0 || !slices.Contains([]signKind{signToken, signFile, signKey, signLogin}, p.sign) {
+		if p.name == "" || len(p.protocols) == 0 || !slices.Contains([]signKind{signToken, signFile, signKey, signLogin, signFileLogin}, p.sign) {
 			t.Errorf("incomplete: %+v", p)
 		}
 		if slices.Contains(ids, p.id) {
@@ -20,7 +19,7 @@ func TestTheRegistryKnowsTheProvidersOfTheDesign(t *testing.T) {
 		}
 		ids = append(ids, p.id)
 	}
-	want := []string{"protonvpn", "surfshark", "expressvpn", "nordvpn", "pia", "ipvanish", "cyberghost", "wireguard", "openvpn"}
+	want := []string{"protonvpn", "surfshark", "nordvpn", "pia", "expressvpn", "cyberghost", "ipvanish", "wireguard", "openvpn"}
 	if !slices.Equal(ids, want) {
 		t.Errorf("got %v, want %v", ids, want)
 	}
@@ -34,13 +33,17 @@ func TestEveryProviderThatWorksIsInTheRegistry(t *testing.T) {
 	}
 }
 
-func TestTheSignInShowsTheWorkingProvidersFirstAndNotTheHiddenOnes(t *testing.T) {
+func TestTheSignInShowsEveryProviderInTheOrderOfTheDesign(t *testing.T) {
 	want := []ProviderChoice{
+		{ID: "protonvpn", Name: "Proton VPN", Sign: signFile},
+		{ID: "surfshark", Name: "Surfshark", Sign: signKey},
 		{ID: "nordvpn", Name: "NordVPN", Sign: signToken},
+		{ID: "pia", Name: "Private Internet Access", Sign: signLogin},
+		{ID: "expressvpn", Name: "ExpressVPN", Sign: signFileLogin},
+		{ID: "cyberghost", Name: "CyberGhost", Sign: signFileLogin},
+		{ID: "ipvanish", Name: "IPVanish", Sign: signFile},
 		{ID: "wireguard", Name: "WireGuard file", Sign: signFile},
-		{ID: "protonvpn", Name: "Proton VPN", Sign: signKey, Soon: true},
-		{ID: "surfshark", Name: "Surfshark", Sign: signKey, Soon: true},
-		{ID: "pia", Name: "Private Internet Access", Sign: signLogin, Soon: true},
+		{ID: "openvpn", Name: "OpenVPN file", Sign: signFileLogin},
 	}
 	if got := providerChoices(newProviders(http.DefaultClient)); !slices.Equal(got, want) {
 		t.Errorf("got %+v", got)
@@ -65,26 +68,45 @@ func TestTheNamesOfTheProvidersAreThoseOfTheDesign(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("shown: %q, the design has %q", got, want)
 	}
-	hidden := regexp.MustCompile(`\. ([^.]+) are not shown\.`).FindSubmatch(design)
-	if hidden == nil {
-		t.Fatal("no hidden provider in the design")
-	}
-	want, got = strings.Split(strings.Replace(string(hidden[1]), " and ", ", ", 1), ", "), nil
-	for _, p := range registry {
-		if p.hidden {
-			got = append(got, strings.TrimSuffix(p.name, " file"))
-		}
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("hidden: %q, the design has %q", got, want)
+}
+
+func TestAProviderIsNoLongerSoonOnceItWorks(t *testing.T) {
+	got := providerChoices(map[string]Provider{"surfshark": nil, "openvpn": nil})
+	want := []ProviderChoice{{ID: "surfshark", Name: "Surfshark", Sign: signKey}, {ID: "openvpn", Name: "OpenVPN file", Sign: signFileLogin}}
+	if len(got) < 2 || !slices.Equal(got[:2], want) {
+		t.Errorf("got %+v", got)
 	}
 }
 
-func TestAProviderIsNoLongerSoonNorHiddenOnceItWorks(t *testing.T) {
-	got := providerChoices(map[string]Provider{"surfshark": nil, "openvpn": nil})
-	want := []ProviderChoice{{ID: "surfshark", Name: "Surfshark", Sign: signKey}, {ID: "openvpn", Name: "OpenVPN file", Sign: signFile}}
-	if len(got) < 2 || !slices.Equal(got[:2], want) {
+// fileProviders are those that take a WireGuard file, of a brand or not.
+var fileProviders = []string{ProviderProton, ProviderIPVanish, ProviderWireGuard}
+
+// openVPNProviders are those that take an OpenVPN file.
+var openVPNProviders = []string{ProviderExpress, ProviderCyberGhost, ProviderOpenVPN}
+
+func TestAProviderShownButThatDoesNotWorkYetIsSoon(t *testing.T) {
+	got := providerChoices(map[string]Provider{ProviderNordVPN: nil})
+	if len(got) != len(registry) || got[0].ID != ProviderNordVPN || got[0].Soon || slices.ContainsFunc(got[1:], func(c ProviderChoice) bool { return !c.Soon }) {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestTheProvidersThatTakeAFileShareTheSameOne(t *testing.T) {
+	working := newProviders(http.DefaultClient)
+	var got, openVPN []string
+	for _, p := range registry {
+		switch working[p.id].(type) {
+		case wireGuardFile:
+			got = append(got, p.id)
+		case openVPNFile:
+			openVPN = append(openVPN, p.id)
+		}
+		if cfg := (Config{Provider: p.id}); cfg.asksFile() != (p.sign == signFile || p.sign == signFileLogin) || cfg.asksKey() != (p.sign == signKey) {
+			t.Errorf("%s: %+v", p.id, p)
+		}
+	}
+	if !slices.Equal(got, fileProviders) || !slices.Equal(openVPN, openVPNProviders) {
+		t.Errorf("got %q and %q", got, openVPN)
 	}
 }
 

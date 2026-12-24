@@ -42,6 +42,15 @@ test("the saved location is chosen, marked, and has nothing to connect to", () =
   assert.match(text(html), /Marseille 1 server .*412 servers/);
 });
 
+test("servers that are not counted are not written, nor the only city of a country", () => {
+  const countries = [{ code: "DZ", name: "Algeria (virtual)", servers: 0, cities: null }, { code: "GB", name: "United Kingdom", servers: 0, cities: [{ name: "London", servers: 0 }] },
+    { code: "US", name: "United States", cities: [{ name: "Alabama (virtual)" }, { name: "Chicago", servers: 0 }] }];
+  const h = text(view(readState("signed-in-login"), newUI({ countries, country: "GB" })));
+  assert.match(h, /DZ Algeria \(virtual\) GB United Kingdom US United States 2 cities /);
+  assert.match(h, /Any city London Your apps/);
+  assert.doesNotMatch(h, /\d servers?|undefined/);
+});
+
 test("another choice can be connected to and keeps the Current mark", () => {
   const html = view(readState("connected"), newUI({ country: "FR", city: "Marseille" }));
   assert.deepEqual(checked(html), ["country-FR", "city-Marseille"]);
@@ -148,6 +157,26 @@ test("a WireGuard file shows its name and server address, without a port", () =>
   assert.doesNotMatch(html, /port|Connected to|Search countries/i);
 });
 
+test("the file of a brand sets the location: the help names the brand, and no country is asked for", async () => {
+  for (const [provider, providerName] of [["protonvpn", "Proton VPN"], ["ipvanish", "IPV<b>anish"]]) {
+    const state = { ...readState("signed-in-brand-file"), provider, providerName, country: "FR" }, ctx = newCtx([], state);
+    location.enter(ctx);
+    await countryNames(ctx);
+    assert.deepEqual(ctx.calls, []);
+    const html = view(state, ctx.ui), name = providerName.replace("<b>", "&lt;b&gt;");
+    assert.ok(html.includes(`<b>proton-nl.conf</b><span class="muted">${name}</span>`));
+    assert.ok(html.includes(`Your WireGuard file sets the location. To change it, create a file for another location at ${name}, then replace this one.`));
+    assert.doesNotMatch(html, /Search countries|data-action="connect"/);
+  }
+});
+
+test("a private key has the countries, as a token does", async () => {
+  const ctx = newCtx([COUNTRIES], readState("signed-in-key"));
+  await location.enter(ctx);
+  assert.deepEqual(ctx.calls, ["countries"]);
+  assert.match(connect(view(ctx.state, ctx.ui)), /Connect to France, Paris$/);
+});
+
 test("the server address of a file is hidden while the VPN is down", () => {
   const state = readState("wireguard"), { server } = state.status;
   const html = view({ ...state, account: { provider: "wireguard" }, status: { state: "connecting", server } }, newUI());
@@ -160,14 +189,14 @@ test("Replace file asks first, then sends the file", async () => {
   let dialog;
   const ctx = { state, confirm(content, run) { dialog = { content: content(state), run }; }, async send(...args) { sent.push(args); } };
   const input = { files: [{ name: "office-nl.conf", size: 20, text: async () => "[Interface]" }], value: "x" };
-  location.on.change["replace-file"](input, ctx);
+  await location.on.change["replace-file"](input, ctx);
   assert.equal(input.value, "");
   assert.match(dialog.content.body, /office-nl\.conf/);
   assert.deepEqual(sent, []);
   await dialog.run();
   assert.deepEqual(sent, [["signin", { provider: "wireguard", conf: "[Interface]", confName: "office-nl.conf" }]]);
   dialog = null;
-  location.on.change["replace-file"]({ files: [], value: "" }, ctx); // the file window was cancelled
+  await location.on.change["replace-file"]({ files: [], value: "" }, ctx); // the file window was cancelled
   assert.equal(dialog, null);
 });
 

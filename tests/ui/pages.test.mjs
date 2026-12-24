@@ -73,6 +73,23 @@ test("every page takes the name of the provider from the state", () => {
   }
 });
 
+test("no page speaks of a token to a user who signed in with a password", () => {
+  const state = readState("signed-in-login"), ui = newUI();
+  for (const id of ["overview", "location", "apps", "settings"]) assert.doesNotMatch(frameHTML(state, ui, id) + mainHTML(state, ui, id), /token/i, id);
+  assert.doesNotMatch(dialogHTML(signOutDialog(state)), /token/i);
+});
+
+test("no page speaks of a token nor of a password to a user who signed in with a private key or a file", () => {
+  for (const name of ["signed-in-key", "key-no-answer", "signed-in-brand-file"]) {
+    const state = readState(name), ui = newUI();
+    const all = [{}, { editing: true }, { editing: true, saving: true }].flatMap((change) => {
+      Object.assign(ui.settings, change);
+      return ["overview", "location", "apps", "settings"].map((id) => frameHTML(state, ui, id) + mainHTML(state, ui, id));
+    });
+    assert.doesNotMatch(all.join("").replace(/(type|autocomplete)="(new-)?password"/g, "") + dialogHTML(signOutDialog(state)), /token|password/i, name);
+  }
+});
+
 test("before the first state the window shows a skeleton", () => {
   const ui = newUI();
   checkHTML(frameHTML(null, ui, null) + mainHTML(null, ui, null), "loading");
@@ -167,7 +184,7 @@ test("without the name of the provider, its id is shown, never undefined nor not
     for (const providerName of [undefined, null, ""]) {
       const state = { ...readState(name), providerName, account: undefined }, ui = newUI();
       for (const page of ["overview", "location", "apps", "settings"]) checkHTML(mainHTML(state, ui, page), name + ", " + page);
-      assert.match(mainHTML(state, ui, "overview"), new RegExp(`<span class="muted">${id}[< ]`));
+      assert.match(mainHTML(state, ui, "overview"), new RegExp(`<span class="muted provider">${id}[< ]`));
       assert.match(mainHTML(state, ui, "settings"), new RegExp(`<b[^>]*>${id}</b>`));
       Object.assign(ui.location, { countries: null, noAnswer: true });
       assert.match(mainHTML(state, ui, "location"), new RegExp(id === "wireguard" ? "<b>wireguard</b>" : ">nordvpn did not send the list"));

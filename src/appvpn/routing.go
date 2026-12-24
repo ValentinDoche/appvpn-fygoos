@@ -49,6 +49,13 @@ const (
 // Tailscale, link-local.
 var localNetworks = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16"}
 
+// isPublic reports whether an address can be reached without the tunnel.
+func isPublic(a netip.Addr) bool {
+	return a.IsGlobalUnicast() && !slices.ContainsFunc(localNetworks, func(n string) bool {
+		return netip.MustParsePrefix(n).Contains(a)
+	})
+}
+
 // applyRouting sets the routes, then brings the rules to the wanted ones by
 // difference: the rules of an app that stays selected are never removed.
 func applyRouting(fr firewallRules) error {
@@ -63,7 +70,7 @@ func applyRouting(fr firewallRules) error {
 			removeBarrier(table)
 		}
 	}
-	b.add(updateRules(ipv4, wantedRules(fr), func(r ipRule) bool { return fr.keepSource && r.from != "" }))
+	b.add(updateRules(ipv4, wantedRules(fr), func(r ipRule) bool { return fr.keepAddress && r.from != "" }))
 	return b.err()
 }
 

@@ -3,6 +3,7 @@
   "signedIn": true,
   "account": {
     "provider": "nordvpn",
+    "sign": "token",
     "tokenEnd": "3f9a"
   },
   "protection": "exposed",
@@ -16,6 +17,7 @@
   "status": {
     "state": "error",
     "reconnecting": false,
+    "protocol": "WireGuard",
     "error": "The request to NordVPN failed. Check the internet connection of your NAS.",
     "code": "provider_down",
     "retryAt": "2026-12-23T14:22:00Z",

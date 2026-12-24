@@ -1,5 +1,6 @@
 // Overview: one test by state of design/README.md, with the texts of design/COPY.md.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { createStore } from "../../src/appvpn/ui/core.js";
@@ -11,6 +12,7 @@ const COUNTRIES = [{ code: "FR", name: "France", servers: 40, cities: [{ name: "
 function show(name, change = {}, uiChange = {}) {
   const { ui } = createStore({ fetch() {}, changed() {} });
   ui.location = { countries: COUNTRIES };
+  ui.overview = overview.init();
   Object.assign(ui, uiChange);
   const state = readState(name);
   for (const [key, value] of Object.entries(change)) {
@@ -44,6 +46,13 @@ test("connected", () => {
   assert.equal(v.leak, "Leak test Run test Not tested yet Checks what websites see when an app uses the VPN: its IP address, DNS and IPv6. Takes up to 40 s.");
   assert.ok(runs(v));
   assert.doesNotMatch(v.html, /Port forwarding|Disconnect|Pause/);
+});
+
+test("every provider name goes under the title in a narrow window", () => {
+  for (const name of ["signed-in-login", "connected", "wireguard", "signed-in-key", "signed-in-brand-file"]) {
+    assert.match(show(name).raw.header, /<span class="muted provider">/, name);
+  }
+  assert.equal(show("signed-in-login").header, "Overview Private Internet Access · WireGuard Reconnect");
 });
 
 test("one app, or none that runs", () => {
@@ -205,7 +214,7 @@ test("leak test blocked", () => {
 test("leak test not conclusive", () => {
   const text = "Test not conclusive No leak was seen, but App VPN could not confirm every result. ";
   assert.ok(show("leak-inconclusive").leak.endsWith(text + "Run the test again."));
-  assert.ok(show("leak-inconclusive", { provider: "wireguard" }).leak.endsWith(text + "This can happen each time with a WireGuard file that uses a public DNS server."));
+  assert.ok(show("leak-inconclusive", { provider: "wireguard", account: { sign: "file" } }).leak.endsWith(text + "This can happen each time with a WireGuard file that uses a public DNS server."));
 });
 
 test("IPv6 open", () => {
@@ -236,6 +245,40 @@ test("WireGuard file", () => {
   assert.match(show("wireguard", { protection: "blocked", status: { state: "error", code: "invalid_file", error: "Bad." } }).banner, /Bad\. Replace file$/);
 });
 
+test("the file of a brand: its name in the header, and all the rest as a WireGuard file", () => {
+  for (const [provider, providerName] of [["protonvpn", "Proton VPN"], ["ipvanish", "IPVanish"]]) {
+    const as = (change) => show("signed-in-brand-file", { provider, providerName, ...change }), v = as({});
+    assert.equal(v.header, `Overview ${providerName} · WireGuard Reconnect`);
+    assert.equal(v.banner, "Protected 2 apps use the VPN.");
+    assert.match(v.connection, /^Connection Replace file proton-nl\.conf VPN IP address 198\.51\.100\.24 Server address 203\.0\.113\.80/);
+    const connecting = as({ protection: "connecting", status: { state: "connecting", attempt: 1 } });
+    assert.match(connecting.banner, /^Apps blocked Connecting with your WireGuard file\./);
+    assert.ok(!connecting.html.includes("203.0.113.80"));
+    const down = (code) => as({ protection: "blocked", status: { state: "error", code, error: "The sentence." } }).banner;
+    assert.equal(down("no_handshake"), "Apps blocked The sentence. Reconnect");
+    assert.equal(down("invalid_file"), "Apps blocked The sentence. Replace file");
+  }
+});
+
+test("a private key that gets no answer: the sentence of the server, and Update key", () => {
+  const { error } = readState("key-no-answer").status, v = show("key-no-answer");
+  assert.equal(v.banner, `Apps blocked ${error} Update key`);
+  assert.match(v.raw.banner, /href="#settings"/);
+  assert.equal(v.header, "Overview Surfshark · WireGuard Reconnect"); // still there, to try again
+  assert.equal(show("key-no-answer", { protection: "exposed", killSwitch: false }).banner, `Apps exposed ${error} 2 apps use your home connection. Turn on the kill switch`);
+  for (const code of ["bad_credentials", "invalid_key"]) {
+    assert.equal(show("key-no-answer", { status: { code, error: "Missing." } }).banner, "Apps blocked Missing. Update key", code);
+  }
+  assert.match(show("key-no-answer", { status: { code: "", error: "The VPN connection was lost." } }).banner, /was lost\. Reconnect$/);
+});
+
+test("in a narrow window the header fits and the button of the banner goes under its sentence", () => {
+  const css = readFileSync(new URL("../../src/appvpn/ui/app.css", import.meta.url), "utf8");
+  const narrow = [...css.matchAll(/@media \(max-width: 519px\) \{(.*?)\n\}/gs)].map((m) => m[1]).join("");
+  assert.match(narrow, /^  \.top \{ gap: var\(--g-s\); padding: 0 24px; \}$/m);
+  assert.match(narrow, /^  \.banner \{ flex-wrap: wrap; \}$/m);
+});
+
 test("the list of apps can be scrolled with the keyboard", () => {
   assert.match(show("connected").raw.apps, /<div class="applist" role="group" aria-label="Apps" tabindex="0" data-scroll="apps" data-key="applist">/);
 });
@@ -244,6 +287,13 @@ test("long names are cut, with the whole name in a title", () => {
   const file = "a".repeat(59) + ".conf", app = "b".repeat(41);
   assert.ok(show("wireguard", { account: { fileName: file } }).raw.connection.includes(`<p class="place cut" title="${file}">${file}</p>`));
   assert.ok(show("leak-passed", { leak: { app } }).raw.leak.includes(`<span class="cut" title="${app}">Tested with ${app}</span>`));
+});
+
+test("refused login", () => {
+  const status = { state: "error", code: "bad_credentials", error: "Refused." }, change = { protection: "blocked", status };
+  assert.equal(show("signed-in-login", change).banner, "Apps blocked Refused. Update password");
+  assert.equal(show("signed-in-login", { ...change, account: { sign: "later" } }).banner, "Apps blocked Refused.");
+  assert.ok(!show("signed-in-login").html.includes("p1234567"));
 });
 
 test("the token end is not on this page, and the server never in the banner", () => {

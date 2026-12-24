@@ -3,6 +3,7 @@
   "signedIn": true,
   "account": {
     "provider": "nordvpn",
+    "sign": "token",
     "tokenEnd": "3f9a"
   },
   "protection": "connecting",
@@ -16,6 +17,7 @@
   "status": {
     "state": "connecting",
     "reconnecting": true,
+    "protocol": "WireGuard",
     "attempt": 2,
     "server": "fr911.nordvpn.com",
     "country": "France",

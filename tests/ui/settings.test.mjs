@@ -38,8 +38,8 @@ function setup(name = "connected", { fail, change = {} } = {}) {
   };
   ctx.field = (key) => document.querySelector(`[data-key="${key}"]`);
   ctx.click = (action) => settings.on.click[action]({}, ctx);
-  ctx.save = (value) => { ctx.field("new-token").value = value; settings.on.submit["save-token"]({ querySelector: () => ctx.field("new-token") }, ctx); return settled(); };
-  ctx.pick = (file) => { const input = { files: file ? [file] : [], value: "x" }; settings.on.change["replace-file"](input, ctx); return input; };
+  ctx.save = (value) => { ctx.field("new-token").value = value; settings.on.submit["save-credentials"]({ querySelector: () => ctx.field("new-token") }, ctx); return settled(); };
+  ctx.pick = async (file) => { const input = { files: file ? [file] : [], value: "x" }; await settings.on.change["replace-file"](input, ctx); return input; };
   ctx.dialogText = () => { const d = ctx.dialog.content(ctx.state, ui); return d && [d.title, plain(d.body), d.ok]; };
   return ctx;
 }
@@ -57,8 +57,20 @@ test("the texts of the page are those of COPY.md", () => {
     off: setup("connected", { change: { killSwitch: false } }), noEnd: setup("connected", { change: { account: { provider: "nordvpn" } } }),
     offConnecting: setup("connecting-exposed"), offNoApp: setup("no-app", { change: { killSwitch: false } }),
     offIdle: setup("exposed", { change: { apps: readState("exposed").apps.map((a) => ({ ...a, running: false })) } }),
-    noName: setup("wireguard", { change: { account: { provider: "wireguard" } } })
+    noName: setup("wireguard", { change: { account: { provider: "wireguard" } } }),
+    key: setup("signed-in-key"), brand: setup("signed-in-brand-file"),
+    login: setup("signed-in-login"), loginLost: setup("signed-in-login", { change: { account: { sign: "login" } } })
   };
+  for (const change of [{ editing: true }, { editing: true, saving: true }, { editing: true, signError: "Enter your username.", at: "username" }, { editing: true, signError: "Enter your password.", at: "password" }]) {
+    const ctx = cases["login " + JSON.stringify(change)] = setup("signed-in-login");
+    Object.assign(ctx.ui.settings, change);
+    ctx.render();
+  }
+  for (const change of [{ editing: true }, { editing: true, saving: true }, { editing: true, signError: "Paste your private key." }]) {
+    const ctx = cases["key " + JSON.stringify(change)] = setup("signed-in-key");
+    Object.assign(ctx.ui.settings, change);
+    ctx.render();
+  }
   for (const change of [{ editing: true }, { editing: true, saving: true }, { copied: {} }]) {
     const ctx = cases[JSON.stringify(change)] = setup();
     Object.assign(ctx.ui.settings, change);
@@ -67,7 +79,7 @@ test("the texts of the page are those of COPY.md", () => {
   for (const [name, ctx] of Object.entries(cases)) {
     for (const [, raw] of ctx.html.replace(/<svg.*?<\/svg>/g, "").matchAll(/>([^<]+)</g)) {
       const text = raw.replace(/&#39;/g, "'");
-      if (["NordVPN", "WireGuard file", "office-fr.conf", "App VPN 0.4.0-1", "Settings"].includes(text) || /^Token ending in \w{4}$/.test(text)) continue;
+      if (["NordVPN", "Private Internet Access", "WireGuard file", "office-fr.conf", "Surfshark", "Proton VPN", "proton-nl.conf", "App VPN 0.4.0-1", "Settings"].includes(text) || /^Token ending in \w{4}$|^Signed in as p\d{7}$/.test(text)) continue;
       assert.ok(known(text), `${name}: "${text}" is not in COPY.md`);
     }
   }
@@ -120,7 +132,7 @@ test("signed out with rules left, the window says so", () => {
 
 test("the token form replaces the provider, checks the token and never shows it", async () => {
   const ctx = setup();
-  ctx.click("update-token");
+  ctx.click("update-credentials");
   assert.match(ctx.html, /New access token/);
   assert.doesNotMatch(ctx.html, /Token ending in|data-key="signout"/);
   assert.ok(ctx.field("new-token").focused);
@@ -146,7 +158,7 @@ test("the token form replaces the provider, checks the token and never shows it"
 test("the account and its new token are those of the provider in use", async () => {
   const ctx = setup("connected", { change: { provider: "mullvad", providerName: "Mullvad" } });
   assert.match(ctx.html, />M<\/span><div class="grow who"><b title="Mullvad">Mullvad<\/b>/);
-  ctx.click("update-token");
+  ctx.click("update-credentials");
   assert.match(ctx.html, /id="token-help">Your apps and location stay the same\.<\/p>/);
   await ctx.save(TOKEN);
   assert.deepEqual(ctx.calls, [["signin", { provider: "mullvad", token: TOKEN }]]);
@@ -155,20 +167,205 @@ test("the account and its new token are those of the provider in use", async () 
 test("a refused token stays in the field, and the old one stays in use", async () => {
   const refused = "NordVPN did not accept this token. Check it or create a new one.";
   const ctx = setup("connected", { fail: failure(refused, "bad_credentials") });
-  ctx.click("update-token");
+  ctx.click("update-credentials");
   await ctx.save(TOKEN);
   assert.ok(plain(ctx.html).includes(refused + " Your current token is still in use."));
   assert.match(ctx.html, /aria-describedby="token-error token-help" aria-invalid="true"/);
   assert.equal(ctx.field("new-token").value, TOKEN);
   assert.doesNotMatch(ctx.html + JSON.stringify(ctx.ui), new RegExp(TOKEN));
-  ctx.click("cancel-token");
+  ctx.click("cancel-credentials");
   assert.equal(ctx.field("new-token").value, "");
   assert.match(ctx.html, /Token ending in/);
 });
 
+const PASSWORD = " typed pass&word ";
+const input = (ctx, id) => ctx.html.match(new RegExp("<input[^>]* id=\"" + id + "\"[^>]*>"))[0];
+// setupLogin is setup with a login, and saveLogin what a user types and saves.
+function setupLogin(options) {
+  const ctx = setup("signed-in-login", options);
+  ctx.saveLogin = (username, password) => {
+    ctx.field("new-username").value = username;
+    ctx.field("new-password").value = password;
+    settings.on.submit["save-credentials"]({}, ctx);
+    return settled();
+  };
+  // Nothing that was typed is in the page nor in ui, but the error may be.
+  ctx.typed = () => /typed/.test(ctx.html + JSON.stringify(ctx.ui));
+  return ctx;
+}
+
+test("a login shows its username, and no word about a token", () => {
+  const ctx = setupLogin(), html = mainHTML(ctx.state, ctx.ui, "settings");
+  assert.match(html, /<b title="Private Internet Access">Private Internet Access<\/b><span class="muted small" title="Signed in as p1234567">Signed in as p1234567<\/span>/);
+  assert.match(html, />Update password<\/button>/);
+  ctx.click("update-credentials");
+  assert.doesNotMatch(html + ctx.html, /token/i);
+  const evil = setup("signed-in-login", { change: { account: { sign: "login", username: '"><img src=x>' } } });
+  evil.click("update-credentials");
+  assert.doesNotMatch(evil.html, /<img/);
+});
+
+test("the password form has both fields, and sends the password as typed", async () => {
+  const ctx = setupLogin();
+  ctx.click("update-credentials");
+  assert.doesNotMatch(ctx.html, /Signed in as|data-key="signout"| name=/);
+  assert.match(input(ctx, "new-username"), /type="text" autocomplete="off".* value="p1234567"/);
+  assert.match(input(ctx, "new-password"), /type="password" autocomplete="new-password".*aria-describedby="new-password-help"/);
+  assert.doesNotMatch(input(ctx, "new-password"), / value=/);
+  assert.ok(ctx.field("new-password").focused);
+
+  let during = "";
+  const render = ctx.render;
+  ctx.render = () => { render(); during ||= ctx.html; };
+  await ctx.saveLogin(" typed-name ", PASSWORD);
+  assert.equal(during.match(/ readonly>/g).length, 2);
+  assert.match(during, /data-live="polite">Checking your username and password</);
+  assert.deepEqual(ctx.calls, [["signin", { provider: "pia", username: "typed-name", password: PASSWORD }]]);
+  assert.equal(ctx.field("new-password").value, "");
+  assert.match(ctx.html, /Signed in as/);
+  assert.ok(!/typed/.test(during) && !ctx.typed());
+});
+
+test("the password form refuses an empty field and says which one", async () => {
+  const ctx = setupLogin();
+  ctx.click("update-credentials");
+  for (const [name, password, missing] of [[" ", "", "username"], ["p1", "", "password"]]) {
+    ctx.field("new-" + missing).focused = false;
+    await ctx.saveLogin(name, password);
+    assert.match(input(ctx, "new-" + missing), new RegExp("aria-describedby=\"new-" + missing + "-error[^>]*aria-invalid=\"true\""));
+    assert.equal(ctx.html.match(/aria-invalid/g).length, 1);
+    assert.ok(plain(ctx.html).includes("Enter your " + missing + "."));
+    assert.ok(ctx.field("new-" + missing).focused);
+    settings.on.input["new-" + missing]({}, ctx);
+    assert.doesNotMatch(ctx.html, /aria-invalid|Enter your/);
+  }
+  assert.deepEqual(ctx.calls, []);
+});
+
+test("a refused password marks both fields, and the saved one stays in use", async () => {
+  const ctx = setupLogin({ fail: failure("Refused.", "bad_credentials") });
+  ctx.click("update-credentials");
+  await ctx.saveLogin("typed-name", PASSWORD);
+  assert.ok(plain(ctx.html).includes("Refused. Your current password is still in use."));
+  for (const id of ["new-username", "new-password"]) assert.match(input(ctx, id), /aria-describedby="new-password-error[^>]*aria-invalid="true"/);
+  assert.equal(ctx.field("new-password").value, PASSWORD);
+  assert.ok(!ctx.typed());
+  ctx.click("cancel-credentials");
+  assert.equal(ctx.field("new-password").value, "");
+  assert.match(ctx.html, /Signed in as/);
+
+  const down = setupLogin({ fail: failure("No answer.", "provider_down") });
+  down.click("update-credentials");
+  await down.saveLogin("typed-name", PASSWORD);
+  assert.match(down.html, /No answer\./);
+  assert.doesNotMatch(down.html, /still in use|aria-invalid/);
+  assert.match(input(down, "new-password"), /aria-describedby="new-password-error new-password-help"/);
+});
+
+test("a password that is refused later opens the form, and is not said to be in use", async () => {
+  const status = { state: "error", reconnecting: false, code: "bad_credentials", error: "Refused." };
+  const ctx = setupLogin({ change: { status }, fail: failure("Refused again.", "bad_credentials") });
+  settings.enter(ctx);
+  assert.ok(ctx.field("new-password").focused);
+  await ctx.saveLogin("typed-name", PASSWORD);
+  assert.match(ctx.html, /Refused again\./);
+  assert.doesNotMatch(ctx.html, /still in use/);
+
+  const lost = setupLogin({ change: { status, account: { sign: "login" } } }); // saved again by 0.5.0
+  settings.enter(lost);
+  assert.ok(lost.field("new-username").focused);
+  assert.doesNotMatch(input(lost, "new-username"), / value=/);
+});
+
+const KEY = "typed-key-not-a-real-one";
+// setupKey is setup with a private key, and saveKey what a user types and saves.
+function setupKey(options, name = "signed-in-key") {
+  const ctx = setup(name, options);
+  ctx.saveKey = (value) => {
+    ctx.field("new-key").value = value;
+    settings.on.submit["save-credentials"]({}, ctx);
+    return settled();
+  };
+  return ctx;
+}
+
+test("a private key: the card, then a form that sends the key and never shows it", async () => {
+  const ctx = setupKey();
+  assert.match(ctx.html, /<b title="Surfshark">Surfshark<\/b><span class="muted small" title="Signed in with a private key">Signed in with a private key<\/span>.*>Update key<\/button>/);
+  ctx.click("update-credentials");
+  assert.match(ctx.html, /<label for="new-key">New private key<\/label>/);
+  assert.match(input(ctx, "new-key"), /type="password" autocomplete="new-password".*aria-describedby="key-help"/);
+  assert.match(plain(ctx.html), /Your apps and location stay the same\. Where to create it: your Surfshark account ›/);
+  assert.doesNotMatch(ctx.html, / name=| value=/);
+  assert.ok(ctx.field("new-key").focused);
+
+  await ctx.saveKey(" \n");
+  assert.match(ctx.html, /id="key-error".*Paste your private key\./);
+  assert.match(input(ctx, "new-key"), /aria-describedby="key-error key-help" aria-invalid="true"/);
+  assert.deepEqual(ctx.calls, []);
+  settings.on.input["new-key"]({}, ctx);
+  assert.doesNotMatch(ctx.html, /Paste your private key\./);
+
+  let during = "";
+  const render = ctx.render;
+  ctx.render = () => { render(); during ||= ctx.html; };
+  await ctx.saveKey(` ${KEY}\n`);
+  assert.match(during, /readonly>.*data-live="polite">Checking the new key</);
+  assert.deepEqual(ctx.calls, [["signin", { provider: "surfshark", key: KEY }]]);
+  assert.equal(ctx.field("new-key").value, "");
+  assert.match(ctx.html, /Signed in with a private key/);
+  assert.doesNotMatch(during + ctx.html + JSON.stringify(ctx.ui), new RegExp(KEY));
+});
+
+test("a private key of the wrong form is said under the field, and the current one stays in use", async () => {
+  const wrong = "This is not a WireGuard private key. Check it, or create a new one at Surfshark.";
+  const ctx = setupKey({ fail: failure(wrong, "invalid_key") });
+  ctx.click("update-credentials");
+  await ctx.saveKey(KEY);
+  assert.ok(plain(ctx.html).includes(wrong + " Your current key is still in use."));
+  assert.equal(ctx.field("new-key").value, KEY);
+  assert.doesNotMatch(ctx.html + JSON.stringify(ctx.ui), new RegExp(KEY));
+  ctx.click("cancel-credentials");
+  assert.equal(ctx.field("new-key").value, "");
+});
+
+test("a private key that is missing opens the form, and is not said to be in use", async () => {
+  for (const code of ["bad_credentials", "invalid_key"]) {
+    const ctx = setupKey({ change: { status: { state: "error", code, error: "Missing." } }, fail: failure("Wrong.", "invalid_key") });
+    settings.enter(ctx);
+    assert.ok(ctx.field("new-key").focused, code);
+    await ctx.saveKey(KEY);
+    assert.match(ctx.html, /Wrong\./);
+    assert.doesNotMatch(ctx.html, /still in use/);
+  }
+});
+
+test("the file of a brand: its name, and Replace file sends the brand", async () => {
+  const ctx = setup("signed-in-brand-file");
+  assert.match(ctx.html, /<b title="Proton VPN">Proton VPN<\/b><span class="muted small" title="proton-nl\.conf">proton-nl\.conf<\/span>/);
+  assert.doesNotMatch(ctx.html, /update-credentials/);
+  await ctx.pick(file());
+  await ctx.dialog.run();
+  assert.deepEqual(ctx.calls, [["signin", { provider: "protonvpn", conf: CONF, confName: "office-nl.conf" }]]);
+});
+
+test("a kind of sign-in this window does not know has its name and Sign out", () => {
+  const ctx = setup("signed-in-login", { change: { account: { sign: "later" }, status: { state: "error", code: "bad_credentials" } } });
+  settings.enter(ctx);
+  const account = ctx.html.match(/data-region="account">(.*?)<\/section>/)[1];
+  assert.equal(plain(account), "AccountPrivate Internet AccessSign out");
+  assert.doesNotMatch(account, /undefined|<form|update-credentials/);
+});
+
+test("a state of 0.5.0, without the kind of sign-in, is a token or a file", () => {
+  for (const [name, account, saved] of [["connected", { provider: "nordvpn", tokenEnd: "3f9a" }, "Token ending in 3f9aUpdate token"], ["wireguard", { provider: "wireguard", fileName: "a.conf" }, "a.confReplace file"]]) {
+    assert.ok(plain(setup(name, { change: { account } }).html).includes(saved), name);
+  }
+});
+
 test("another failure does not speak about the old token", async () => {
   const ctx = setup("connected", { fail: failure("NordVPN received too many requests. Try again later.", "rate_limited") });
-  ctx.click("update-token");
+  ctx.click("update-credentials");
   await ctx.save(TOKEN);
   assert.match(ctx.html, /too many requests/);
   assert.doesNotMatch(ctx.html, /still in use/);
@@ -176,7 +373,7 @@ test("another failure does not speak about the old token", async () => {
 
 test("leaving the page during the check forgets the form", async () => {
   const ctx = setup("connected", { fail: failure("No.", "bad_credentials") });
-  ctx.click("update-token");
+  ctx.click("update-credentials");
   const saved = ctx.save(TOKEN);
   settings.enter(ctx);
   await saved;
@@ -193,9 +390,9 @@ test("sign out and a new file wait for the confirmation", async () => {
   assert.deepEqual(out.calls, [["signout", undefined]]);
 
   const ctx = setup("wireguard");
-  ctx.pick(null);
+  await ctx.pick(null);
   assert.equal(ctx.dialog, null);
-  const input = ctx.pick(file());
+  const input = await ctx.pick(file());
   assert.equal(input.value, "", "the same file can be chosen again");
   assert.deepEqual(ctx.calls, []);
   assert.equal(ctx.dialogText()[0], "Replace office-fr.conf?");

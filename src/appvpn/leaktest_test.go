@@ -189,7 +189,7 @@ func TestAWorkingTunnelIsReportedAsNoLeakWithItsResolver(t *testing.T) {
 	}
 }
 
-func TestAPublicDNSSharedWithHomeIsALeakForNordVPNOnly(t *testing.T) {
+func TestAPublicDNSSharedWithHomeIsALeakUnlessItComesFromAFile(t *testing.T) {
 	for _, c := range []struct {
 		provider, dns string
 		leak          bool
@@ -197,6 +197,10 @@ func TestAPublicDNSSharedWithHomeIsALeakForNordVPNOnly(t *testing.T) {
 		{ProviderNordVPN, nordDNS, true},
 		{ProviderWireGuard, "1.1.1.1", false},
 		{ProviderWireGuard, "10.2.0.1", true},
+		{ProviderProton, "1.1.1.1", false}, // a file without DNS
+		{ProviderProton, "10.2.0.1", true},
+		{ProviderIPVanish, "198.18.0.1", false},
+		{ProviderSurfshark, surfsharkDNS[0], true},
 	} {
 		cfg := oneApp()
 		cfg.Provider = c.provider

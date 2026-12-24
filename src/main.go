@@ -31,6 +31,9 @@ func main() {
 	down := flag.Bool("down", false, "take the tunnel down after a crash, as a normal stop does (the kill switch keeps blocking), then exit")
 	probe := flag.Bool("probe", false, "print what the internet sees from this user (JSON), then exit")
 	flag.Parse()
+	if err := appvpn.PrepareProcess(); err != nil {
+		log.Printf("process: %v", err)
+	}
 
 	switch {
 	case *probe:

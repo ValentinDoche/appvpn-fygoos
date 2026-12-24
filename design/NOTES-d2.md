@@ -22,9 +22,11 @@ Last nav item, after Apps: `href="#settings"`, `aria-label="Settings"`, `title="
 **Sign in**
 - Provider tiles: 140 px squares in a `<ul>`, a logo (40 px, `mark()` of `logos.js`) above the name. They wrap and never grow with the window. `.choices` is not in the 860 px rule any more.
 - A usable tile is a `<button>`. A "Soon" tile is a `<div>`, not a disabled button: nothing to press, so no focus and no hover. It is quieter by its colours (`--muted`, `--line`, no card background), never by its opacity.
-- The logos have one colour, the one of the text: the brand colours do not have enough contrast on our cards in both themes.
+- The logos have the colours of their brands, those of `logos.js`, made for a white background. In dark each has a white plate, the same for all, or the dark red of WireGuard would not be seen. The light ones (Proton VPN, Surfshark, the disc of CyberGhost) are under 3 on white: the name beside always says the same.
+- A "Soon" tile has its logo in grey. In dark its white plate is dimmed too, with the letters of a provider without a logo.
 - The same logo, at 32 px, is beside the title in step 2, in the Account card of Settings and in the file card of Location. A provider without a logo has its letters, at the same size.
-- Step 2 opens with focus on the token field or the file input. After an error, focus goes back there.
+- Step 2 opens with focus on the token field, the username or the file input. After an error, focus goes back there: with a login, to the password, unless the username is missing.
+- Username: `autocomplete="off"`. Password, token and private key: `new-password`. No `name`. The window has the address of FygoOS, and a browser would fill in the account of the NAS.
 - The form has `novalidate`: Enter and the button show the same error.
 - Clear the error when the user types or chooses another file.
 - A refused token stays in the field, so a bad paste can be fixed.
@@ -36,7 +38,7 @@ Last nav item, after Apps: `href="#settings"`, `aria-label="Settings"`, `title="
 - The API must send only the last 4 characters of the token, never the token. A sign-in from before 0.4.0 has no file name.
 - While the kill switch is on, show IPv6 as on and disabled, but keep the saved `blockIPv6` value for when the kill switch goes off.
 - Turning the kill switch on is immediate. Turning it off opens the dialog, and the switch moves only after the confirmation.
-- While the token is being updated, the form replaces the provider line of the Account card. One thing to do at a time.
+- While the token or the password is being updated, the form replaces the provider line of the Account card. One thing to do at a time.
 - "Save" checks the new token before replacing the old one. If it is refused, the old one stays in use.
 - "Copy diagnostics": `navigator.clipboard` needs HTTPS and is missing when FygoOS is opened over plain HTTP. Fall back to a hidden textarea and `execCommand("copy")`. If that fails too: "Can't copy here. Use Download diagnostics." "Copied" shows for 3 seconds.
 - No list of events in 0.4.0. The texts are in the appendix of `COPY.md` for later.

@@ -9,10 +9,15 @@
 <script src="mock.js" defer></script>
 </head>
 <body>
-<!-- The logos of src/appvpn/ui/logos.js, once for all states. The window writes each path in its own <svg>. -->
+<!-- The logos of src/appvpn/ui/logos.js, once for all states. The window writes the paths in its own <svg>. -->
 <svg hidden>
-  <symbol id="logo-nordvpn" viewBox="0 0 24 24"><path d="M2.2838 21.5414A11.9866 11.9866 0 010 14.4832C0 7.8418 5.3727 2.4586 12 2.4586c6.6279 0 12 5.3832 12 12.0246a11.9853 11.9853 0 01-2.2838 7.0582l-5.7636-9.3783-.5565.9419.5645 2.6186L12 8.9338l-2.45 4.1447.5707 2.6451-2.0764-3.5555-5.7605 9.3733z"></path></symbol>
-  <symbol id="logo-wireguard" viewBox="0 0 24 24"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"></path></symbol>
+  <symbol id="logo-nordvpn" viewBox="0 0 24 24"><path fill="#4687FF" d="M2.2838 21.5414A11.9866 11.9866 0 010 14.4832C0 7.8418 5.3727 2.4586 12 2.4586c6.6279 0 12 5.3832 12 12.0246a11.9853 11.9853 0 01-2.2838 7.0582l-5.7636-9.3783-.5565.9419.5645 2.6186L12 8.9338l-2.45 4.1447.5707 2.6451-2.0764-3.5555-5.7605 9.3733z"></path></symbol>
+  <symbol id="logo-wireguard" viewBox="0 0 24 24"><path fill="#88171A" d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"></path></symbol>
+  <symbol id="logo-pia" viewBox="0 0 24 24"><path fill="#1E811F" d="M10.8078 5.7639a.812.812 0 1 0-.812.812.8115.8115 0 0 0 .812-.812m3.196-.8115a.812.812 0 1 0 .8114.8115.812.812 0 0 0-.8115-.8115m-.8757 2.1535a1.686 1.686 0 0 1-2.2571 0 .2106.2106 0 0 0-.2855.3092 2.0645 2.0645 0 0 0 2.8298 0 .2108.2108 0 1 0-.2866-.3092M11.9473 0C7.9939 0 4.789 3.2048 4.789 7.1582V8.543c0 .0084.0016.0202.002.0293-.7826.1443-1.3781.8232-1.3888 1.6464a2.3927 2.3927 0 0 0-.33 1.2208v9.1777a2.4154 2.4154 0 0 0 1.7851 2.3281A1.7667 1.7667 0 0 0 6.4727 24h2.0058a1.7627 1.7627 0 0 0 1.5762-.9668h3.6816c.3009.5943.9101.9678 1.5762.9668h2.0078a1.7718 1.7718 0 0 0 1.5899-1c1.1652-.1914 2.02-1.2 2.0175-2.3809v-9.1777a2.4275 2.4275 0 0 0-.3144-1.1973v-.0098c-.001-.7739-.5211-1.423-1.2305-1.625V7.1582C19.3828 3.2048 16.1761 0 12.2227 0Zm.0312 2.5586h.2149c2.4754 0 4.4824 2.005 4.4824 4.4805V8.543H15.668a1.6666 1.6666 0 0 0-1.1739.4804H9.5273a1.675 1.675 0 0 0-1.1836-.4804h-.8476V7.039c0-2.4754 2.007-4.4804 4.4824-4.4804zm.0254 9.4922v.0039a1.9739 1.9739 0 0 1 1.1055 3.6035.3126.3126 0 0 0-.1328.2988l.4863 3.2969a.307.307 0 0 1-.0703.2461.3137.3137 0 0 1-.2344.1074h-2.3164a.3097.3097 0 0 1-.3047-.3535l.4844-3.2969a.2934.2934 0 0 0-.129-.2949 1.975 1.975 0 0 1 .8848-3.5976 2.176 2.176 0 0 1 .2266-.0137z"></path></symbol>
+  <symbol id="logo-protonvpn" viewBox="0 0 24 24"><path fill="#66DEB1" d="m10.176 20.058.858-1.28 6.513-9.838c.57-.86.026-2.014-1.005-2.131L.378 4.95l8.373 15.055a.84.84 0 0 0 1.424.052h.001zM23.586 7.14l-9.662 14.61c-1.036 1.567-3.38 1.478-4.293-.162l-.093-.168c.3-.01.594-.086.855-.235a1.85 1.85 0 0 0 .612-.57l.86-1.28 6.516-9.844c.46-.694.525-1.56.173-2.314a2.375 2.375 0 0 0-1.899-1.364L.493 3.956l-.476-.054C-.163 2.392 1.101.95 2.784 1.143l18.991 2.16c1.856.21 2.835 2.289 1.812 3.838z"></path></symbol>
+  <symbol id="logo-surfshark" viewBox="0 0 24 24"><path fill="#1EBFBF" d="M11.47 0C7.815.2 6.3 2.293 5.872 3.43c-1.615 4.866-3.127 14.325-3.33 15.662-.201 1.31-.228 2.119-.228 2.119 0 .328.026.705.102 1.059.454 1.286 1.792 2.37 4.768 1.287a192.353 192.353 0 0 0 9.533-4.44c1.387-.807 3.227-2.32 4.236-4.312.404-.807.682-1.716.733-2.65v-.452c-.026-2.295-.052-4.692-.204-7.013 0 0-.125-1.488-.2-2.017-.076-.53-.177-.733-.177-.733C20.626.906 19.693.38 18.71.126 18.23.026 17.7.024 17.095 0Zm4.692 4.44h.252c.277 0 .48.2.48.452V6.53c0 .252-.203.455-.48.455h-.252c-1.589 0-2.875 1.26-2.875 2.8v2.498c0 2.976-2.472 5.37-5.498 5.37h-.254c-.277 0-.478-.2-.478-.452v-1.64c0-.253.226-.454.478-.454h.254c1.589 0 2.875-1.262 2.875-2.8V9.81c0-2.977 2.472-5.373 5.498-5.373z"></path></symbol>
+  <symbol id="logo-expressvpn" viewBox="0 0 24 24"><path fill="#DA3940" d="M11.705 2.349a4.874 4.874 0 00-4.39 2.797L6.033 7.893h14.606c.41 0 .692.308.692.668 0 .359-.282.666-.692.666H2.592L0 14.772h2.824c-.796 1.72-1.002 2.567-1.002 3.26 0 2.105 1.72 3.62 4.416 3.62h8.239c1.771 0 3.337-1.412 3.337-3.03 0-1.411-1.206-2.515-2.772-2.515H5.596c-.873 0-1.284-.59-.924-1.335h11.859c4.004 0 7.469-3.029 7.469-6.802 0-3.183-2.618-5.621-6.16-5.621z"></path></symbol>
+  <symbol id="logo-openvpn" viewBox="0 0 24 24"><path fill="#EA7E20" d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"></path></symbol>
 </svg>
 <main class="frame">
 
@@ -34,7 +39,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-bg-signout">
       <h2 class="lbl" id="account-bg-signout">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><button type="button" class="btn" data-action="update-token">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-bg-signout">
       <h2 class="lbl" id="protection-bg-signout">Protection</h2>
@@ -51,7 +56,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-signout">
       <h2 class="lbl" id="diag-bg-signout">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-signout">
@@ -67,6 +72,118 @@
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signout" aria-describedby="dlg-text-signout">
     <h2 id="dlg-title-signout">Sign out of NordVPN?</h2>
     <div class="dlgtext" id="dlg-text-signout"><p>Your token is deleted from the NAS and 3 apps will use your home connection.</p></div>
+    <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Sign out (login) ===== -->
+<div class="vpn" data-state="sign-out-login" data-label="Sign out (login)">
+<div class="backdrop" inert>
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-bg-signoutlogin">
+      <h2 class="lbl" id="account-bg-signoutlogin">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-pia"></use></svg><div class="grow who"><b>Private Internet Access</b><span class="muted small">Signed in as p1234567</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update password</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-bg-signoutlogin">
+      <h2 class="lbl" id="protection-bg-signoutlogin">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-bg-signoutlogin">Kill switch</b><span class="muted" id="killSwitch-text-bg-signoutlogin">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-signoutlogin" aria-describedby="killSwitch-text-bg-signoutlogin" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-bg-signoutlogin">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-signoutlogin">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-signoutlogin" aria-describedby="blockIPv6-text-bg-signoutlogin" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-bg-signoutlogin">
+      <h2 class="lbl" id="diag-bg-signoutlogin">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-bg-signoutlogin">
+      <h2 class="lbl" id="about-bg-signoutlogin">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+<div class="overlay">
+  <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signoutlogin" aria-describedby="dlg-text-signoutlogin">
+    <h2 id="dlg-title-signoutlogin">Sign out of Private Internet Access?</h2>
+    <div class="dlgtext" id="dlg-text-signoutlogin"><p>Your username and password are deleted from the NAS and 3 apps will use your home connection.</p></div>
+    <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Sign out (key) ===== -->
+<div class="vpn" data-state="sign-out-key" data-label="Sign out (key)">
+<div class="backdrop" inert>
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-bg-signoutkey">
+      <h2 class="lbl" id="account-bg-signoutkey">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-surfshark"></use></svg><div class="grow who"><b>Surfshark</b><span class="muted small">Signed in with a private key</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update key</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-bg-signoutkey">
+      <h2 class="lbl" id="protection-bg-signoutkey">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-bg-signoutkey">Kill switch</b><span class="muted" id="killSwitch-text-bg-signoutkey">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-signoutkey" aria-describedby="killSwitch-text-bg-signoutkey" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-bg-signoutkey">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-signoutkey">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-signoutkey" aria-describedby="blockIPv6-text-bg-signoutkey" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-bg-signoutkey">
+      <h2 class="lbl" id="diag-bg-signoutkey">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-bg-signoutkey">
+      <h2 class="lbl" id="about-bg-signoutkey">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+<div class="overlay">
+  <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signoutkey" aria-describedby="dlg-text-signoutkey">
+    <h2 id="dlg-title-signoutkey">Sign out of Surfshark?</h2>
+    <div class="dlgtext" id="dlg-text-signoutkey"><p>Your private key is deleted from the NAS and 3 apps will use your home connection.</p></div>
     <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
   </div>
 </div>
@@ -90,7 +207,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-bg-signoutwg">
       <h2 class="lbl" id="account-bg-signoutwg">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-wireguard"></use></svg><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-wireguard"></use></svg><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><div class="acts"><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-bg-signoutwg">
       <h2 class="lbl" id="protection-bg-signoutwg">Protection</h2>
@@ -107,7 +224,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-signoutwg">
       <h2 class="lbl" id="diag-bg-signoutwg">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-signoutwg">
@@ -123,6 +240,118 @@
   <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signoutwg" aria-describedby="dlg-text-signoutwg">
     <h2 id="dlg-title-signoutwg">Remove your WireGuard file?</h2>
     <div class="dlgtext" id="dlg-text-signoutwg"><p>You are signed out, the file is deleted from the NAS and 3 apps will use your home connection.</p></div>
+    <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Sign out (Proton VPN file) ===== -->
+<div class="vpn" data-state="sign-out-brand" data-label="Sign out (Proton VPN file)">
+<div class="backdrop" inert>
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-bg-signoutproton">
+      <h2 class="lbl" id="account-bg-signoutproton">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><div class="grow who"><b>Proton VPN</b><span class="muted small">proton-nl.conf</span></div><div class="acts"><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-bg-signoutproton">
+      <h2 class="lbl" id="protection-bg-signoutproton">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-bg-signoutproton">Kill switch</b><span class="muted" id="killSwitch-text-bg-signoutproton">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-signoutproton" aria-describedby="killSwitch-text-bg-signoutproton" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-bg-signoutproton">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-signoutproton">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-signoutproton" aria-describedby="blockIPv6-text-bg-signoutproton" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-bg-signoutproton">
+      <h2 class="lbl" id="diag-bg-signoutproton">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-bg-signoutproton">
+      <h2 class="lbl" id="about-bg-signoutproton">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+<div class="overlay">
+  <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signoutproton" aria-describedby="dlg-text-signoutproton">
+    <h2 id="dlg-title-signoutproton">Sign out of Proton VPN?</h2>
+    <div class="dlgtext" id="dlg-text-signoutproton"><p>You are signed out, the file is deleted from the NAS and 3 apps will use your home connection.</p></div>
+    <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== Sign out (ExpressVPN file) ===== -->
+<div class="vpn" data-state="sign-out-openvpn" data-label="Sign out (ExpressVPN file)">
+<div class="backdrop" inert>
+<nav class="side" aria-label="App VPN">
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+  <a href="overview.html" aria-label="Overview" title="Overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+  <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+  <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+  <a href="settings.html" aria-label="Settings" title="Settings" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+  <div class="grow"></div>
+  <span class="dot ok" role="img" aria-label="Protected" title="Protected"><span></span></span>
+</nav>
+<div class="main">
+  <header class="top"><h1>Settings</h1><div class="grow"></div></header>
+  <div class="content">
+    <div class="settings"><div class="setcol">
+    <section class="card setcard" aria-labelledby="account-bg-signoutopenvpn">
+      <h2 class="lbl" id="account-bg-signoutopenvpn">Account</h2>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-expressvpn"></use></svg><div class="grow who"><b>ExpressVPN</b><span class="muted small">express-nl.ovpn</span><span class="muted small">Username: mock-user</span></div><div class="acts"><label class="btn"><input type="file" class="sr" accept=".ovpn,.crt,.cer,.pem,.key" multiple data-action="replace-file">Replace file</label><button type="button" class="btn" data-action="update-credentials">Update password</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
+    </section>
+    <section class="card setcard" aria-labelledby="protection-bg-signoutopenvpn">
+      <h2 class="lbl" id="protection-bg-signoutopenvpn">Protection</h2>
+      <div class="setting">
+        <div class="grow"><b id="killSwitch-label-bg-signoutopenvpn">Kill switch</b><span class="muted" id="killSwitch-text-bg-signoutopenvpn">Blocks internet access for the apps that use the VPN when it is down.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="killSwitch-label-bg-signoutopenvpn" aria-describedby="killSwitch-text-bg-signoutopenvpn" data-action="option" data-key="killSwitch"></button>
+      </div>
+      <div class="setting">
+        <div class="grow"><b id="blockIPv6-label-bg-signoutopenvpn">Block IPv6</b><span class="muted" id="blockIPv6-text-bg-signoutopenvpn">Always on while the kill switch is on.</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="blockIPv6-label-bg-signoutopenvpn" aria-describedby="blockIPv6-text-bg-signoutopenvpn" data-action="option" data-key="blockIPv6" disabled></button>
+      </div>
+      <p class="muted small">App VPN connects by itself when it starts.</p>
+    </section>
+    </div><div class="setcol">
+    <section class="card setcard" aria-labelledby="diag-bg-signoutopenvpn">
+      <h2 class="lbl" id="diag-bg-signoutopenvpn">Diagnostics</h2>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
+      <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
+    </section>
+    <section class="card setcard about" aria-labelledby="about-bg-signoutopenvpn">
+      <h2 class="lbl" id="about-bg-signoutopenvpn">About</h2>
+      <div class="line"><b class="grow">App VPN 0.4.0-1</b><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos" target="_blank" rel="noopener noreferrer">Repository</a><a class="link" href="https://github.com/ValentinDoche/appvpn-fygoos/releases" target="_blank" rel="noopener noreferrer">Release notes</a></div>
+      <p class="muted small">Not affiliated with any VPN provider.</p>
+    </section>
+    </div></div>
+  </div>
+</div>
+</div>
+<div class="overlay">
+  <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title-signoutopenvpn" aria-describedby="dlg-text-signoutopenvpn">
+    <h2 id="dlg-title-signoutopenvpn">Sign out of ExpressVPN?</h2>
+    <div class="dlgtext" id="dlg-text-signoutopenvpn"><p>Your file, username and password are deleted from the NAS and 3 apps will use your home connection.</p></div>
     <div class="dlgbtns"><button type="button" class="btn mockfocus" data-action="dialog-cancel">Cancel</button><button type="button" class="btn danger" data-action="dialog-confirm">Sign out</button></div>
   </div>
 </div>
@@ -146,7 +375,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-bg-ks">
       <h2 class="lbl" id="account-bg-ks">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><button type="button" class="btn" data-action="update-token">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-bg-ks">
       <h2 class="lbl" id="protection-bg-ks">Protection</h2>
@@ -163,7 +392,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-ks">
       <h2 class="lbl" id="diag-bg-ks">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-ks">
@@ -202,7 +431,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-bg-ksdown">
       <h2 class="lbl" id="account-bg-ksdown">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><button type="button" class="btn" data-action="update-token">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><div class="grow who"><b>NordVPN</b><span class="muted small">Token ending in 4c1e</span></div><div class="acts"><button type="button" class="btn" data-action="update-credentials">Update token</button><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-bg-ksdown">
       <h2 class="lbl" id="protection-bg-ksdown">Protection</h2>
@@ -219,7 +448,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-ksdown">
       <h2 class="lbl" id="diag-bg-ksdown">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-ksdown">
@@ -258,7 +487,7 @@
     <div class="settings"><div class="setcol">
     <section class="card setcard" aria-labelledby="account-bg-replace">
       <h2 class="lbl" id="account-bg-replace">Account</h2>
-      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-wireguard"></use></svg><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div>
+      <div class="line"><svg class="mark" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-wireguard"></use></svg><div class="grow who"><b>WireGuard file</b><span class="muted small">office-fr.conf</span></div><div class="acts"><label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file">Replace file</label><button type="button" class="btn danger-text" data-action="signout">Sign out</button></div></div>
     </section>
     <section class="card setcard" aria-labelledby="protection-bg-replace">
       <h2 class="lbl" id="protection-bg-replace">Protection</h2>
@@ -275,7 +504,7 @@
     </div><div class="setcol">
     <section class="card setcard" aria-labelledby="diag-bg-replace">
       <h2 class="lbl" id="diag-bg-replace">Diagnostics</h2>
-      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your token, keys and home IP address are removed.</p>
+      <p class="muted small">The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed.</p>
       <div class="line"><button type="button" class="btn copy" data-action="copy-diagnostics">Copy diagnostics</button><button type="button" class="btn" data-action="download-diagnostics">Download diagnostics</button><span class="sr" role="status"></span></div>
     </section>
     <section class="card setcard about" aria-labelledby="about-bg-replace">
