@@ -383,7 +383,7 @@ func TestNetnsNothingOfThePortStaysOnceItIsClosed(t *testing.T) {
 		"crash, then -cleanup":    {func(_ lab, _ *Manager, d *daemon) { d.run("-cleanup") }, false},
 		"crash, then a new start": {func(_ lab, _ *Manager, d *daemon) { d.start() }, true},
 		"another tunnel": {func(l lab, m *Manager, _ *daemon) {
-			if err := m.Reconnect(); err != nil {
+			if err := m.Reconnect(context.Background()); err != nil {
 				l.t.Error(err)
 			}
 			m.wg.Wait()

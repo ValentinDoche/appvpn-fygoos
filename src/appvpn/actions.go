@@ -125,8 +125,9 @@ func (m *Manager) SignOut() error {
 }
 
 // SetLocation saves the country and city, then reconnects. ErrTunnelKept: saved,
-// but no server was found there now.
-func (m *Manager) SetLocation(loc Location) error {
+// but no server was found there now. The end of ctx ends the wait for the answer,
+// neither the change nor the attempt.
+func (m *Manager) SetLocation(ctx context.Context, loc Location) error {
 	loc.Country = strings.ToUpper(strings.TrimSpace(loc.Country))
 	if len(loc.Country) > 3 || len(loc.City) > 100 {
 		return ErrBadLocation
@@ -135,7 +136,7 @@ func (m *Manager) SetLocation(loc Location) error {
 	if err != nil {
 		return err
 	}
-	return wait(asked)
+	return wait(ctx, asked)
 }
 
 // connectTo saves the location and starts to connect there. The channel is the
@@ -153,8 +154,9 @@ func (m *Manager) connectTo(loc Location) (<-chan error, error) {
 }
 
 // Reconnect restarts the tunnel on a new server. ErrTunnelKept: none was found.
-func (m *Manager) Reconnect() error {
-	return wait(m.connectElsewhere())
+// The end of ctx ends the wait for the answer, not the attempt.
+func (m *Manager) Reconnect(ctx context.Context) error {
+	return wait(ctx, m.connectElsewhere())
 }
 
 // connectElsewhere starts to connect to another server than the current one. The

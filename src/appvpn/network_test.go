@@ -4,9 +4,12 @@ package appvpn
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"slices"
@@ -566,8 +569,8 @@ func TestATunnelThatCannotBeSetUpIsRemovedAndRetriedLater(t *testing.T) {
 
 func TestAWorkingTunnelIsKeptWhenNoOtherServerCanBeFound(t *testing.T) {
 	for name, act := range map[string]func(*Manager) error{
-		"reconnection": (*Manager).Reconnect,
-		"location":     func(m *Manager) error { return m.SetLocation(Location{Country: "CH"}) },
+		"reconnection": func(m *Manager) error { return m.Reconnect(context.Background()) },
+		"location":     func(m *Manager) error { return m.SetLocation(context.Background(), Location{Country: "CH"}) },
 	} {
 		m, net := connected(t, oneApp())
 		net.providerErr = ErrProviderDown
@@ -605,6 +608,58 @@ func (p slowProvider) Tunnels(ctx context.Context, c Credentials, l Location, fa
 	}
 }
 
+func TestAClosedWindowEndsTheWaitButNotTheAttempt(t *testing.T) {
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	for name, c := range map[string]struct {
+		body   string
+		action func(api, *http.Request, json.RawMessage) error
+	}{
+		"reconnection": {`{}`, api.reconnect},
+		"location":     {`{"country":"CH"}`, api.location},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			m, net := connected(t, oneApp())
+			release := make(chan struct{})
+			m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+			ctx, closeWindow := context.WithCancel(context.Background())
+			answered := make(chan struct{})
+			go func() {
+				defer close(answered)
+				r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(c.body)).WithContext(ctx)
+				a := api{m: m}
+				a.change(func(r *http.Request, body json.RawMessage) error { return c.action(a, r, body) })(httptest.NewRecorder(), r)
+			}()
+			synctest.Wait()
+			select {
+			case <-answered:
+				t.Errorf("%s: answered before the provider", name)
+			default:
+			}
+			closeWindow()
+			synctest.Wait()
+			select {
+			case <-answered:
+			default:
+				t.Errorf("%s: still waiting for the provider", name)
+			}
+			expectCalls(t, name+", window closed", net.take())
+			close(release)
+			m.wg.Wait()
+			<-answered
+			expectCalls(t, name+", then", net.take(), "ask provider", "tunnel up one", "route", inPlace)
+			expectState(t, name, m, StateConnected)
+			if name == "location" && m.config().Country != "CH" {
+				t.Error("the location is not saved")
+			}
+		})
+	}
+	if strings.Contains(logged.String(), "action:") {
+		t.Errorf("a closed window is logged as a failure:\n%s", logged.String())
+	}
+}
+
 func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 	const home, routed = "apply [21001] kill switch false tunnel false", "apply [21001] kill switch false tunnel true"
 	for name, c := range map[string]struct {
@@ -631,7 +686,7 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 						release := make(chan struct{})
 						m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
 						answer := make(chan error, 1)
-						go func() { answer <- m.Reconnect() }()
+						go func() { answer <- m.Reconnect(context.Background()) }()
 						synctest.Wait()
 
 						net.change(func() { c.lose(net); net.reads = 0 })
@@ -711,7 +766,7 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 func TestATunnelLostJustBeforeTheAnswerIsNotSaidKept(t *testing.T) {
 	m, net := connected(t, oneApp())
 	net.change(func() { net.state, net.providerErr = tunnelState{}, ErrNoServer })
-	err := m.SetLocation(Location{Country: "CH"}) // no check of the monitor meanwhile
+	err := m.SetLocation(context.Background(), Location{Country: "CH"}) // no check of the monitor meanwhile
 	if err == nil || errors.Is(err, ErrTunnelKept) || errorCode(err) != "no_server" {
 		t.Errorf("err = %v", err)
 	}
@@ -741,8 +796,8 @@ func TestATunnelOfAnotherAccountOrThatIsLostIsNotKept(t *testing.T) {
 
 func TestAChangeByTheUserStartsTheDelaysAgainEvenDuringAnAttempt(t *testing.T) {
 	for name, act := range map[string]func(*Manager) error{
-		"reconnection": (*Manager).Reconnect,
-		"location":     func(m *Manager) error { return m.SetLocation(Location{Country: "CH"}) },
+		"reconnection": func(m *Manager) error { return m.Reconnect(context.Background()) },
+		"location":     func(m *Manager) error { return m.SetLocation(context.Background(), Location{Country: "CH"}) },
 		"sign-in": func(m *Manager) error {
 			return m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"})
 		},
@@ -770,8 +825,8 @@ func TestAChangeByTheUserStartsTheDelaysAgainEvenDuringAnAttempt(t *testing.T) {
 // alive but frozen.
 func TestAnActionThatPanicsReleasesTheLock(t *testing.T) {
 	for name, act := range map[string]func(*Manager) error{
-		"reconnection": (*Manager).Reconnect,
-		"location":     func(m *Manager) error { return m.SetLocation(Location{Country: "CH"}) },
+		"reconnection": func(m *Manager) error { return m.Reconnect(context.Background()) },
+		"location":     func(m *Manager) error { return m.SetLocation(context.Background(), Location{Country: "CH"}) },
 		"sign-in": func(m *Manager) error {
 			return m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "test"})
 		},
@@ -936,7 +991,7 @@ func TestAChangeOfLocationReplacesTheAttemptThatWaits(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, net := waiting(t, oneApp())
 		net.change(func() { net.servers = []TunnelConfig{{Server: "two"}} })
-		if err := m.SetLocation(Location{Country: "ch"}); err != nil {
+		if err := m.SetLocation(context.Background(), Location{Country: "ch"}); err != nil {
 			t.Fatal(err)
 		}
 		m.wg.Wait()
@@ -1036,7 +1091,7 @@ func TestEveryServerGetsItsTurnWhenAllAreSilent(t *testing.T) {
 func TestReconnectingAsksForAnotherServerFirst(t *testing.T) {
 	m, net := connected(t, oneApp())
 	net.servers = append(net.servers, TunnelConfig{Server: "two"})
-	m.Reconnect()
+	m.Reconnect(context.Background())
 	m.wg.Wait()
 	if got := servers(net.take()); got != "two" {
 		t.Errorf("servers = %s", got)

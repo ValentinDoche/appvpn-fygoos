@@ -661,7 +661,7 @@ func TestAPrivateKeyIsCheckedCleanedAndSavedAndCanBeUpdatedWhileSignedIn(t *test
 	if v := m.View(); v.Status.State != StateConnected || v.Account.Sign != signKey || v.Status.City == "" {
 		t.Errorf("signed in: %+v, account %+v", v.Status, v.Account)
 	}
-	if err := m.SetLocation(Location{Country: "FR", City: "Paris"}); err != nil {
+	if err := m.SetLocation(context.Background(), Location{Country: "FR", City: "Paris"}); err != nil {
 		t.Fatal(err)
 	}
 	signIn("\t"+second+" ", "")
@@ -802,7 +802,7 @@ func TestAReconnectionToACityTriesEachOfItsAddresses(t *testing.T) {
 		at := func() string { return m.tunnel.Endpoint.Addr().String() }
 		round(m)
 		first := at()
-		if err := m.Reconnect(); err != nil {
+		if err := m.Reconnect(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 		m.wg.Wait()

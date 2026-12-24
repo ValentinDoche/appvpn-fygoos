@@ -333,7 +333,7 @@ func TestNetnsNoPacketLeavesWhateverHappensToAnOpenVPNTunnel(t *testing.T) {
 	step("server back", func() { s.start(); connectNow(t, "server back", m); reached("server back") })
 	step("five reconnections", func() {
 		for range 5 {
-			if err := m.Reconnect(); err != nil {
+			if err := m.Reconnect(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			m.wg.Wait()
