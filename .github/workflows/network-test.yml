@@ -1,0 +1,44 @@
+name: Network tests
+
+# The Go network tests (tests/network.sh): real rules, real WireGuard server and
+# the real program, as root in an empty network namespace, on both
+# architectures. Called by test.yml and release.yml. No automatic retry: a leak
+# seen once is a leak.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  network:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: src/go.mod
+          check-latest: true
+          cache: false
+
+      - name: Load WireGuard
+        run: |
+          sudo modprobe wireguard || { echo "::error::This runner's kernel ($(uname -r)) has no WireGuard module: the network tests can't run on it."; exit 1; }
+          uname -r; iptables -V; ip -V
+
+      - name: Build
+        working-directory: src
+        env:
+          CGO_ENABLED: "0"
+        run: go build -o ../.network/appvpn . && go test -c -o ../.network/appvpn.test ./appvpn
+
+      - name: Network tests
+        run: sudo bash tests/network.sh .network

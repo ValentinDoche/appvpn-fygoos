@@ -34,12 +34,12 @@ func golden(t *testing.T, name, got string) {
 func testRules() firewallRules {
 	return firewallRules{
 		uids: []int{1002, 1001}, dns: netip.MustParseAddr("103.86.96.100"), killSwitch: true, blockIPv6: true,
-		tunnel: "appvpn0", encryptedMark: "0x5c1/0xfff", prefixes6: []string{"2001:db8:1::/64"},
+		source: netip.MustParseAddr("10.5.0.2"), tunnel: "appvpn0", encryptedMark: "0x5c1/0xfff", prefixes6: []string{"2001:db8:1::/64"},
 	}
 }
 
 func (fr firewallRules) both() string {
-	return "# iptables-restore\n" + fr.ruleset("iptables") + "# ip6tables-restore\n" + fr.ruleset("ip6tables")
+	return "# iptables-restore\n" + fr.ruleset(chainsOf("iptables")) + "# ip6tables-restore\n" + fr.ruleset(chainsOf("ip6tables"))
 }
 
 func TestRulesetMatchesTheGoldenFile(t *testing.T) {
@@ -48,8 +48,10 @@ func TestRulesetMatchesTheGoldenFile(t *testing.T) {
 		"two_apps_kill_switch_on":       func(*firewallRules) {},
 		"kill_switch_off":               func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6 = false, false },
 		"kill_switch_on_ipv6_block_off": func(fr *firewallRules) { fr.blockIPv6 = false },
-		"kill_switch_off_tunnel_down":   func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6, fr.dns = false, false, netip.Addr{} },
-		"private_dns":                   func(fr *firewallRules) { fr.uids, fr.dns = []int{1001}, netip.MustParseAddr("10.2.0.1") },
+		"kill_switch_off_tunnel_down": func(fr *firewallRules) {
+			fr.killSwitch, fr.blockIPv6, fr.dns, fr.source = false, false, netip.Addr{}, netip.Addr{}
+		},
+		"private_dns": func(fr *firewallRules) { fr.uids, fr.dns = []int{1001}, netip.MustParseAddr("10.2.0.1") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			fr := testRules()
@@ -62,7 +64,7 @@ func TestRulesetMatchesTheGoldenFile(t *testing.T) {
 func TestTheKillSwitchBlocksIPv6WhateverTheIPv6Option(t *testing.T) {
 	on, off := testRules(), testRules()
 	off.blockIPv6 = false
-	if on.ruleset("ip6tables") != off.ruleset("ip6tables") {
+	if on.ruleset(chainsOf("ip6tables")) != off.ruleset(chainsOf("ip6tables")) {
 		t.Error("the IPv6 block follows the option although the kill switch is on")
 	}
 }
@@ -88,10 +90,38 @@ func TestAUserSharedByTwoAppsGetsItsRulesOnce(t *testing.T) {
 }
 
 func TestTheKillSwitchTableIsLoadedFirst(t *testing.T) {
-	if got := testRules().ruleset("iptables"); !strings.HasPrefix(got, "*filter\n") {
+	if got := testRules().ruleset(chainsOf("iptables")); !strings.HasPrefix(got, "*filter\n") {
 		t.Errorf("first table: %.20q", got)
 	}
 }
+
+func TestTheAddressOfTheTunnelIsGuardedAloneBeforeTheInterfaceHasIt(t *testing.T) {
+	fr := firewallRules{tunnel: "appvpn0", source: netip.MustParseAddr("10.5.0.2")}
+	const want = `*mangle
+:APPVPN_SRC - [0:0]
+-A APPVPN_SRC -o appvpn0 -j RETURN
+-A APPVPN_SRC -o lo -j RETURN
+-A APPVPN_SRC -s 10.5.0.2 -j DROP
+-A APPVPN_SRC -m conntrack --ctrepldst 10.5.0.2 -j DROP
+COMMIT
+`
+	if got := fr.ruleset([]firewallChain{sourceChain}); got != want {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
+func TestOnlyAnAnswerWithoutAUserFollowsTheAppsIntoTheTunnel(t *testing.T) {
+	rules := testRules().chainRules()["APPVPN_ONLY"]
+	want := []string{
+		"-m owner --uid-owner 0-4294967294 -j REJECT",
+		"-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN",
+		"-j REJECT",
+	}
+	if got := rules[len(rules)-3:]; !slices.Equal(got, want) {
+		t.Errorf("last rules = %q, want %q", got, want)
+	}
+}
+
 func TestTheDNSOfTheAppsIsRewrittenEvenTowardsALoopbackStub(t *testing.T) {
 	for _, killSwitch := range []bool{true, false} {
 		fr := testRules()

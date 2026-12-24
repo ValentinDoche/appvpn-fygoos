@@ -9,6 +9,8 @@
 -A APPVPN_ONLY -m mark --mark 0x5c2/0xfff -j RETURN
 -A APPVPN_ONLY -m owner --uid-owner 1001 -j RETURN
 -A APPVPN_ONLY -m owner --uid-owner 1002 -j RETURN
+-A APPVPN_ONLY -m owner --uid-owner 0-4294967294 -j REJECT
+-A APPVPN_ONLY -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 -A APPVPN_ONLY -j REJECT
 -A APPVPN_IN ! -i appvpn0 -j RETURN
 -A APPVPN_IN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
@@ -19,7 +21,10 @@ COMMIT
 *mangle
 :APPVPN_MARK - [0:0]
 :APPVPN_POST - [0:0]
+:APPVPN_SRC - [0:0]
 -A APPVPN_MARK -m mark --mark 0x5c1/0xfff -j RETURN
+-A APPVPN_SRC -o appvpn0 -j RETURN
+-A APPVPN_SRC -o lo -j RETURN
 COMMIT
 *nat
 :APPVPN_DNS - [0:0]

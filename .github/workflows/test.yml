@@ -35,3 +35,6 @@ jobs:
       - name: Known vulnerabilities
         working-directory: src
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  network:
+    uses: ./.github/workflows/network-test.yml
