@@ -16,7 +16,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 ## Features
 
 - **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
-- **Providers**: NordVPN (access token, NordLynx) and any WireGuard `.conf` file. More to come.
+- **Providers**: NordVPN (access token, NordLynx) and any WireGuard `.conf` file. Proton VPN, Surfshark and Private Internet Access are shown as coming soon.
 - **Location**: country and city, or the least busy server (NordVPN).
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
@@ -92,4 +92,4 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 
 - [WireGuard](https://www.wireguard.com) (kernel module, configured through its netlink API).
 - Inspired by [gluetun](https://github.com/qdm12/gluetun).
-- NordVPN is a trademark of Nord Security. This package is not affiliated with any VPN provider.
+- Provider logos from [Simple Icons](https://simpleicons.org). The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.
