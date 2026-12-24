@@ -30,7 +30,8 @@ func TestAnOpenVPNFileAsksForALoginOnlyWhenItNeedsOne(t *testing.T) {
 		{loginOVPN, "", "secret", errLoginNeeded},
 		{certificateOVPN, "", "", nil},
 		{certificateOVPN, "bob", "secret", nil},
-		{certificateOVPN, "bob", "", errLoginNeeded}, // one without the other is a mistake
+		{certificateOVPN, "bob", "", nil}, // it needs none: half of one is no mistake
+		{certificateOVPN, "", "secret", nil},
 		{certificateOVPN, "bob", strings.Repeat("a", maxOpenVPNLogin+1), errLoginUnusable},
 		{"", "bob", "secret", errNotOpenVPN},
 		{loginOVPN + "up /bin/sh\n", "", "", ErrInvalidOpenVPN},

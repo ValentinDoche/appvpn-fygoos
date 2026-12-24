@@ -52,6 +52,8 @@ type openVPNConf struct {
 	tlsAuth, tlsCrypt, tlsCryptV2 string
 	keyDirection                  string // "", "0" or "1"
 
+	tlsVersion, tlsProfile string // tls-version-min and tls-cert-profile, "" is the client's default
+
 	auth     string   // "" is the client's default
 	ciphers  []string // of the file, in its order
 	fallback string   // for a server that does not negotiate
@@ -164,8 +166,8 @@ var openVPNDropped = strings.Fields(`route route-ipv6 route-gateway route-metric
 	tls-timeout ping ping-restart ping-exit ping-timer-rem keepalive inactive explicit-exit-notify float fast-io sndbuf rcvbuf
 	socket-flags txqueuelen tun-mtu-extra tun-mtu-max link-mtu udp-mtu mtu-disc mtu-test verb mute mute-replay-warnings
 	replay-window auth-nocache auth-retry keysize ncp-disable compat-mode comp-noadapt allow-compression remote-random-hostname
-	push-peer-info script-security setenv setenv-safe ignore-unknown-option user group nice mlock daemon tls-version-min
-	tls-version-max tls-cert-profile tls-cipher tls-ciphersuites tls-groups ecdh-curve log log-append status status-version syslog
+	push-peer-info script-security setenv setenv-safe ignore-unknown-option user group nice mlock daemon
+	tls-version-max tls-cipher tls-ciphersuites tls-groups ecdh-curve log log-append status status-version syslog
 	writepid suppress-timestamps machine-readable-output errors-to-stderr disable-occ disable-dco opt-verify lport bind up-restart
 	down-pre up-delay remap-usr1`)
 
@@ -241,14 +243,16 @@ var openVPNUsed = map[string]openVPNOption{
 	"remote-cert-tls":       {1, 1, readCertType("remote-cert-tls")},
 	"ns-cert-type":          {1, 1, readCertType("ns-cert-type")},
 	// Both name the use of the certificate: our own check of it is as strict.
-	"remote-cert-ku":  {0, maxOpenVPNWords, func(r *openVPNReader, _ []string) error { r.conf.remoteCertTLS = true; return nil }},
-	"remote-cert-eku": {1, 1, func(r *openVPNReader, _ []string) error { r.conf.remoteCertTLS = true; return nil }},
-	"fragment":        {1, 2, readFragment},
-	"mssfix":          {0, 2, readMSSFix},
-	"tun-mtu":         {1, 2, readTunMTU},
-	"reneg-sec":       {1, 2, readRenegSec},
-	"comp-lzo":        {0, 1, readCompLZO},
-	"compress":        {0, 1, readCompress},
+	"remote-cert-ku":   {0, maxOpenVPNWords, func(r *openVPNReader, _ []string) error { r.conf.remoteCertTLS = true; return nil }},
+	"remote-cert-eku":  {1, 1, func(r *openVPNReader, _ []string) error { r.conf.remoteCertTLS = true; return nil }},
+	"fragment":         {1, 2, readFragment},
+	"mssfix":           {0, 2, readMSSFix},
+	"tun-mtu":          {1, 2, readTunMTU},
+	"reneg-sec":        {1, 2, readRenegSec},
+	"tls-version-min":  {1, 2, readTLSVersion},
+	"tls-cert-profile": {1, 1, readTLSProfile},
+	"comp-lzo":         {0, 1, readCompLZO},
+	"compress":         {0, 1, readCompress},
 }
 
 // openVPNBlocks has the options that may be written as <name>...</name>.
@@ -474,9 +478,9 @@ func (r *openVPNReader) finish(now time.Time) error {
 func missingFile(name string) string {
 	name = cleanFileName(name)
 	if name == "" {
-		return "This file needs another file with a certificate or a key. Choose them together."
+		return "This file needs another file with a certificate or a key. Add it with the .ovpn file."
 	}
-	return fmt.Sprintf("This file needs %q. Choose both files together.", name)
+	return fmt.Sprintf("This file needs %q. Add it with the .ovpn file.", name)
 }
 
 func ignored(*openVPNReader, []string) error { return nil }
@@ -604,6 +608,38 @@ func readAuth(r *openVPNReader, args []string) error {
 		return errOpenVPNAuth
 	}
 	r.conf.auth = name
+	return nil
+}
+
+// readTLSVersion and readTLSProfile keep what is stricter than the default of the
+// client, and leave the default for what is weaker.
+func readTLSVersion(r *openVPNReader, args []string) error {
+	highest := len(args) == 2
+	if highest && args[1] != "or-highest" {
+		return refusedValue.of("tls-version-min")
+	}
+	switch v := args[0]; {
+	case v == "1.0", v == "1.1":
+		r.conf.tlsVersion = ""
+	case v == "1.2", v == "1.3":
+		r.conf.tlsVersion = v
+	case highest: // one that the client does not know: its highest
+		r.conf.tlsVersion = "1.3"
+	default:
+		return refusedValue.of("tls-version-min")
+	}
+	return nil
+}
+
+func readTLSProfile(r *openVPNReader, args []string) error {
+	switch args[0] {
+	case "insecure", "legacy":
+		r.conf.tlsProfile = ""
+	case "preferred", "suiteb":
+		r.conf.tlsProfile = args[0]
+	default:
+		return refusedValue.of("tls-cert-profile")
+	}
 	return nil
 }
 

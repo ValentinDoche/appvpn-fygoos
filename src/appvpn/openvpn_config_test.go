@@ -135,6 +135,24 @@ func TestTheConfigurationOfAnExpressVPNStyleFile(t *testing.T) {
 	}
 }
 
+func TestAFileCanOnlyMakeTheTLSStricter(t *testing.T) {
+	for lines, want := range map[string]string{
+		"tls-version-min 1.3\ntls-cert-profile suiteb\n":    "tls-version-min 1.3 tls-cert-profile suiteb",
+		"tls-version-min 1.2\ntls-cert-profile preferred\n": "tls-version-min 1.2 tls-cert-profile preferred",
+		"tls-version-min 1.0\ntls-cert-profile insecure\n":  "", // the client's own: 1.2 and legacy
+	} {
+		var got []string
+		for line := range strings.Lines(mustParseOpenVPN(t, with(lines)).render(testRemote, protoUDP)) {
+			if strings.HasPrefix(line, "tls-version") || strings.HasPrefix(line, "tls-cert") {
+				got = append(got, strings.TrimSpace(line))
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%q: %q, want %q", lines, got, want)
+		}
+	}
+}
+
 func TestTheConfigurationOfATCPFileWithoutLoginNorOptions(t *testing.T) {
 	c := mustParseOpenVPN(t, "remote vpn.example 443 tcp\nfragment 1300\n"+inline("ca", ovpnTest.ca)+inline("cert", ovpnTest.cert)+
 		inline("key", ovpnTest.key)+inline("tls-crypt-v2", ovpnTest.cryptV2))
@@ -163,7 +181,7 @@ func TestTheServerCertificateIsAlwaysChecked(t *testing.T) {
 var ownLines = regexp.MustCompile(`^(client|dev appvpn0|dev-type tun|disable-dco|proto (udp4|tcp4-client)|remote \d+\.\d+\.\d+\.\d+ \d+|nobind|` +
 	`ifconfig-noexec|route-noexec|script-security 0|ignore-unknown-option dns-updown|dns-updown disable|remap-usr1 SIGTERM|auth-retry none|auth-nocache|` +
 	`connect-timeout 10|hand-window 25|ping-restart 0|explicit-exit-notify 1|verb 1|management-(client|hold|up-down|query-passwords)|auth-user-pass|` +
-	`data-ciphers [A-Z0-9:-]+|data-ciphers-fallback [A-Z0-9-]+|auth SHA\d+|verify-x509-name "[A-Za-z0-9 ._=,:@/*-]+" (subject|name|name-prefix)|` +
+	`data-ciphers [A-Z0-9:-]+|data-ciphers-fallback [A-Z0-9-]+|auth SHA\d+|tls-version-min 1\.[23]|tls-cert-profile (preferred|suiteb)|verify-x509-name "[A-Za-z0-9 ._=,:@/*-]+" (subject|name|name-prefix)|` +
 	`remote-cert-tls server|fragment \d+( mtu)?|mssfix \d+( mtu| fixed)?|tun-mtu \d+|reneg-sec \d+|comp-lzo no|compress stub(-v2)?|key-direction [01]|` +
 	`pull-filter (accept|reject) "[a-zA-Z -]+"|pull-filter ignore "")$`)
 

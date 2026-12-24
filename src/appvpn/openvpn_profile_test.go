@@ -215,7 +215,7 @@ func TestAFileWithItsCertificatesBesideItNamesTheMissingOne(t *testing.T) {
 	text := strings.Replace(cyberGhostOVPN, inline("ca", ovpnTest.ca), `ca "C:\\VPN\\ca.crt"`+"\n", 1)
 	_, err := parseOpenVPN(text)
 	var file *fileError
-	if !errors.As(err, &file) || file.text != `This file needs "ca.crt". Choose both files together.` || strings.Contains(err.Error(), "ca.crt") {
+	if !errors.As(err, &file) || file.text != `This file needs "ca.crt". Add it with the .ovpn file.` || strings.Contains(err.Error(), "ca.crt") {
 		t.Errorf("err = %v, %+v", err, file)
 	}
 	// As for the client, the last one of the two counts.
@@ -242,6 +242,8 @@ func TestTheOptionsOfAFileHaveTheirValueChecked(t *testing.T) {
 	auth := field(func(c openVPNConf) string { return c.auth })
 	ciphers := field(func(c openVPNConf) string { return strings.Join(c.ciphers, ":") + "/" + c.fallback })
 	name := field(func(c openVPNConf) string { return c.verifyName + "/" + c.verifyType })
+	version := field(func(c openVPNConf) string { return c.tlsVersion })
+	profile := field(func(c openVPNConf) string { return c.tlsProfile })
 	direction := field(func(c openVPNConf) string { return c.keyDirection })
 	const refused = "refused"
 	for _, c := range []struct {
@@ -266,6 +268,12 @@ func TestTheOptionsOfAFileHaveTheirValueChecked(t *testing.T) {
 		{"verify-x509-name \"a b\" name", name, "a b/name"}, {"verify-x509-name a other", name, refused},
 		{`verify-x509-name "a\"b" name`, name, refused}, {`verify-x509-name a\\b name`, name, refused}, {"verify-x509-name \"\" name", name, refused},
 		{"verify-x509-name " + strings.Repeat("a", maxVerifyName+1), name, refused},
+		{"tls-version-min 1.0", version, ""}, {"tls-version-min 1.1 or-highest", version, ""}, {"tls-version-min 1.2", version, "1.2"},
+		{"tls-version-min 1.3", version, "1.3"}, {"tls-version-min 1.3 or-highest", version, "1.3"}, {"tls-version-min 1.4 or-highest", version, "1.3"},
+		{"tls-version-min 1.4", version, refused}, {"tls-version-min 1.3 up", version, refused}, {"tls-version-min", version, refused},
+		{"tls-version-min 1.3\ntls-version-min 1.2", version, "1.2"},
+		{"tls-cert-profile insecure", profile, ""}, {"tls-cert-profile legacy", profile, ""}, {"tls-cert-profile preferred", profile, "preferred"},
+		{"tls-cert-profile suiteb", profile, "suiteb"}, {"tls-cert-profile other", profile, refused}, {"tls-cert-profile", profile, refused},
 		{"key-direction 0", direction, "0"}, {"key-direction 2", direction, refused}, {"remote-cert-tls client", direction, refused},
 		{"ns-cert-type client", direction, refused}, {"client 1", direction, refused}, {"remote", direction, refused},
 	} {

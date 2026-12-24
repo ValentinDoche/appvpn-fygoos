@@ -647,8 +647,8 @@ Shown as those of a WireGuard file. {option} is always a word of our own lists, 
 | `invalid_file` | a mode that we do not have | This file uses a mode that App VPN does not support ("{option}"). Ask your provider for a standard OpenVPN file. |
 | `invalid_file` | the file of a server | This file is for a server ("{option}"). Choose the one for a client. |
 | `invalid_file` | the value of a known option | The option "{option}" of this file is not valid. Download it again from your provider. |
-| `invalid_file` | a certificate or a key is in a file of its own, which was not chosen too | This file needs "{file}". Choose both files together. |
-| `invalid_file` | the same, when its name can't be shown | This file needs another file with a certificate or a key. Choose them together. |
+| `invalid_file` | a certificate or a key is in a file of its own, which was not chosen too | This file needs "{file}". Add it with the .ovpn file. |
+| `invalid_file` | the same, when its name can't be shown | This file needs another file with a certificate or a key. Add it with the .ovpn file. |
 | `login_needed` | the file asks for a username and a password: one is missing, and none is saved | This file needs a username and password. |
 | `bad_credentials` | form: a username or password that OpenVPN would cut or can't send. The server is not asked before the connection | OpenVPN can't use this username or password. Each has 127 characters at most, on one line. |
 

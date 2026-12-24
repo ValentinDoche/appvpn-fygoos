@@ -96,6 +96,8 @@ func (c openVPNConf) render(remote netip.AddrPort, proto string) string {
 	line("data-ciphers", strings.Join(ciphers, ":"))
 	option("data-ciphers-fallback", c.fallback)
 	option("auth", c.auth)
+	option("tls-version-min", c.tlsVersion)
+	option("tls-cert-profile", c.tlsProfile)
 	if c.verifyName != "" {
 		line("verify-x509-name", quoteOpenVPN(c.verifyName), c.verifyType)
 	}

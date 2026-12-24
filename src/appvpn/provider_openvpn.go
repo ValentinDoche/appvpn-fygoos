@@ -33,8 +33,8 @@ func (o openVPNFile) Verify(_ context.Context, c Credentials) error {
 	if err != nil {
 		return err
 	}
-	if !conf.needsLogin && c.Username == "" && c.Password == "" {
-		return nil
+	if !conf.needsLogin && (c.Username == "" || c.Password == "") {
+		return nil // half a login is not used either
 	}
 	err = checkLogin(c.Username, c.Password)
 	if errors.Is(err, errLoginMissing) {

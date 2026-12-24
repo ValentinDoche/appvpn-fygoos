@@ -164,8 +164,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{refusedNetwork.of("secret"), ovpn, "invalid_file", `This file uses a mode that App VPN does not support ("secret"). Ask your provider for a standard OpenVPN file.`},
 		{refusedServer.of("push"), ovpn, "invalid_file", `This file is for a server ("push"). Choose the one for a client.`},
 		{refusedValue.of("port"), ovpn, "invalid_file", `The option "port" of this file is not valid. Download it again from your provider.`},
-		{newOpenVPNError(codeInvalidFile, "", missingFile("/x/client.key")), ovpn, "invalid_file", `This file needs "client.key". Choose both files together.`},
-		{newOpenVPNError(codeInvalidFile, "", missingFile("")), ovpn, "invalid_file", "This file needs another file with a certificate or a key. Choose them together."},
+		{newOpenVPNError(codeInvalidFile, "", missingFile("/x/client.key")), ovpn, "invalid_file", `This file needs "client.key". Add it with the .ovpn file.`},
+		{newOpenVPNError(codeInvalidFile, "", missingFile("")), ovpn, "invalid_file", "This file needs another file with a certificate or a key. Add it with the .ovpn file."},
 		{errLoginNeeded, ovpn, "login_needed", "This file needs a username and password."},
 		{errLoginUnusable, ovpn, "bad_credentials", "OpenVPN can't use this username or password. Each has 127 characters at most, on one line."},
 	}
