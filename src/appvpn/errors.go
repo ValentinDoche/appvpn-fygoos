@@ -59,7 +59,7 @@ func errorCode(err error) string {
 		return file.code
 	case errors.Is(err, errLoginNeeded):
 		return codeLoginNeeded
-	case errors.Is(err, errServerCompresses), errors.Is(err, errOwnNetwork): // a silent server too, for the next attempts
+	case errors.Is(err, errServerCompresses), errors.Is(err, errPublicAddress), errors.Is(err, errOwnNetwork): // a silent server too, for the next attempts
 		return ""
 	case errors.Is(err, errPrivateKeyInvalid): // before the class that it wraps
 		return codeInvalidKey
@@ -107,6 +107,8 @@ func userMessage(err error, cfg Config) string {
 		return "The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one."
 	case errors.Is(err, errServerCompresses):
 		return "This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one."
+	case errors.Is(err, errPublicAddress):
+		return "This VPN server gives your NAS a public address, which App VPN refuses. Ask your provider for another file, then replace this one."
 	case errors.Is(err, errLoginMissing) && cfg.asksOpenVPN():
 		return "The username and password of your OpenVPN file are missing. Enter them again in Settings."
 	case errors.Is(err, errLoginMissing):
@@ -115,7 +117,7 @@ func userMessage(err error, cfg Config) string {
 		return "Your " + cfg.providerName() + " private key is missing. Enter it again in Settings."
 	case errors.Is(err, errPrivateKeyInvalid):
 		return "This is not a WireGuard private key. Check it, or create a new one at " + cfg.providerName() + "."
-	case errors.Is(err, errOwnNetwork) && cfg.asksOpenVPN():
+	case errors.Is(err, errOwnNetwork) && cfg.asksFile():
 		return "Your home network uses the same addresses as this VPN. App VPN can't connect from this network."
 	case errors.Is(err, errOwnNetwork):
 		return "Your home network uses the same addresses as " + cfg.providerName() + "'s VPN. App VPN can't connect from this network."

@@ -590,7 +590,8 @@ No code is sent for these: the window shows the sentence as it comes and does no
 | The home network has the address, or the DNS, of the VPN (private key, or username and password) | Your home network uses the same addresses as Surfshark's VPN. App VPN can't connect from this network. | New |
 | OpenVPN: the server compresses | This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one. | New |
 | OpenVPN: the server asks for a code | The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one. | New |
-| OpenVPN: the server gives an address of the home network | Your home network uses the same addresses as this VPN. App VPN can't connect from this network. | New |
+| OpenVPN: the server gives a public address | This VPN server gives your NAS a public address, which App VPN refuses. Ask your provider for another file, then replace this one. | New |
+| OpenVPN or WireGuard file: the home network has the address, or the DNS, of the VPN | Your home network uses the same addresses as this VPN. App VPN can't connect from this network. | New |
 | Save failed | Your change could not be saved. The storage of your NAS may be full. Check it, then try again. | "Something went wrong: save settings: ..." |
 | Not an admin (HTTP 403) | Open App VPN from the FygoOS desktop, as an admin. | |
 | Anything else | Something went wrong. Try again. If it happens again, download the diagnostics in Settings. | "Something went wrong: " and the Go error, "Request failed." |

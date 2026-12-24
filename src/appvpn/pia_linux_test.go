@@ -145,7 +145,7 @@ func TestNetnsPIATakesNoAddressNorDNSOfTheHomeNetwork(t *testing.T) {
 	f.addKey = func(q piaRequest) (int, string) {
 		code, body := accept(q)
 		body = strings.Replace(body, tunnelIP4, address, 1)
-		return code, strings.Replace(body, `["`+piaDNS, `["192.168.1.2","10.0.0.242","`+piaDNS, 1) // twice the NAS
+		return code, strings.Replace(body, `["`+piaDNS, `["192.168.1.2","10.0.0.242","`+tunnelIP4+`","`+piaDNS, 1) // three times the NAS
 	}
 	cfg := oneApp()
 	cfg.Provider, cfg.Token = ProviderPIA, ""

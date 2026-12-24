@@ -586,13 +586,14 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 	s.PrivateKey, s.PeerKey = key.Bytes(), peer
 	s.Endpoint = netip.AddrPortFrom(s.Endpoint.Addr(), got.Port)
 	s.Address = netip.PrefixFrom(addr, addr.BitLen()) // alone: a wider one would route the home network into the tunnel
+	var servers []netip.Addr
 	for _, text := range append(got.DNS, piaDNS) {
-		// The kernel delivers what goes to an address of the NAS to the NAS itself,
-		// whatever the rules: a resolver there would ask by the home connection.
-		if dns, err := netip.ParseAddr(text); err == nil && dns.Is4() && checkHost(dns) == nil && !own.has(dns) {
-			s.DNS = dns
-			return s, nil
+		if dns, err := netip.ParseAddr(text); err == nil {
+			servers = append(servers, dns)
 		}
 	}
-	return fail("its DNS", errOwnNetwork)
+	if s.DNS = own.tunnelDNS(servers, addr); !s.DNS.IsValid() {
+		return fail("its DNS", errOwnNetwork)
+	}
+	return s, nil
 }

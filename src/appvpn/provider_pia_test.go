@@ -486,7 +486,7 @@ func TestPIASkipsTheServersThatGiveNothingUsable(t *testing.T) {
 		}
 	}
 	for answer, want := range map[string]string{`[]`: piaDNS, `["fd00::1","127.0.0.1","x","10.0.0.241"]`: "10.0.0.241",
-		`["192.168.1.2","10.0.0.242","192.168.1.1"]`: "192.168.1.1", `["192.168.1.2"]`: piaDNS} {
+		`["192.168.1.2","10.0.0.242","192.168.1.1"]`: "192.168.1.1", `["10.10.0.5","10.0.0.241"]`: "10.0.0.241", `["192.168.1.2"]`: piaDNS} {
 		f, p := newFakePIA(t)
 		f.addKey = func(piaRequest) (int, string) { return 200, good(`["10.0.0.243","10.0.0.242"]`, answer) }
 		if got := piaTunnels(t, p, Location{})[0].DNS.String(); got != want {

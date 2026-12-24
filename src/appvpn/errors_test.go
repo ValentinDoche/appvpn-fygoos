@@ -215,6 +215,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{fmt.Errorf("%w: %w", errTunnelLost, errServerCompresses), ovpn, "", "This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one."},
 		{errSecondFactor, ovpn, "", "The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one."},
 		{errOwnNetwork, ovpn, "", "Your home network uses the same addresses as this VPN. App VPN can't connect from this network."},
+		{errOwnNetwork, file, "", "Your home network uses the same addresses as this VPN. App VPN can't connect from this network."},
+		{errPublicAddress, ovpn, "", "This VPN server gives your NAS a public address, which App VPN refuses. Ask your provider for another file, then replace this one."},
 		{errNoHandshake, ovpn, "no_handshake", "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."},
 		{errNoHandshake, key, "no_handshake", "The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at Surfshark, then update it."},
 		{ErrUnknownProvider, nord, "bad_request", "This provider is not supported. Choose another one."},

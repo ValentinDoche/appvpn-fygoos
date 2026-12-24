@@ -326,18 +326,16 @@ func (s *surfshark) Tunnels(ctx context.Context, c Credentials, loc Location, fa
 	if err != nil {
 		return nil, fmt.Errorf("Surfshark: the addresses of the NAS cannot be read: %w", err)
 	}
-	// The kernel delivers what goes to an address of the NAS to the NAS itself,
-	// whatever the rules, and its networks are not reached by the tunnel.
+	// The networks of the NAS are not reached by the tunnel.
 	address := netip.MustParseAddr(surfsharkAddress)
 	if own.reach(address) {
 		return nil, fmt.Errorf("Surfshark: %w", errOwnNetwork)
 	}
-	var dns netip.Addr
+	var servers []netip.Addr
 	for _, text := range surfsharkDNS {
-		if a := netip.MustParseAddr(text); !dns.IsValid() && !own.has(a) {
-			dns = a
-		}
+		servers = append(servers, netip.MustParseAddr(text))
 	}
+	dns := own.tunnelDNS(servers, address)
 	if !dns.IsValid() {
 		return nil, fmt.Errorf("Surfshark: its DNS: %w", errOwnNetwork)
 	}

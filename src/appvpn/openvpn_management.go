@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -48,6 +47,7 @@ var (
 	errClientBroken = errors.New("the OpenVPN client cannot work")
 	// errServerCompresses: its packets can't be read, however long we wait.
 	errServerCompresses = clientEnded("the server uses compression")
+	errPublicAddress    = errors.New("the server gave a public address")
 	// errSecondFactor: the server wants a code besides the password.
 	errSecondFactor = errors.New("the server asks for a second factor")
 	// errServerRefusedLogin is not errLoginRefused, which waits an hour: a server
@@ -131,11 +131,14 @@ func newTunnelLink(address netip.Addr, dns []netip.Addr, mtu int, own ownNetwork
 	if own.reach(address) {
 		return tunnelLink{}, fmt.Errorf("%w: %w", errClientEnded, errOwnNetwork)
 	}
-	link := tunnelLink{address: address, dns: netip.MustParseAddr(fallbackDNS), mtu: openVPNMTU}
-	// The kernel delivers what goes to an address of the NAS to the NAS itself,
-	// whatever the rules: a resolver there would ask by the home connection.
-	if i := slices.IndexFunc(dns, func(a netip.Addr) bool { return a.Is4() && checkHost(a) == nil && !own.has(a) }); i >= 0 {
-		link.dns = dns[i]
+	// The address of a server of the internet: the NAS would take for itself all
+	// that every program sends to it.
+	if !address.IsPrivate() && !sharedAddresses.Contains(address) {
+		return tunnelLink{}, fmt.Errorf("%w: %w", errClientEnded, errPublicAddress)
+	}
+	link := tunnelLink{address: address, dns: own.tunnelDNS(append(dns, netip.MustParseAddr(fallbackDNS)), address), mtu: openVPNMTU}
+	if !link.dns.IsValid() {
+		return tunnelLink{}, fmt.Errorf("%w: its DNS: %w", errClientEnded, errOwnNetwork)
 	}
 	if mtu >= minMTU && mtu < openVPNMTU {
 		link.mtu = mtu
