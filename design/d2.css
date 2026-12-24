@@ -46,7 +46,9 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .setcard { padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-m); }
 .setting { display: flex; align-items: center; gap: var(--g-l); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .setting b { display: block; }
-.who { min-width: 0; }
+/* In a narrow window the buttons go to the next line, rather than cut the name or leave the card. */
+.setcard > .line { flex-wrap: wrap; }
+.who { flex: 1 1 160px; min-width: 0; }
 .who b, .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn.copy { min-width: 144px; }
 .about .line { gap: var(--g-l); }
