@@ -96,15 +96,31 @@ const KEY_HELP = {
   surfshark: "Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. " +
     "Surfshark shows it only once. Paste the private key, not the public one."
 };
-const USERNAME_HELP = { pia: "It looks like p1234567, not your email address. Where to find it: the welcome email from Private Internet Access." };
+const USERNAME_HELP = {
+  pia: "It looks like p1234567, not your email address. Where to find it: the welcome email from Private Internet Access.",
+  expressvpn: "Not the ones of your ExpressVPN account. They are on the same page as the file.",
+  cyberghost: "Enter the username and password that CyberGhost gives for this file.",
+  openvpn: "Only if your VPN provider gave you a username and password for this file."
+};
 export function usernameHelp(id) { return own(USERNAME_HELP, id); }
 
 // A file of any provider has a help.
 const FILE_HELP = {
   protonvpn: "Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS.",
-  ipvanish: "IPVanish gives you this file. It stays on your NAS."
+  ipvanish: "IPVanish gives you this file. It stays on your NAS.",
+  expressvpn: "Where to find it: the setup page of ExpressVPN › Advanced setup › Manual configuration. Each file is for one location. It stays on your NAS.",
+  cyberghost: "CyberGhost gives you this file. It stays on your NAS."
 };
 export function fileHelp(id) { return own(FILE_HELP, id, "Your VPN provider gives you this file. It stays on your NAS."); }
+
+// FILES are the kinds of sign-in with a file. word: what it is called. large:
+// when it has more than max bytes, as in Go. body: how it is sent.
+export const FILES = {
+  file: { word: "WireGuard file", type: ".conf", accept: ".conf,text/plain", empty: "Choose a WireGuard file.",
+    max: 32 << 10, large: "This file is too large for a WireGuard file. Choose another one.", body: (conf, confName) => ({ conf, confName }) },
+  file_login: { word: "OpenVPN file", type: ".ovpn", accept: ".ovpn", empty: "Choose an OpenVPN file.",
+    max: 64 << 10, large: "This file is too large for an OpenVPN file. Choose another one.", body: (file, fileName) => ({ file, fileName }) }
+};
 
 // SECRETS are the kinds of sign-in with one secret field, by the name of the
 // field in the request, which is the kind itself.
@@ -123,7 +139,7 @@ export function readSecret(kind, typed) {
 export function badSecret(code) { return code === "bad_credentials" || code === "invalid_key"; }
 
 // The words that depend on what the user signed in with (account.sign). A file
-// has its own, see isFile.
+// alone has its own, see isFile.
 const SIGN_WORDS = {
   token: {
     saved: ({ tokenEnd }) => tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
@@ -141,19 +157,36 @@ const SIGN_WORDS = {
     saved: ({ username }) => username ? "Signed in as " + username : "Username and password missing",
     update: "Update password", deleted: "Your username and password are deleted from the NAS",
     kept: "Your current password is still in use.", checking: "Checking your username and password"
+  },
+  file_login: {
+    // Never "Signed in as": nothing is asked to the provider when it is saved.
+    // A file of the "OpenVPN file" choice may need none.
+    saved: ({ username }, brand) => username ? "Username: " + username : brand ? "Username and password missing" : "",
+    update: "Update password", deleted: "Your file, username and password are deleted from the NAS",
+    kept: "Your current password is still in use.", checking: "Checking your username and password"
   }
 };
 
 // signKind is guessed for a state of 0.5.0, which has no account.sign.
 export function signKind(state) { return state.account?.sign || (state.provider === "wireguard" ? "file" : "token"); }
 
-// isFile: a WireGuard file, whatever the provider. isBrand: the file of a
-// provider that has a name, not of the "WireGuard file" choice.
-export function isFile(state) { return signKind(state) === "file"; }
-export function isBrand(state) { return isFile(state) && state.provider !== "wireguard"; }
+// isFile: a WireGuard or an OpenVPN file, whatever the provider. isBrand: the
+// file of a provider that has a name, not of the choices of a file.
+export function isFile(state) { return Object.hasOwn(FILES, signKind(state)); }
+export function isBrand(state) { return isFile(state) && !isPlainFile(state.provider); }
+export function isPlainFile(id) { return id === "wireguard" || id === "openvpn"; }
 
-// signWords is undefined for a file, and for a kind that this window has no
-// form for: nothing can be updated then.
+// hasLogin: signed in with a username and a password, with a file or not.
+export function hasLogin(state) { return ["login", "file_login"].includes(signKind(state)); }
+
+// fileWord is "WireGuard file" or "OpenVPN file", for a state that isFile.
+export function fileWord(state) { return FILES[signKind(state)].word; }
+
+// protocol is a name to show. A server before OpenVPN does not send it.
+export function protocol(state) { return state.status.protocol || "WireGuard"; }
+
+// signWords is undefined for a file alone, and for a kind that this window has
+// no form for: nothing can be updated then.
 export function signWords(state) {
   const kind = signKind(state);
   return Object.hasOwn(SIGN_WORDS, kind) ? SIGN_WORDS[kind] : undefined;
@@ -338,7 +371,7 @@ function say(state, ui, slim) {
   const cut = (end) => about(state, "has no internet access " + end, "have no internet access " + end, NO_ACCESS);
   if (connecting) {
     const where = chosenPlace(state, ui);
-    const doing = st.reconnecting ? "Reconnecting." : isFile(state) ? "Connecting with your WireGuard file." : where ? `Connecting to ${where}.` : "Connecting.";
+    const doing = st.reconnecting ? "Reconnecting." : isFile(state) ? `Connecting with your ${fileWord(state)}.` : where ? `Connecting to ${where}.` : "Connecting.";
     return { text: doing + " " + cut("until the VPN is connected.") };
   }
   return why.usual ? { text: "The VPN is down. " + cut("until it is back."), action: why.action } : why;
@@ -365,9 +398,9 @@ export function vpnBanner(state, ui, { slim = false } = {}) {
 export const NO_APP = { title: "No app can use the VPN yet",
   text: "Apps with full access to the NAS can't use it. Install another app from the App Center and it will appear here." };
 
-// fileButton chooses a new WireGuard file: see fileChosen in dialog.js.
-export function fileButton(ui) {
-  return `<label class="btn"><input type="file" class="sr" accept=".conf,text/plain" data-action="replace-file" data-key="replace-file"${off(ui)}>Replace file</label>`;
+// fileButton chooses a new file: see fileChosen in dialog.js.
+export function fileButton(state, ui) {
+  return `<label class="btn"><input type="file" class="sr" accept="${FILES[signKind(state)].accept}" data-action="replace-file" data-key="replace-file"${off(ui)}>Replace file</label>`;
 }
 
 // notice. tone: "" (red), warn or info. more: HTML after the text, not

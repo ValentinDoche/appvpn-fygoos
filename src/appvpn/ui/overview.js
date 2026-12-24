@@ -1,7 +1,7 @@
 // Overview: the status banner, then connection, speed, apps and leak test.
 // Every text, and when it may be shown: design/COPY.md, 3.3 to 3.5 and 5.
 import { countryNames } from "./location.js";
-import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, header, icon, isBrand, isFile, off, place, providerName, since, vpnBanner } from "./parts.js";
+import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, fileWord, header, icon, isBrand, isFile, off, place, protocol, providerName, signKind, since, vpnBanner } from "./parts.js";
 
 const isOn = (state) => state.status.state === "connected";
 const isConnecting = (state) => state.status.state === "connecting";
@@ -91,7 +91,7 @@ function verdict(state, ui, leak) {
         action: `<button type="button" class="btn" data-action="blockipv6" data-key="blockipv6"${off(ui)}>Block IPv6</button>` };
     }
     return { icon: "question", title: "Test not conclusive", text: "No leak was seen, but App VPN could not confirm every result. " +
-      (isFile(state) ? "This can happen each time with a WireGuard file that uses a public DNS server." : "Run the test again.") };
+      (isFile(state) ? `This can happen each time with ${signKind(state) === "file" ? "a" : "an"} ${fileWord(state)} that uses a public DNS server.` : "Run the test again.") };
   }
   const { homeIP, dnsLeak } = leak, ipv6 = leak.ipv6 && state.ipv6Blocked;
   const title = homeIP && dnsLeak && !ipv6 ? "IP address and DNS leak found"
@@ -124,7 +124,7 @@ function leakCard(state, ui) {
 
 // provider is the end of the header, under the title in a narrow window.
 function provider(state) {
-  return `<span class="muted provider">${esc(providerName(state))}${isFile(state) && !isBrand(state) ? "" : " · WireGuard"}</span>`;
+  return `<span class="muted provider">${esc(providerName(state))}${isFile(state) && !isBrand(state) ? "" : esc(" · " + protocol(state))}</span>`;
 }
 
 export const overview = {
