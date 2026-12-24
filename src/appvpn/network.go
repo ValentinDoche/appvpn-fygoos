@@ -18,6 +18,11 @@ type network interface {
 	removeRules() error
 	// ruleUIDs returns the users that the rules in place send to the tunnel.
 	ruleUIDs() ([]int, error)
+	// blockInPlace reports whether the rules in place hold these users, by the
+	// routing and by the firewall.
+	blockInPlace(uids []int) (bool, error)
+	// raiseJumps puts our jumps above the rules of other programs, without a gap.
+	raiseJumps() error
 	// tunnelUp replaces the tunnel, without the routes that lead the apps to it.
 	tunnelUp(TunnelConfig) error
 	// routeTunnel leads the apps' tables to the tunnel, whose server answered.
@@ -52,6 +57,9 @@ func newKernel() *kernel { return &kernel{openVPN: newOpenVPNRunner()} }
 func (*kernel) apply(fr firewallRules) error { return applyRules(fr) }
 func (*kernel) ruleUIDs() ([]int, error)     { return currentRuleUIDs() }
 func (*kernel) tunnelRouted() (bool, error)  { return tunnelRouted() }
+
+func (*kernel) blockInPlace(uids []int) (bool, error) { return blockInPlace(uids) }
+func (*kernel) raiseJumps() error                     { return raiseJumps() }
 
 func (k *kernel) removeRules() error {
 	k.stopClient()

@@ -290,7 +290,9 @@ func (l lab) route6(when string, uid int, addr string, want bool) {
 	}
 }
 
-func newLab(t *testing.T) lab {
+// needNamespace stops a test that would change the network of the machine.
+func needNamespace(t *testing.T) {
+	t.Helper()
 	if os.Getenv("APPVPN_NETNS") == "" {
 		t.Skip("needs root in an empty network namespace, see the top of this file")
 	}
@@ -303,6 +305,11 @@ func newLab(t *testing.T) lab {
 			}
 		}
 	}
+}
+
+func newLab(t *testing.T) lab {
+	t.Helper()
+	needNamespace(t)
 	l := lab{t: t}
 	// The kernel must not give the traffic, which takes a new port for each
 	// connection, one that a test uses here later. Of this namespace only.

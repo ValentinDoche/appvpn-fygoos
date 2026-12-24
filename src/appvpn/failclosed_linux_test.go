@@ -132,8 +132,8 @@ func TestAStartReplacesTheRulesThenRemovesTheOldTunnelThenConnects(t *testing.T)
 		fail error
 		want []string
 	}{
-		"signed in":            {oneApp(), nil, append([]string{blocked, "tunnel down"}, connects...)},
-		"rules that fail once": {oneApp(), errors.New("locked"), append([]string{blocked, "tunnel down", blocked}, connects...)},
+		"signed in":            {oneApp(), nil, append([]string{blocked, "jumps first", "tunnel down"}, connects...)},
+		"rules that fail once": {oneApp(), errors.New("locked"), append([]string{blocked, "jumps first", "tunnel down", blocked}, connects...)},
 		"signed out":           {signedOut, nil, []string{"remove rules", "tunnel down"}},
 	} {
 		synctest.Test(t, func(t *testing.T) {

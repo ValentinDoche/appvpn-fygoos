@@ -52,6 +52,10 @@ func (f *fakeNetwork) apply(fr firewallRules) error {
 }
 func (f *fakeNetwork) removeRules() error       { return f.record("remove rules") }
 func (f *fakeNetwork) ruleUIDs() ([]int, error) { return f.uids, nil }
+func (f *fakeNetwork) blockInPlace(uids []int) (bool, error) {
+	return !slices.ContainsFunc(uids, func(uid int) bool { return !slices.Contains(f.uids, uid) }), nil
+}
+func (f *fakeNetwork) raiseJumps() error { return f.record("jumps first") }
 func (f *fakeNetwork) tunnelDown() {
 	f.record("tunnel down")
 	f.change(func() { f.state, f.routed = tunnelState{}, false })
