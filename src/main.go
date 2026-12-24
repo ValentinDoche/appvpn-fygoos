@@ -27,12 +27,18 @@ func main() {
 	apps := flag.String("apps", "/var/apps", "installed FygoOS apps")
 	name := flag.String("appname", "appvpn", "our own appname, left out of the app list")
 	socketUIDs := flag.String("socket-uids", "", "UIDs allowed to use the API through the socket, besides root (e.g. 123,456)")
-	cleanup := flag.Bool("cleanup", false, "remove the tunnel and all network rules, kill switch included, then exit")
+	cleanup := flag.Bool("cleanup", false, "remove the tunnel, all network rules, kill switch included, and the file of -boot-block, then exit")
 	down := flag.Bool("down", false, "take the tunnel down after a crash, as a normal stop does (the kill switch keeps blocking), then exit")
 	boot := flag.String("boot", "", "block the apps of this file, written by -boot-block, before the network and App VPN start, then exit")
 	bootBlock := flag.String("boot-block", "", "file to keep up to date for -boot (empty: none)")
 	probe := flag.Bool("probe", false, "print what the internet sees from this user (JSON), then exit")
 	flag.Parse()
+	flag.Visit(func(f *flag.Flag) {
+		// Not the server, which would be started without its settings.
+		if f.Name == "boot" && *boot == "" {
+			log.Fatal("-boot: which file?")
+		}
+	})
 	if err := appvpn.PrepareProcess(); err != nil {
 		log.Printf("process: %v", err)
 	}
@@ -49,7 +55,7 @@ func main() {
 		}
 		return
 	case *cleanup:
-		if err := appvpn.Cleanup(); err != nil {
+		if err := appvpn.Cleanup(*bootBlock); err != nil {
 			log.Fatal(err)
 		}
 		return

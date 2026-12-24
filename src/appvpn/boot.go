@@ -66,6 +66,17 @@ func applyAtBoot(n network, b bootBlock) error {
 	return err
 }
 
+// Cleanup removes the tunnel, the routing rules and the firewall chains, and the
+// file of the boot block ("" for none), which would block the apps again at the
+// next start of the NAS.
+func Cleanup(bootBlockFile string) error {
+	err := newKernel().removeRules()
+	if bootBlockFile != "" {
+		err = errors.Join(err, bootBlock{}.save(bootBlockFile))
+	}
+	return err
+}
+
 // What the diagnostics say of the block, when App VPN started.
 const (
 	bootNotExpected = "not expected"
@@ -78,9 +89,9 @@ const (
 type bootState struct {
 	atStart string // one of the above, "" before Start
 	saveErr error  // the file could not be brought up to date: tick tries again
-	// lost are the users to block though the settings are lost: the file has them,
-	// and the rules were not in place.
-	lost []int
+	// restore: the settings are lost and the block was not in place. The rules of
+	// lostUIDsLocked are to be applied.
+	restore bool
 }
 
 // checkBootBlockLocked looks for the block of the start, before the rules change,

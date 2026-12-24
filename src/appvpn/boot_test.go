@@ -107,6 +107,8 @@ func TestTheBlockIsInPlaceOnlyWithItsUsersAndBothFirewalls(t *testing.T) {
 		ip, iptables, ip6tables string
 		want, failed            bool
 	}{
+		"kill switch off":   {uid: 21001, ip: rules, iptables: `case "$*" in *" -C APPVPN_KILL -m owner --uid-owner 21001 -j REJECT"*) exit 1;; esac`},
+		"no chain at all":   {uid: 21001, ip: rules, iptables: `case "$*" in *" -S "*) exit 1;; esac; exit 2`},
 		"all there":         {uid: 21001, ip: rules, want: true},
 		"another user":      {uid: 21002, ip: rules},
 		"no rule":           {uid: 21001},
@@ -209,6 +211,115 @@ func TestABootBlockThatCannotBeSavedIsTriedAgainAndDoesNotUndoTheChange(t *testi
 	if got := m.boot.text(m.opts.BootBlock); !strings.HasPrefix(got, "file present;") {
 		t.Errorf("diagnostics: %q", got)
 	}
+}
+
+func TestTheBootBlockFollowsAnAppWhoseNewUserCannotBeSavedInTheSettings(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.opts.BootBlock = blockFile(t, 21009) // the user before
+	m.cfg.AppUIDs = map[string]int{"mine": 21001, "removed": 21009}
+	m.opts.StateDir = filepath.Join(t.TempDir(), "missing")
+	m.resolveAppsLocked()
+	expectBlockFile(t, "settings that can't be saved", m.opts.BootBlock, 21001)
+}
+
+func TestSettingsThatAreGoneAreNotTakenForAUserWhoNeverSignedIn(t *testing.T) {
+	damaged := blockFile(t, 21001)
+	if err := os.WriteFile(damaged, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	signedOut := oneApp().withoutCredentials()
+	for name, c := range map[string]struct {
+		saved *Config
+		block string
+		lost  bool
+	}{
+		"settings gone":                   {nil, blockFile(t, 21001), true},
+		"gone, the block is damaged":      {nil, damaged, true},
+		"first install":                   {nil, filepath.Join(t.TempDir(), "block.json"), false},
+		"no boot block":                   {nil, "", false},
+		"signed out, an old block stayed": {&signedOut, blockFile(t, 21001), false},
+	} {
+		dir := t.TempDir()
+		if c.saved != nil {
+			if err := c.saved.save(dir); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m, err := New(Options{StateDir: dir, AppsDir: t.TempDir(), AppName: "appvpn", BootBlock: c.block})
+		if m.lost != c.lost || errors.Is(err, ErrConfigUnreadable) != c.lost {
+			t.Errorf("%s: lost %v, err %v", name, m.lost, err)
+		}
+		net := withFakes(t, m)
+		net.uids = []int{21001}
+		m.Start(context.Background())
+		m.Stop()
+		if removed := slices.Contains(net.take(), "remove rules"); removed == c.lost {
+			t.Errorf("%s: rules removed %v", name, removed)
+		}
+		if _, err := os.Stat(c.block); (err == nil) != c.lost {
+			t.Errorf("%s: block file: %v", name, err)
+		}
+	}
+}
+
+func TestASignOutThenARestartIsNotTakenForLostSettings(t *testing.T) {
+	m, _ := fakeManager(t, oneApp())
+	m.opts.BootBlock = blockFile(t, 21001)
+	if err := m.SignOut(); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := New(m.opts); err != nil || m.lost {
+		t.Errorf("lost %v, err %v", m.lost, err)
+	}
+}
+
+func TestTheUsersOfTheRulesAndOfTheBootBlockStayBlockedWhenTheSettingsAreLost(t *testing.T) {
+	m, net := lostManager(t, 21002)
+	m.Start(context.Background())
+	m.Stop()
+	expectCalls(t, "start", net.take(), "apply [21001 21002] kill switch true tunnel false", "jumps first", "tunnel down")
+
+	// Not known: nothing is applied, which would remove the rules of the others.
+	m, net = lostManager(t, 21002)
+	net.uidsErr = errors.New("locked")
+	m.Start(context.Background())
+	m.Stop()
+	expectCalls(t, "start, rules unreadable", net.take(), "jumps first", "tunnel down")
+	net.uidsErr = nil
+	m.tick(time.Now(), false)
+	expectCalls(t, "next sample", net.take(), "apply [21001 21002] kill switch true tunnel false")
+}
+
+func TestTheTemporaryFilesOfTheBootBlockAreRemovedAtTheStart(t *testing.T) {
+	path := blockFile(t, 21001)
+	dir := filepath.Dir(path)
+	for _, name := range []string{"block.json.12345", "appvpn"} {
+		writeState(t, dir, name, "")
+	}
+	if _, err := New(Options{StateDir: t.TempDir(), AppsDir: t.TempDir(), BootBlock: path}); !errors.Is(err, ErrConfigUnreadable) {
+		t.Fatal(err)
+	}
+	var left []string
+	entries, err := os.ReadDir(dir)
+	for _, e := range entries {
+		left = append(left, e.Name())
+	}
+	if err != nil || !slices.Equal(left, []string{"appvpn", "block.json"}) {
+		t.Errorf("left %v, err %v", left, err)
+	}
+}
+
+func TestACleanupRemovesTheBootBlockToo(t *testing.T) {
+	fakeCommands(t, map[string]string{"ip": "", "iptables": "exit 1", "ip6tables": "exit 1"})
+	path := blockFile(t, 21001)
+	if err := Cleanup(""); err != nil {
+		t.Fatal(err)
+	}
+	expectBlockFile(t, "without the file", path, 21001)
+	if err := Cleanup(path); err != nil {
+		t.Fatal(err)
+	}
+	expectBlockFile(t, "with the file", path)
 }
 
 func TestOurJumpsAreRaisedAgainUntilItWorks(t *testing.T) {

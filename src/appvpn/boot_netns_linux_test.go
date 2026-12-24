@@ -1,9 +1,11 @@
 package appvpn
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -24,7 +26,7 @@ func bootLab(t *testing.T, block bool) (*daemon, leakWatch) {
 	early := lab{t: t}
 	early.sh("ip link set lo down")
 	d := early.daemon(os.Getenv("PATH"), oneApp())
-	t.Cleanup(func() { Cleanup() }) // also when the lab can't be built
+	t.Cleanup(func() { Cleanup("") }) // also when the lab can't be built
 	if block {
 		if err := d.command("-boot", path).Run(); err != nil {
 			t.Fatalf("-boot: %v", err)
@@ -102,6 +104,32 @@ func TestNetnsBootWithoutTheBlockLetsTheAppsOut(t *testing.T) {
 	}
 }
 
+func TestNetnsBootTheBlockIsInPlaceOnlyWithTheKillSwitch(t *testing.T) {
+	l := newLab(t)
+	expect := func(when string, want bool) {
+		t.Helper()
+		if got, err := blockInPlace([]int{appUID}); got != want || err != nil {
+			t.Errorf("%s: %v, err %v", when, got, err)
+		}
+	}
+	expect("no rule", false)
+	l.apply(false, "", appUID)
+	expect("kill switch off", false)
+	l.apply(true, "", otherUID)
+	expect("another user", false)
+	l.apply(true, "", appUID, otherUID)
+	expect("kill switch on", true)
+	if err := removeFirewall(); err != nil {
+		t.Fatal(err)
+	}
+	expect("routing alone", false)
+	l.apply(true, "", appUID)
+	if err := errors.Join(removeRouting(), removeRouting6()); err != nil {
+		t.Fatal(err)
+	}
+	expect("firewall alone", false)
+}
+
 func TestNetnsBootTheRulesOfOtherProgramsEndUpBelowOursOnceAppVPNStarts(t *testing.T) {
 	d, w := bootLab(t, true)
 	const accept = "OUTPUT -m owner --uid-owner 21001 -j ACCEPT"
@@ -111,16 +139,22 @@ func TestNetnsBootTheRulesOfOtherProgramsEndUpBelowOursOnceAppVPNStarts(t *testi
 		d.sh("for t in filter mangle nat; do iptables -w 5 -t $t -D " + accept + "; done; ip6tables -w 5 -D " + accept +
 			"; iptables -w 5 -D FORWARD -j ACCEPT; iptables -w 5 -t mangle -D POSTROUTING -j ACCEPT")
 	})
-	// The routing still holds, but for the sockets bound to the home interface.
-	open := w.during(func() { time.Sleep(time.Second) })
-	t.Logf("before App VPN: %s", open)
-	if open.of("app bound ") <= fewLeaks {
-		t.Error("the rules of the other program open nothing: this proves nothing")
+	// Without the routing, which these rules do not change: the firewall alone.
+	noRouting := func() {
+		if err := errors.Join(removeRouting(), removeRouting6()); err != nil {
+			t.Fatal(err)
+		}
 	}
+	noRouting()
+	w.expectEvery("before App VPN", w.during(func() { time.Sleep(time.Second) }))
+	// The connections opened meanwhile end soon, not in minutes.
+	d.sh("echo 1 > /proc/sys/net/ipv4/tcp_orphan_retries")
 	d.start()
 	d.connected()
 	time.Sleep(tailTime)
 	w.expectNone("App VPN started", w.during(func() { time.Sleep(time.Second) }))
+	d.signal(syscall.SIGTERM)
+	w.expectNone("App VPN stopped, firewall alone", w.during(noRouting))
 	for _, listing := range []string{"iptables -w 5 -S OUTPUT", "iptables -w 5 -S FORWARD", "iptables -w 5 -t mangle -S OUTPUT",
 		"iptables -w 5 -t mangle -S POSTROUTING", "iptables -w 5 -t nat -S OUTPUT", "ip6tables -w 5 -S OUTPUT"} {
 		_, rules, _ := strings.Cut(d.sh(listing), "\n") // after the policy

@@ -61,6 +61,19 @@ func readBootBlock(path string) (bootBlock, error) {
 	return b, nil
 }
 
+// errSettingsGone: App VPN had apps to block, and has no settings at all any more.
+var errSettingsGone = fmt.Errorf("%w: they are gone, but there are apps to block", ErrConfigUnreadable)
+
+// checkGone tells settings that are gone from a user who never signed in: only a
+// sign-in makes the file at path, and a sign-out removes it. One that can't be read
+// counts too: it was written for someone.
+func checkGone(path string) error {
+	if b, err := readBootBlock(path); err != nil || len(b.UIDs) > 0 {
+		return errSettingsGone
+	}
+	return nil
+}
+
 // save writes the file, or removes it when there is nobody to block. A file that
 // is already right is not written again.
 func (b bootBlock) save(path string) error {

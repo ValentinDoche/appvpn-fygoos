@@ -131,8 +131,15 @@ func New(opts Options) (*Manager, error) {
 		status:    Status{State: StateDisconnected},
 	}
 	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
-	removeStaleTemps(opts.StateDir)
+	removeStaleTemps(opts.StateDir, configFile)
+	none := hasNoConfig(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
+	if opts.BootBlock != "" {
+		removeStaleTemps(filepath.Dir(opts.BootBlock), filepath.Base(opts.BootBlock))
+		if err == nil && none {
+			err = checkGone(opts.BootBlock)
+		}
+	}
 	m.cfg = cfg
 	if err != nil {
 		m.lost = true
@@ -162,7 +169,7 @@ func (m *Manager) Start(ctx context.Context) {
 		log.Print("the network rules of the previous run, if any, stay in place")
 		if len(atBoot.UIDs) > 0 {
 			if m.boot.atStart != bootInPlace {
-				m.boot.lost = atBoot.UIDs
+				m.boot.restore = true
 				m.applyRulesLocked()
 			}
 			m.raiseJumpsLocked()
@@ -264,14 +271,18 @@ func missingApp(name string, uid int) App {
 // or removes them all when signed out; with mu held. The tunnel may be down:
 // the kill switch then blocks. On failure tick tries again.
 func (m *Manager) applyRulesLocked() error {
-	if m.lost && len(m.boot.lost) == 0 {
+	if m.lost && !m.boot.restore {
 		return nil // the rules in place are not known
 	}
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
 	var err error
 	if m.lost {
-		err = m.net.apply(bootBlock{UIDs: m.boot.lost}.rules())
+		// All of them at once: the rules of a user left out would be removed.
+		var uids []int
+		if uids, err = m.lostUIDsLocked(); err == nil {
+			err = m.net.apply(bootBlock{UIDs: uids}.rules())
+		}
 	} else if m.cfg.signedIn() {
 		m.uids = m.cfg.uidList()
 		fr := m.cfg.rules(m.tunnelDNSLocked())

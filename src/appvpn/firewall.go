@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -111,7 +112,8 @@ func raiseJumps() error {
 }
 
 // blockInPlace: the routing sends all these users to our table, and the kill
-// switch is called.
+// switch is called and refuses them. Without the kill switch, the routing and the
+// chains are there too, but the chains refuse nobody.
 func blockInPlace(uids []int) (bool, error) {
 	have, err := currentRuleUIDs()
 	if err != nil {
@@ -124,8 +126,15 @@ func blockInPlace(uids []int) (bool, error) {
 		if c.name != "APPVPN_KILL" && (c.name != "APPVPN_KILL6" || !hasIPv6()) {
 			continue
 		}
-		if found, err := exists(c.cmd, "-t", c.table, "-C", c.parent, "-j", c.name); err != nil || !found {
-			return false, err
+		// First the chain itself: a rule that leads to a missing one is an error.
+		checks := [][]string{{"-S", c.name}, {"-C", c.parent, "-j", c.name}}
+		for _, uid := range uids {
+			checks = append(checks, []string{"-C", c.name, "-m", "owner", "--uid-owner", strconv.Itoa(uid), "-j", "REJECT"})
+		}
+		for _, check := range checks {
+			if found, err := exists(c.cmd, append([]string{"-t", c.table}, check...)...); err != nil || !found {
+				return false, err
+			}
 		}
 	}
 	return true, nil
@@ -265,9 +274,4 @@ func localPrefixes6() ([]string, error) {
 		}
 	}
 	return res, nil
-}
-
-// Cleanup removes the tunnel, the routing rules and the firewall chains.
-func Cleanup() error {
-	return newKernel().removeRules()
 }

@@ -142,7 +142,7 @@ func TestStaleTemporaryFilesAreRemovedButNotTheBackup(t *testing.T) {
 	for _, name := range []string{configFile, configBackup, configFile + ".12345", "server.log"} {
 		writeState(t, dir, name, "{}")
 	}
-	removeStaleTemps(dir)
+	removeStaleTemps(dir, configFile)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)

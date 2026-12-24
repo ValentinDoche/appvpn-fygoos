@@ -19,11 +19,12 @@ import (
 
 // fakeNetwork records the operations in order and touches nothing.
 type fakeNetwork struct {
-	mu    sync.Mutex
-	calls []string
-	fail  error // returned by apply and removeRules
-	uids  []int // users of the rules in place
-	state tunnelState
+	mu      sync.Mutex
+	calls   []string
+	fail    error // returned by apply and removeRules
+	uids    []int // users of the rules in place
+	uidsErr error // these can't be read
+	state   tunnelState
 
 	routed bool // the tables of the apps lead to the tunnel
 	reads  int  // of these routes
@@ -51,9 +52,9 @@ func (f *fakeNetwork) apply(fr firewallRules) error {
 	return f.record("%s", call)
 }
 func (f *fakeNetwork) removeRules() error       { return f.record("remove rules") }
-func (f *fakeNetwork) ruleUIDs() ([]int, error) { return f.uids, nil }
+func (f *fakeNetwork) ruleUIDs() ([]int, error) { return f.uids, f.uidsErr }
 func (f *fakeNetwork) blockInPlace(uids []int) (bool, error) {
-	return !slices.ContainsFunc(uids, func(uid int) bool { return !slices.Contains(f.uids, uid) }), nil
+	return !slices.ContainsFunc(uids, func(uid int) bool { return !slices.Contains(f.uids, uid) }), f.uidsErr
 }
 func (f *fakeNetwork) raiseJumps() error { return f.record("jumps first") }
 func (f *fakeNetwork) tunnelDown() {

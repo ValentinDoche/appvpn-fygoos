@@ -591,7 +591,7 @@ func TestNetnsAnOldOpenVPNClientIsStoppedAtTheStart(t *testing.T) {
 	if n := len(openVPNClients(t)); n != 1 {
 		t.Fatalf("%d clients", n)
 	}
-	if err := Cleanup(); err != nil {
+	if err := Cleanup(""); err != nil {
 		t.Error(err)
 	}
 	within(t, "the old client", time.Second, isDone(old.done))

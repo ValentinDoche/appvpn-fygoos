@@ -333,10 +333,19 @@ func syncDir(dir string) error {
 	return d.Sync()
 }
 
-// removeStaleTemps deletes the temporary files of an interrupted save: they
-// may hold the credentials.
-func removeStaleTemps(dir string) {
-	paths, err := filepath.Glob(filepath.Join(dir, configFile+".*"))
+// hasNoConfig: neither the config nor its backup exists, as before the first
+// sign-in.
+func hasNoConfig(dir string) bool {
+	return !slices.ContainsFunc([]string{configFile, configBackup}, func(name string) bool {
+		_, err := os.Lstat(filepath.Join(dir, name))
+		return !errors.Is(err, fs.ErrNotExist)
+	})
+}
+
+// removeStaleTemps deletes the temporary files that an interrupted writeSynced of
+// dir/name left: those of the config may hold the credentials.
+func removeStaleTemps(dir, name string) {
+	paths, err := filepath.Glob(filepath.Join(dir, name+".*"))
 	if err != nil {
 		log.Printf("settings: %v", err)
 	}

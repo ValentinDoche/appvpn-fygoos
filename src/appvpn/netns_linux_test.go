@@ -327,7 +327,7 @@ func newLab(t *testing.T) lab {
 	l.sh("ip -6 addr add 2001:db8:1::2/64 dev home0 nodad; ip -6 route add default via 2001:db8:1::1")
 	l.provider = l.namespace("tunnel", "setup0")
 	l.sh("ip link del setup0")
-	t.Cleanup(func() { Cleanup(); l.sh("ip link del home0"); l.endClosedConnections() })
+	t.Cleanup(func() { Cleanup(""); l.sh("ip link del home0"); l.endClosedConnections() })
 	return l
 }
 
@@ -459,7 +459,7 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	l.expect("kill switch off, tunnel up", appUID, "udp4", "192.168.1.1:53", "tunnel")
 	l.expect("kill switch off, tunnel up", appUID, "udp4", "127.0.0.53:53", "tunnel")
 
-	if err := Cleanup(); err != nil {
+	if err := Cleanup(""); err != nil {
 		t.Error(err)
 	}
 	if left := stripCounters(l.sh("iptables-save; ip6tables-save; ip rule; ip -6 rule; ip route show table all; ip -6 route show table all")); strings.Contains(left, "APPVPN") || strings.Contains(left, "518") {
