@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
 	"path/filepath"
@@ -68,8 +69,11 @@ type Manager struct {
 	net       network
 	publicIP  func(context.Context) string // of the tunnel, "" when unknown
 	probes    leakProbes
-	leakSlot  chan struct{} // held by the running leak test: one at a time
-	retesting bool          // a leak test waits for the slot: no need for another
+	listeners func() ([]listener, error)  // on the NAS
+	networks  func() (ownNetworks, error) // of the NAS
+	portDial  *net.Dialer                 // to ask for a port
+	leakSlot  chan struct{}               // held by the running leak test: one at a time
+	retesting bool                        // a leak test waits for the slot: no need for another
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -90,8 +94,10 @@ type Manager struct {
 	leaking  bool        // a leak was proven, and no test passed nor was the tunnel replaced since
 	last     *LastTunnel // of this account
 	speed    speedMeter
-	checkErr error // the last check of the tunnel failed
-	gen      int   // connection attempt, to drop stale results
+	open     openPort // in the rules in place
+	qbt      *qbtSync // nil: nothing to give to qBittorrent
+	checkErr error    // the last check of the tunnel failed
+	gen      int      // connection attempt, to drop stale results
 	// cancelAttempt ends the attempt that is running, nil when there is none.
 	// Until then the tunnel is in its hands.
 	cancelAttempt context.CancelFunc
@@ -113,6 +119,9 @@ func New(opts Options) (*Manager, error) {
 		net:       newKernel(),
 		publicIP:  tunnelIP,
 		leakSlot:  make(chan struct{}, 1),
+		listeners: readListeners,
+		networks:  readOwnNetworks,
+		portDial:  portDialer(),
 		status:    Status{State: StateDisconnected},
 	}
 	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
@@ -144,6 +153,7 @@ func (m *Manager) Start(ctx context.Context) {
 		m.netMu.Unlock()
 		log.Print("the network rules of the previous run, if any, stay in place")
 	default:
+		log.Print("signed out: nothing to connect")
 		m.applyRulesLocked()
 		m.tunnelDownLocked()
 	}
@@ -246,9 +256,12 @@ func (m *Manager) applyRulesLocked() error {
 	var err error
 	if m.cfg.signedIn() {
 		m.uids = m.cfg.uidList()
-		err = m.net.apply(m.cfg.rules(m.tunnelDNSLocked()))
+		fr := m.cfg.rules(m.tunnelDNSLocked())
+		m.open = m.openPortLocked()
+		fr.open = m.open
+		err = m.net.apply(fr)
 	} else {
-		m.uids = nil
+		m.uids, m.open = nil, openPort{}
 		err = m.net.removeRules()
 	}
 	switch {
@@ -277,6 +290,7 @@ func (m *Manager) tunnelDNSLocked() netip.Addr {
 
 // tunnelDownLocked removes the tunnel; with mu held.
 func (m *Manager) tunnelDownLocked() {
+	m.tunnel.endPort()
 	m.tunnel = nil
 	m.netMu.Lock()
 	defer m.netMu.Unlock()

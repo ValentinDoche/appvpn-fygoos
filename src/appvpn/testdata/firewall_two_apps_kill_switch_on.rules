@@ -39,7 +39,7 @@
 -A APPVPN_ONLY -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 -A APPVPN_ONLY -j REJECT
 -A APPVPN_IN ! -i appvpn0 -j RETURN
--A APPVPN_IN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+-A APPVPN_IN -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j RETURN
 -A APPVPN_IN -j DROP
 -A APPVPN_FWD -i appvpn0 -j DROP
 -A APPVPN_FWD -o appvpn0 -j REJECT
@@ -60,7 +60,8 @@ COMMIT
 -A APPVPN_SRC -s 10.5.0.2 -j DROP
 -A APPVPN_SRC -m conntrack --ctrepldst 10.5.0.2 -j DROP
 -A APPVPN_DST ! -i appvpn0 -j RETURN
--A APPVPN_DST -d 10.5.0.2 -j RETURN
+-A APPVPN_DST ! -d 10.5.0.2 -j DROP
+-A APPVPN_DST -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j RETURN
 -A APPVPN_DST -j DROP
 COMMIT
 *nat

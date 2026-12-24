@@ -17,7 +17,7 @@ const COUNTRIES = [["FR", "France", ["Paris", "Marseille"]], ["DE", "Germany", [
 
 // As the lists of Private Internet Access and Surfshark: no count, and a mark in the name of a virtual location.
 const UNCOUNTED = [["DZ", "Algeria (virtual)", []], ["FR", "France", ["Paris"]], ["US", "United States", ["Alabama (virtual)", "Chicago"]]]
-  .map(([code, name, cities]) => ({ code, name, servers: 0, cities: cities.map((c) => ({ name: c, servers: 0 })) }));
+  .map(([code, name, cities]) => ({ code, name, servers: 0, ...code === "US" && { noPort: true }, cities: cities.map((c) => ({ name: c, servers: 0, ...code === "US" && { noPort: true } })) }));
 
 let current = "connected", fail = "";
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));

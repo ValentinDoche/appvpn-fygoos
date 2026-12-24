@@ -80,6 +80,8 @@ type View struct {
 	// RulesFailed: the network rules could not be applied (the protection may be
 	// incomplete) or, signed out, removed (apps may stay blocked).
 	RulesFailed bool `json:"rulesFailed"`
+	// PortForward, only while signed in with a provider that can forward a port.
+	PortForward *PortView `json:"portForward,omitempty"`
 }
 
 // View returns the current state.
@@ -101,6 +103,7 @@ func (m *Manager) View() View {
 	} else {
 		v.Providers = providerChoices(m.providers)
 	}
+	v.PortForward = m.portViewLocked()
 	facts := m.protectionLocked()
 	v.Protection = facts.overall()
 	if v.RulesFailed && v.Status.Code == "" { // else the flag alone says it
@@ -125,6 +128,14 @@ func (m *Manager) View() View {
 	}
 	for i := range v.Apps {
 		v.Apps[i].Protection = facts.app(v.Apps[i])
+	}
+	if use := m.portUseShownLocked(); v.PortForward != nil && v.PortForward.State == portActive && use.uid != 0 {
+		for _, a := range v.Apps {
+			if a.UID == use.uid && (a.Selected || a.Recovered) {
+				v.PortForward.App = a.Title
+				break
+			}
+		}
 	}
 	// Protected apps first, Docker apps (not supported) last.
 	rank := func(a AppView) int {

@@ -169,6 +169,9 @@ func (c Credentials) of(sign signKind) Credentials {
 type Location struct {
 	Country string
 	City    string
+	// ForwardsPort: without a country, only the servers that can forward a port;
+	// in a country, these first.
+	ForwardsPort bool
 }
 
 // TunnelConfig is everything needed to bring a tunnel up.
@@ -185,6 +188,9 @@ type TunnelConfig struct {
 	SharedName                        bool // several servers are called Server, see id
 	// ID replaces the name in id, for servers that share both name and address.
 	ID string
+	// PortVia is the address that is asked for a port, through the tunnel. Invalid:
+	// this server forwards none.
+	PortVia netip.Addr
 }
 
 // id tells a server that failed from the others: its name, or its address when
@@ -205,11 +211,13 @@ type Country struct {
 	Name    string `json:"name"`
 	Servers int    `json:"servers"`
 	Cities  []City `json:"cities"`
+	NoPort  bool   `json:"noPort,omitempty"` // no server there forwards a port
 }
 
 type City struct {
 	Name    string `json:"name"`
 	Servers int    `json:"servers"`
+	NoPort  bool   `json:"noPort,omitempty"`
 }
 
 // sortedCountries sorts the countries and their cities by name.
@@ -233,6 +241,31 @@ type Provider interface {
 	// Countries lists the locations; nil when the provider has no choice.
 	Countries(ctx context.Context) ([]Country, error)
 }
+
+// portClaim is what a provider gave to get the same port again. Secrets, sent
+// back exactly as they were received.
+type portClaim struct{ Payload, Signature string }
+
+// forwardedPort is a port that the provider sends to this tunnel.
+type forwardedPort struct {
+	Port  uint16
+	Renew time.Duration // to ask again after this
+}
+
+// portForwarder is a Provider that can forward a port of its servers.
+type portForwarder interface {
+	Provider
+	// forwardPort asks for the port of this claim, or for a new one when it is
+	// empty or refused. It returns the claim to keep, with an error too. dialer
+	// opens sockets that only leave by the tunnel. usable tells whether the NAS can
+	// use a new port.
+	forwardPort(ctx context.Context, c Credentials, tc TunnelConfig, claim portClaim, dialer *net.Dialer, usable func(uint16) bool) (forwardedPort, portClaim, error)
+}
+
+var (
+	errPortRefused  = errors.New("the provider refused to give a port")
+	errPortUnusable = errors.New("no port that the NAS can use")
+)
 
 // maxCandidates is how many servers one connection attempt may try.
 const maxCandidates = 3

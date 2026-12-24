@@ -1,0 +1,116 @@
+{
+  "version": "0.6.0-1",
+  "signedIn": true,
+  "account": {
+    "provider": "pia",
+    "sign": "login",
+    "username": "p1234567"
+  },
+  "protection": "protected",
+  "last": {
+    "server": "paris406",
+    "country": "France"
+  },
+  "provider": "pia",
+  "providerName": "Private Internet Access",
+  "status": {
+    "state": "connected",
+    "reconnecting": false,
+    "protocol": "WireGuard",
+    "server": "paris406",
+    "country": "France",
+    "dns": "10.0.0.243",
+    "publicIP": "198.51.100.24",
+    "since": "2026-12-23T14:00:00Z",
+    "handshake": "2026-12-23T14:19:00Z"
+  },
+  "country": "FR",
+  "city": "",
+  "killSwitch": true,
+  "blockIPv6": true,
+  "ipv6Blocked": true,
+  "apps": [
+    {
+      "name": "prowlarr",
+      "title": "Prowlarr",
+      "user": "prowlarr",
+      "running": true,
+      "docker": false,
+      "selected": true,
+      "protection": "protected"
+    },
+    {
+      "name": "qbittorrent-nox",
+      "title": "qBittorrent",
+      "user": "qbittorrent-nox",
+      "running": true,
+      "docker": false,
+      "selected": true,
+      "protection": "protected"
+    },
+    {
+      "name": "sonarr",
+      "title": "Sonarr",
+      "user": "sonarr",
+      "running": false,
+      "docker": false,
+      "selected": true,
+      "protection": "stopped"
+    },
+    {
+      "name": "jellyfin",
+      "title": "Jellyfin",
+      "user": "jellyfin",
+      "running": true,
+      "docker": false,
+      "selected": false,
+      "protection": "off"
+    },
+    {
+      "name": "homeassistant",
+      "title": "Home Assistant",
+      "user": "homeassistant",
+      "running": true,
+      "docker": true,
+      "selected": false,
+      "protection": "unsupported"
+    }
+  ],
+  "speed": [
+    [
+      0,
+      0
+    ],
+    [
+      5200000,
+      310000
+    ],
+    [
+      11800000,
+      640000
+    ],
+    [
+      9400000,
+      520000
+    ],
+    [
+      12100000,
+      700000
+    ]
+  ],
+  "totalDown": 84000000000,
+  "totalUp": 2100000000,
+  "leak": null,
+  "leakRunning": true,
+  "rulesFailed": false,
+  "portForward": {
+    "on": true,
+    "state": "active",
+    "port": 47047,
+    "qbittorrent": {
+      "on": true,
+      "address": "127.0.0.1:8080",
+      "state": "setting"
+    }
+  }
+}

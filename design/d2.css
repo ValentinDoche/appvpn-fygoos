@@ -80,6 +80,20 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 /* Quiet, for "Sign out" on the page. */
 .btn.danger-text { color: var(--bad); }
 
+/* One switch of Port forwarding, with what it says under it. */
+.part { display: flex; flex-direction: column; gap: var(--g-m); }
+.part + .part { padding-top: 12px; border-top: 1px solid var(--line); }
+.part .setting { padding-bottom: 0; border-bottom: 0; }
+/* A sentence, then its link: beside it, or under it in a narrow card. */
+.says { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--g-s); font-size: var(--f-s); color: var(--muted); }
+.says p { flex: 1 1 160px; overflow-wrap: anywhere; }
+.says svg { margin-top: 1px; }
+.says.ok { color: var(--ok); }
+.says.warn { color: var(--warn); }
+.says .link { min-height: 19px; }
+/* The address and Save stay on one line down to 360. */
+.setcard .qbt .line > .input { flex-basis: 120px; }
+
 /* Dialog */
 .backdrop { display: flex; width: 100%; height: 100%; }
 .overlay { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); }

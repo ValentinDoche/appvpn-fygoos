@@ -13,8 +13,9 @@ import (
 //     are let out.
 //   - APPVPN_ONLY, APPVPN_FWD: the tunnel is reserved to the selected apps
 //     (and to App VPN's own IP check, marked probeMark).
-//   - APPVPN_IN: from the tunnel, only the answers to the apps come in (and
-//     APPVPN_FWD forwards nothing). RETURN: the NAS's own firewall still applies.
+//   - APPVPN_IN: from the tunnel, only the answers to the apps come in, and what
+//     is for the forwarded port while it is open (and APPVPN_FWD forwards
+//     nothing). RETURN: the NAS's own firewall still applies.
 //   - APPVPN_MARK, APPVPN_DNS: the apps' DNS goes to the provider's resolver,
 //     including what they send to a local stub (127.0.0.53, dnsmasq), which
 //     would ask over the home connection.
@@ -25,10 +26,12 @@ import (
 //     whoever sends it, even without the kill switch. The kernel answers for
 //     the closed connections of an app (TCP resets, ICMP errors) as no user:
 //     only the address tells that they are the app's.
-//   - APPVPN_DST: what enters by the tunnel is addressed to it, or dropped. It is
-//     looked at before the source NAT is undone: after it, an answer to an app and
-//     a packet that the VPN server forges for a connection between the NAS and the
-//     home network look the same, and both are of a known connection.
+//   - APPVPN_DST: what enters by the tunnel is addressed to it, and is an answer
+//     or for the forwarded port, or it is dropped. This comes before any other
+//     rule can accept it, and before the source NAT is undone: after it, an answer
+//     to an app and a packet that the VPN server forges for a connection between
+//     the NAS and the home network look the same, and both are of a known
+//     connection. APPVPN_IN says the same once more, after the NAT.
 //   - APPVPN_NAT: source NAT on the tunnel.
 //   - APPVPN_KILL6: IPv6 block, local prefixes allowed. Always on with the
 //     kill switch: the tunnel is IPv4 only.
@@ -70,6 +73,7 @@ type firewallRules struct {
 	dns        netip.Addr // the provider's resolver; invalid: tunnel down
 	killSwitch bool
 	blockIPv6  bool
+	open       openPort // the forwarded port
 
 	// Set by applyRules and applyFirewall.
 	address       netip.Addr // the tunnel's address; invalid: no tunnel
@@ -79,6 +83,37 @@ type firewallRules struct {
 	encryptedMark string     // mark of the tunnel's own packets
 	prefixes6     []string   // the home network's global IPv6 prefixes
 }
+
+// openPort is the port that enters by the tunnel. The zero value: none.
+type openPort struct {
+	port     uint16
+	tcp, udp bool // a chosen app listens on it
+}
+
+func (o openPort) isOpen(proto string) bool {
+	return o.port != 0 && (proto == "tcp" && o.tcp || proto == "udp" && o.udp)
+}
+
+// incoming are the matches of the packets that may enter by the tunnel for the
+// forwarded port, as long as the tunnel's address is ours alone. They follow the
+// port that the connection was opened to: one opened by an earlier port ends, and
+// the ICMP errors about a connection (path MTU) come in.
+func (fr firewallRules) incoming() []string {
+	if !fr.address.IsValid() || !fr.source.IsValid() {
+		return nil
+	}
+	var res []string
+	for _, proto := range protocols {
+		if fr.open.isOpen(proto) {
+			res = append(res, fmt.Sprintf("-d %s -m conntrack --ctstate NEW,ESTABLISHED,RELATED --ctdir ORIGINAL --ctproto %s --ctorigdstport %d",
+				fr.address, proto, fr.open.port))
+		}
+	}
+	return res
+}
+
+// answers matches what comes back for a connection that the NAS opened.
+const answers = "-m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY"
 
 // chainsOf returns the chains of cmd, "iptables" or "ip6tables".
 func chainsOf(cmd string) []firewallChain {
@@ -146,7 +181,17 @@ func (fr firewallRules) chainRules() map[string][]string {
 	add("APPVPN_ONLY", "! -o %s -j RETURN", fr.tunnel)
 	add("APPVPN_ONLY", "-m mark --mark %s -j RETURN", probeMarkStr)
 	add("APPVPN_IN", "! -i %s -j RETURN", fr.tunnel)
-	add("APPVPN_IN", "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN")
+	add("APPVPN_IN", "%s -j RETURN", answers)
+	if in := fr.incoming(); len(in) > 0 {
+		// The match below knows the port that was asked: another program's NAT may
+		// lead it to another one.
+		for _, proto := range protocols {
+			add("APPVPN_IN", "-p %s ! --dport %d -j DROP", proto, fr.open.port)
+		}
+		for _, match := range in {
+			add("APPVPN_IN", "%s -j RETURN", match)
+		}
+	}
 	add("APPVPN_IN", "-j DROP")
 	add("APPVPN_FWD", "-i %s -j DROP", fr.tunnel)
 	add("APPVPN_FWD", "-o %s -j REJECT", fr.tunnel)
@@ -163,7 +208,19 @@ func (fr firewallRules) chainRules() map[string][]string {
 
 	if fr.address.IsValid() {
 		add("APPVPN_DST", "! -i %s -j RETURN", fr.tunnel)
-		add("APPVPN_DST", "-d %s -j RETURN", fr.address)
+		add("APPVPN_DST", "! -d %s -j DROP", fr.address)
+		add("APPVPN_DST", "%s -j RETURN", answers)
+		if in := fr.incoming(); len(in) > 0 {
+			// An app would answer these on the home network. After the answers: a
+			// provider's resolver has such an address.
+			for _, n := range localNetworks {
+				add("APPVPN_DST", "-s %s -j DROP", n)
+			}
+			add("APPVPN_DST", "-p tcp -m conntrack --ctstate NEW ! --syn -j DROP")
+			for _, match := range in {
+				add("APPVPN_DST", "%s -j RETURN", match)
+			}
+		}
 		add("APPVPN_DST", "-j DROP")
 	}
 

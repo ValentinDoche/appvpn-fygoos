@@ -182,6 +182,7 @@ dt { color: var(--muted); }
 dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 dd.bad { color: var(--bad); }
 dd svg { vertical-align: -3px; margin-right: var(--g-s); }
+dd.port { display: flex; flex-wrap: wrap; column-gap: var(--g-m); }
 .speeds { display: flex; gap: calc(2 * var(--g-l)); }
 .speeds .v { font-size: var(--f-xl); line-height: 28px; font-weight: 700; }
 .legend { display: flex; align-items: center; gap: var(--g-s); color: var(--muted); }
@@ -328,6 +329,20 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 /* Quiet, for "Sign out" on the page. */
 .btn.danger-text { color: var(--bad); }
 
+/* One switch of Port forwarding, with what it says under it. */
+.part { display: flex; flex-direction: column; gap: var(--g-m); }
+.part + .part { padding-top: 12px; border-top: 1px solid var(--line); }
+.part .setting { padding-bottom: 0; border-bottom: 0; }
+/* A sentence, then its link: beside it, or under it in a narrow card. */
+.says { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--g-s); font-size: var(--f-s); color: var(--muted); }
+.says p { flex: 1 1 160px; overflow-wrap: anywhere; }
+.says svg { margin-top: 1px; }
+.says.ok { color: var(--ok); }
+.says.warn { color: var(--warn); }
+.says .link { min-height: 19px; }
+/* The address and Save stay on one line down to 360. */
+.setcard .qbt .line > .input { flex-basis: 120px; }
+
 /* Dialog: a native <dialog>. The padding is on the box inside: a click on the dialog itself is a click outside.
    --scrim has a fallback for browsers where ::backdrop does not inherit it. */
 .dialog { width: 420px; max-width: calc(100% - 48px); max-height: calc(100% - 48px); overflow: auto; padding: 0; color: var(--text); border-color: var(--dialog-line); box-shadow: var(--shadow); }
@@ -346,5 +361,18 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 @media (max-width: 900px) {
   .grid2, .cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .content.fit { overflow: auto; }
+  /* One column: each card has the height of its content and the page scrolls. The cards would cut their last rows. */
+  .content.fit > .grid2 { flex: none; min-height: 0; }
+  .grid2 .chart, .grid2 .skel.fill { flex: none; height: 96px; }
+  .grid2 .applist { max-height: 238px; }
+  .content.fit > .cols { flex: none; }
+  .cols > .card > .list, .cols > .card > .options { flex: none; max-height: 252px; }
+}
+@media (max-width: 519px) { .grid2 dl { grid-template-columns: 112px minmax(0, 1fr); } }
+/* The note of a country goes under its name, and the tick stays in the row. */
+@media (max-width: 419px) {
+  .item { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; row-gap: 0; align-content: center; height: auto; min-height: 42px; padding: 4px 12px; }
+  .item .small { grid-area: 2 / 2 / auto / span 2; }
+  .item > svg, label.item:not(:has(:checked))::after { grid-area: 1 / 3; }
 }
 @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } .spin { animation: none; } }

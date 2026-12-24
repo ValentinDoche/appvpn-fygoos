@@ -220,9 +220,10 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 	m.status = Status{State: StateConnecting, Attempt: m.attempts, Server: tc.Server, Country: tc.Country, City: tc.City}
 	m.leak, m.leaking = nil, false
 	old := m.tunnel
+	old.endPort()
 	m.tunnel = &liveTunnel{TunnelConfig: tc}
-	if old != nil && old.routed && !m.cfg.KillSwitch {
-		m.applyRulesLocked() // the apps get their own resolver back meanwhile
+	if m.open.port != 0 || old != nil && old.routed && !m.cfg.KillSwitch {
+		m.applyRulesLocked() // the port is closed, the apps get their own resolver back meanwhile
 	}
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
