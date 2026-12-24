@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Provider version: Private Internet Access, Surfshark, Proton VPN and IPVanish can be used.
+Provider version: Private Internet Access, Surfshark, Proton VPN, IPVanish, ExpressVPN, CyberGhost and any OpenVPN file can be used.
 
 ### Features
 
@@ -11,6 +11,9 @@ Provider version: Private Internet Access, Surfshark, Proton VPN and IPVanish ca
 - Private Internet Access: a server that gives an address of your home network, or your NAS as DNS, is not used. ([78dd42f](https://github.com/ValentinDoche/appvpn-fygoos/commit/78dd42f))
 - Settings: "Signed in as" with your username, and "Update password" without signing out. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
 - Surfshark: sign in with a WireGuard private key of your Surfshark account, then choose a country or a city. The key is saved on the NAS and never sent, and the virtual locations say so. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
+- ExpressVPN, CyberGhost and any other provider: sign in with an OpenVPN file, and its username and password when it needs them. The file or the password can be replaced alone. ([252e273](https://github.com/ValentinDoche/appvpn-fygoos/commit/252e273))
+- OpenVPN file: its certificates and key can be files of their own, chosen with it. ([252e273](https://github.com/ValentinDoche/appvpn-fygoos/commit/252e273))
+- OpenVPN: the client runs as a user without any right, and App VPN alone changes the network. The kill switch and the leak protections are the same as with WireGuard. ([5022b01](https://github.com/ValentinDoche/appvpn-fygoos/commit/5022b01))
 - Proton VPN and IPVanish: sign in with the WireGuard file of your account. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
 
 ### Fixes
@@ -21,11 +24,12 @@ Provider version: Private Internet Access, Surfshark, Proton VPN and IPVanish ca
 
 ### Core
 
-- The package contains the OpenVPN client 2.6.24, with OpenSSL 3.5.10, built from source for ARM64 and x86-64. Nothing uses it yet; the license texts are in the package and the sources are attached to the release. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
+- The package contains the OpenVPN client 2.6.24, with OpenSSL 3.5.10, built from source for ARM64 and x86-64. The license texts are in the package and the sources are attached to the release. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
 
 ### CI/CD
 
 - The OpenVPN client is built from pinned archives, must match its expected checksum and is run on both architectures. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
+- The network tests also run with a real OpenVPN server, on both architectures, and the reader of OpenVPN files is fuzzed. ([5503ca5](https://github.com/ValentinDoche/appvpn-fygoos/commit/5503ca5))
 - An issue is opened for each new version of OpenVPN, OpenSSL, libcap-ng and Zig. ([b36a7ca](https://github.com/ValentinDoche/appvpn-fygoos/commit/b36a7ca))
 
 ## 0.5.0-1

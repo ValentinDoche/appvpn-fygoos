@@ -16,8 +16,8 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 ## Features
 
 - **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
-- **Providers**: NordVPN (access token, NordLynx), Private Internet Access (username and password, WireGuard), Surfshark (WireGuard private key), Proton VPN and IPVanish (their WireGuard file) and any other WireGuard `.conf` file.
-- **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access and Surfshark, whose virtual locations say so; for Surfshark, one of the least loaded when none answers). A WireGuard file sets its own location.
+- **Providers**: NordVPN (access token, NordLynx), Private Internet Access (username and password, WireGuard), Surfshark (WireGuard private key), Proton VPN and IPVanish (their WireGuard file), ExpressVPN and CyberGhost (their OpenVPN file, with its username and password), and any other WireGuard `.conf` or OpenVPN `.ovpn` file.
+- **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access and Surfshark, whose virtual locations say so; for Surfshark, one of the least loaded when none answers). A WireGuard or OpenVPN file sets its own location.
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
@@ -36,8 +36,11 @@ You need **FygoOS 1.2.1010 or later** (System Settings → Device Information sh
    - **Surfshark**: a private key, from your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Create one for the NAS alone: two devices with the same key disturb each other.
    - **NordVPN**: Nord Account › NordVPN › Set up NordVPN manually › Access token.
    - **Private Internet Access**: your username (it looks like `p1234567`) and your password. App VPN saves them on your NAS, to connect again by itself.
+   - **ExpressVPN**: an OpenVPN file, with the username and password shown on the same page of your ExpressVPN account (not those of the account).
+   - **CyberGhost**: the OpenVPN file that CyberGhost gives you, with its username and password. When its certificates and key are files of their own, choose them together with the `.ovpn` file.
    - **IPVanish**: the WireGuard file that IPVanish gives you.
    - **WireGuard file**: a `.conf` file from your provider.
+   - **OpenVPN file**: a `.ovpn` file from your provider, with its username and password if it needs them. App VPN refuses files that run a program, use compression or change how OpenVPN is run, and says why.
 4. In **Apps**, turn on the apps that should use the VPN.
 
 App VPN runs as root: it creates the tunnel and the firewall rules. Apps that run as root cannot be selected.
@@ -81,6 +84,7 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 ## How it works
 
 - A WireGuard interface (`appvpn0`) is set up through netlink.
+- With an OpenVPN file, App VPN reads the file, writes its own configuration and starts the OpenVPN client of the package as a user without any right. App VPN alone sets the address, the routes and the DNS, and the same rules and kill switch apply.
 - Each selected app's user gets an `ip rule uidrange` to a routing table whose default route is the tunnel; local networks are sent back to the normal tables.
 - The apps' DNS (port 53) is routed into the tunnel and rewritten to the provider's resolver.
 - iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. With the kill switch on, the routing rules also block the apps, as a second barrier. Every 30 seconds, App VPN puts back what another program removed.
@@ -95,6 +99,6 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 ## Credits
 
 - [WireGuard](https://www.wireguard.com) (kernel module, configured through its netlink API).
-- The package contains the [OpenVPN](https://openvpn.net/community/) client (GPL-2.0), built from source and not used yet, with OpenSSL (Apache-2.0), libcap-ng (LGPL-2.1) and musl (MIT). License texts in [`package/app/licenses`](package/app/licenses); the sources are attached to each release (`openvpn-sources.tar`).
+- The package contains the [OpenVPN](https://openvpn.net/community/) client (GPL-2.0), built from source, with OpenSSL (Apache-2.0), libcap-ng (LGPL-2.1) and musl (MIT). License texts in [`package/app/licenses`](package/app/licenses); the sources are attached to each release (`openvpn-sources.tar`).
 - Inspired by [gluetun](https://github.com/qdm12/gluetun).
 - Provider logos from [Simple Icons](https://simpleicons.org). The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.
