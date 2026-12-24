@@ -15,6 +15,15 @@ Provider version: Private Internet Access can be used.
 
 - Sign-in: in a short window, the form scrolls from its top. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
 
+### Core
+
+- The package contains the OpenVPN client 2.6.24, with OpenSSL 3.5.10, built from source for ARM64 and x86-64. Nothing uses it yet; the license texts are in the package and the sources are attached to the release. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
+
+### CI/CD
+
+- The OpenVPN client is built from pinned archives, must match its expected checksum and is run on both architectures. ([e11be5c](https://github.com/ValentinDoche/appvpn-fygoos/commit/e11be5c))
+- An issue is opened for each new version of OpenVPN, OpenSSL, libcap-ng and Zig. ([b36a7ca](https://github.com/ValentinDoche/appvpn-fygoos/commit/b36a7ca))
+
 ## 0.5.0-1
 
 Providers version: the sign-in is ready for more VPN providers, and the kill switch covers the end of the connections too.
