@@ -126,6 +126,50 @@ func chainsOf(cmd string) []firewallChain {
 	return res
 }
 
+// jumpsOf returns our chains of a table by the chain that calls them.
+func jumpsOf(cmd, table string) map[string][]string {
+	res := map[string][]string{}
+	for _, c := range chains {
+		if c.cmd == cmd && c.table == table {
+			res[c.parent] = append(res[c.parent], c.name)
+		}
+	}
+	return res
+}
+
+// jumpMoves returns the lines for iptables-restore that put our jumps, to the
+// chains called names, first in parent, in the same order. listing is what
+// "iptables -S parent" prints. Empty when no other rule comes before one of ours.
+func jumpMoves(parent string, names []string, listing string) string {
+	var ours []string
+	others, low := false, false
+	for _, line := range strings.Split(listing, "\n") {
+		rule, ok := strings.CutPrefix(line, "-A "+parent+" ")
+		if !ok {
+			continue // the policy
+		}
+		if name, ok := strings.CutPrefix(rule, "-j "); ok && slices.Contains(names, name) {
+			ours = append(ours, name)
+			low = low || others
+		} else {
+			others = true
+		}
+	}
+	if !low {
+		return ""
+	}
+	var b strings.Builder
+	for _, name := range ours {
+		fmt.Fprintf(&b, "-D %s -j %s\n", parent, name)
+	}
+	for i, name := range slices.Backward(ours) {
+		if slices.Index(ours, name) == i { // one that was there twice is added once
+			fmt.Fprintf(&b, "-I %s -j %s\n", parent, name)
+		}
+	}
+	return b.String()
+}
+
 // ruleset returns the iptables-restore input that replaces the content of the
 // given chains, all of the same command. Declaring a chain empties it in the
 // same transaction, so each table goes from the old rules to the new ones at

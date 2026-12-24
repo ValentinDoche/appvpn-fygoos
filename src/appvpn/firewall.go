@@ -86,6 +86,51 @@ func loadRules(chains []firewallChain, fr firewallRules) error {
 	return b.err()
 }
 
+// raiseJumps puts our jumps above the rules that other programs added to the same
+// chains since: one of these could accept what ours refuse. A jump moves in one
+// transaction, and nothing changes when ours are already first.
+func raiseJumps() error {
+	var b batch
+	for _, c := range chains {
+		first := slices.IndexFunc(chains, func(o firewallChain) bool { return o.cmd == c.cmd && o.table == c.table })
+		if chains[first] != c || c.cmd == "ip6tables" && !hasIPv6() {
+			continue // done with the first chain of the table
+		}
+		var moves string
+		for parent, names := range jumpsOf(c.cmd, c.table) {
+			listing, err := output("", c.cmd, "-t", c.table, "-S", parent)
+			b.add(err)
+			moves += jumpMoves(parent, names, listing)
+		}
+		if moves != "" {
+			_, err := output("*"+c.table+"\n"+moves+"COMMIT\n", c.cmd+"-restore", "--noflush")
+			b.add(err)
+		}
+	}
+	return b.err()
+}
+
+// blockInPlace: the routing sends all these users to our table, and the kill
+// switch is called.
+func blockInPlace(uids []int) (bool, error) {
+	have, err := currentRuleUIDs()
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(uids, func(uid int) bool { return !slices.Contains(have, uid) }) {
+		return false, nil
+	}
+	for _, c := range chains {
+		if c.name != "APPVPN_KILL" && (c.name != "APPVPN_KILL6" || !hasIPv6()) {
+			continue
+		}
+		if found, err := exists(c.cmd, "-t", c.table, "-C", c.parent, "-j", c.name); err != nil || !found {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 // guardAddress makes the packets that bear the tunnel's address leave by the
 // tunnel or not at all, and that nothing else than what is addressed to it enters
 // by the tunnel. It comes before the interface gets the address.

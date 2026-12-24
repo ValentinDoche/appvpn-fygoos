@@ -22,6 +22,7 @@ type daemon struct {
 	lab
 	bin, dir string
 	path     string     // PATH of the program
+	block    string     // file of the boot block, "" for none
 	files    []*os.File // that it is started with
 	cmd      *exec.Cmd
 	done     chan struct{} // closed once it ended
@@ -84,7 +85,7 @@ func (d *daemon) command(args ...string) *exec.Cmd {
 func (d *daemon) launch() {
 	d.t.Helper()
 	os.Remove(d.file("sock")) // left by a kill: it tells when the rules are in place
-	d.cmd = d.command("-socket", d.file("sock"), "-settings", "/dev/null", "-apps", d.file("apps"))
+	d.cmd = d.command("-socket", d.file("sock"), "-settings", "/dev/null", "-apps", d.file("apps"), "-boot-block", d.block)
 	if err := d.cmd.Start(); err != nil {
 		d.t.Fatal(err)
 	}

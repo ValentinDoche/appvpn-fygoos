@@ -75,6 +75,12 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if signedIn {
 		m.resolveAppsLocked()
 	}
+	if m.boot.saveErr != nil {
+		m.saveBootBlockLocked()
+	}
+	if m.raiseJumps {
+		m.raiseJumpsLocked()
+	}
 	m.checkPortLocked(now)
 	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids) || m.openPortLocked() != m.open) {
 		if err := m.applyRulesLocked(); err == nil && failed && signedIn {
@@ -222,5 +228,6 @@ func (m *Manager) resolveAppsLocked() {
 	if err := m.saveLocked(cfg); err != nil {
 		log.Print(err)
 		m.cfg = cfg // the rules follow the new users anyway
+		m.saveBootBlockLocked()
 	}
 }

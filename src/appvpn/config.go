@@ -295,7 +295,7 @@ func (c Config) save(dir string) error {
 // writeSynced replaces dir/name through a temporary file (0600), synced
 // before and after the rename: a power cut leaves the old or the new file.
 func writeSynced(dir, name string, data []byte) error {
-	tmp, err := os.CreateTemp(dir, configFile+".*")
+	tmp, err := os.CreateTemp(dir, name+".*")
 	if err != nil {
 		return err
 	}
