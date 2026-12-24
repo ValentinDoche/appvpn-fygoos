@@ -134,6 +134,7 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 		homeIP = m.leak.IP
 	}
 	port := m.portViewLocked()
+	atBoot := m.boot.text(m.opts.BootBlock)
 	m.mu.Unlock()
 
 	lines, err := lastLogLines(m.opts.StateDir, diagnosticsLogLines)
@@ -144,7 +145,7 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 		Version: m.version, Protocol: cfg.protocol(),
 		State: status.State, Provider: cfg.Provider, Server: status.Server,
 		Attempt: status.Attempt, RetryAt: status.RetryAt, Handshake: ago(status.Handshake, time.Now()),
-		KillSwitch: cfg.KillSwitch, IPv6Blocked: cfg.ipv6Blocked(), RulesFailed: rulesFailed,
+		KillSwitch: cfg.KillSwitch, IPv6Blocked: cfg.ipv6Blocked(), RulesFailed: rulesFailed, BootBlock: atBoot,
 		Apps: slices.Clone(cfg.Apps), Network: networkState(run), Log: lines,
 	}
 	if port != nil {

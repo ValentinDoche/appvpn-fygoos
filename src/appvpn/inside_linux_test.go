@@ -174,7 +174,7 @@ func TestNetnsTheRuleForWhatEntersGoesWithTheTunnel(t *testing.T) {
 	if got := l.sh(show); strings.Contains(got, "-A APPVPN_DST") {
 		t.Errorf("left after the tunnel:\n%s", got)
 	}
-	if err := Cleanup(); err != nil {
+	if err := Cleanup(""); err != nil {
 		t.Error(err)
 	}
 	if got := l.sh("iptables-save"); strings.Contains(got, "APPVPN") {

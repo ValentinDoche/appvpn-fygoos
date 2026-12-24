@@ -35,6 +35,7 @@ type diagnostics struct {
 	KillSwitch  bool
 	IPv6Blocked bool
 	RulesFailed bool
+	BootBlock   string   // the block of the start of the NAS: its file, and if it was found
 	Port        string   // state of the port forwarding, "" when the provider has none
 	QBittorrent string   // state of what is given to it
 	Apps        []string // names of the selected apps
@@ -61,6 +62,7 @@ func (d diagnostics) text(s *scrubber) string {
 	}
 	fmt.Fprintf(&b, "Last handshake: %s\n", orNone(d.Handshake))
 	fmt.Fprintf(&b, "Kill switch: %s\nIPv6 blocked: %s\nRules failed: %s\n", yesNo(d.KillSwitch), yesNo(d.IPv6Blocked), yesNo(d.RulesFailed))
+	fmt.Fprintf(&b, "Block at boot: %s\n", orNone(d.BootBlock))
 	if d.Port != "" {
 		fmt.Fprintf(&b, "Port forwarding: %s\nPort in qBittorrent: %s\n", d.Port, d.QBittorrent)
 	}

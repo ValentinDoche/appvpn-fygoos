@@ -48,11 +48,12 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	m.mu.Lock()
 	cfg := m.cfg
 	if m.lost {
-		// Which apps were selected is only known from the rules in place.
-		uids, err := m.net.ruleUIDs()
+		// Which apps were selected is only known from the rules in place and from the
+		// block of the start.
+		uids, err := m.lostUIDsLocked()
 		if err != nil {
 			m.mu.Unlock()
-			return fmt.Errorf("read the rules in place: %w", err)
+			return err
 		}
 		log.Printf("settings lost: users %v keep their rules until their apps are selected again", uids)
 		cfg.RecoveredUIDs = uids
@@ -319,5 +320,6 @@ func (m *Manager) storeLocked(cfg Config) error {
 		return fmt.Errorf("%w: %w", errNotSaved, err)
 	}
 	m.cfg, m.lost = cfg, false
+	m.saveBootBlockLocked()
 	return nil
 }

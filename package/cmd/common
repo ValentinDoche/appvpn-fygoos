@@ -2,6 +2,13 @@
 PID_FILE="${TRIM_PKGVAR}/server.pid"
 LOG_FILE="${TRIM_PKGVAR}/server.log"
 PREFIX=/app/appvpn
+# The block of the start of the NAS, on the system disk: the volumes are mounted
+# after the network is up. Only the tests set the APPVPN_* variables.
+BOOT_DIR="${APPVPN_BOOT_DIR:-/var/lib/appvpn}"
+BOOT_BLOCK="${BOOT_DIR}/block.json" # written by the server only
+UNIT_DIR="${APPVPN_UNIT_DIR:-/etc/systemd/system}"
+SYSTEMCTL="${APPVPN_SYSTEMCTL:-systemctl}"
+BOOT_UNIT=appvpn-boot.service
 
 # Show a message to the user and abort.
 fail() { echo "$1" > "$TRIM_TEMP_LOGFILE"; exit 1; }
@@ -35,4 +42,56 @@ take_down() {
   if [ -x "$bin" ] && [ -d "${TRIM_PKGVAR}" ]; then
     "$bin" -down -state "${TRIM_PKGVAR}" >> "${LOG_FILE}" 2>&1
   fi
+}
+
+# Put a file in place at once, unless it is already the same. Status 0: replaced,
+# 1: already the same, 2: failed.
+replace_file() { # source, destination, mode
+  local tmp="$2.new"
+  cmp -s "$1" "$2" && return 1
+  if install -T -m "$3" "$1" "$tmp" && sync "$tmp" && mv -fT "$tmp" "$2"; then return 0; fi
+  rm -f "$tmp"
+  return 2
+}
+
+# Ask systemd something, for a few seconds at most: it must not hold the caller.
+ask_systemd() {
+  if command -v timeout >/dev/null; then
+    timeout -k 2 10 "$SYSTEMCTL" "$@"
+  else
+    "$SYSTEMCTL" "$@"
+  fi
+}
+
+# Install or repair the service that blocks the selected apps from the start of
+# the NAS, with its copy of the binary. It is never started here: the server has
+# its own rules. A failure is logged, and never stops the caller. Without a copy
+# of the program, there is no service.
+install_boot_block() {
+  local bin status; bin="$(server_bin)"
+  {
+    mkdir -p "$BOOT_DIR" && chmod 700 "$BOOT_DIR"
+    replace_file "$bin" "${BOOT_DIR}/appvpn" 0755
+    [ $? -ne 2 ] || echo "boot block: cannot copy the program to ${BOOT_DIR}"
+    [ -f "${BOOT_DIR}/appvpn" ] || return 0
+    replace_file "${TRIM_APPDEST}/systemd/${BOOT_UNIT}" "${UNIT_DIR}/${BOOT_UNIT}" 0644
+    status=$?
+    [ "$status" -ne 2 ] || echo "boot block: cannot write ${UNIT_DIR}/${BOOT_UNIT}"
+    if [ "$status" -eq 0 ]; then
+      ask_systemd daemon-reload || echo "boot block: systemctl daemon-reload failed"
+    fi
+    if [ ! -L "${UNIT_DIR}/multi-user.target.wants/${BOOT_UNIT}" ]; then
+      ask_systemd enable "$BOOT_UNIT" || echo "boot block: systemctl enable failed"
+    fi
+  } >> "$LOG_FILE" 2>&1
+  return 0
+}
+
+# Remove what install_boot_block and the server put outside the package folder,
+# without the binary nor the help of systemctl.
+remove_boot_block() {
+  rm -f "${UNIT_DIR}/multi-user.target.wants/${BOOT_UNIT}" "${UNIT_DIR}/${BOOT_UNIT}" "${UNIT_DIR}/${BOOT_UNIT}.new"
+  rm -rf -- "$BOOT_DIR"
+  ask_systemd daemon-reload
+  return 0
 }

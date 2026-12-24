@@ -261,7 +261,7 @@ func TestNetnsOneApplyReplacesTheRulesOfAnOlderVersion(t *testing.T) {
 			l.apply(true, "", appUID)
 			want := rules()
 			if c.clean {
-				if err := Cleanup(); err != nil {
+				if err := Cleanup(""); err != nil {
 					t.Fatal(err)
 				}
 			}

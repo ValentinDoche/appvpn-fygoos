@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -84,6 +85,59 @@ func loadRules(chains []firewallChain, fr firewallRules) error {
 		}
 	}
 	return b.err()
+}
+
+// raiseJumps puts our jumps above the rules that other programs added to the same
+// chains since: one of these could accept what ours refuse. A jump moves in one
+// transaction, and nothing changes when ours are already first.
+func raiseJumps() error {
+	var b batch
+	for _, c := range chains {
+		first := slices.IndexFunc(chains, func(o firewallChain) bool { return o.cmd == c.cmd && o.table == c.table })
+		if chains[first] != c || c.cmd == "ip6tables" && !hasIPv6() {
+			continue // done with the first chain of the table
+		}
+		var moves string
+		for parent, names := range jumpsOf(c.cmd, c.table) {
+			listing, err := output("", c.cmd, "-t", c.table, "-S", parent)
+			b.add(err)
+			moves += jumpMoves(parent, names, listing)
+		}
+		if moves != "" {
+			_, err := output("*"+c.table+"\n"+moves+"COMMIT\n", c.cmd+"-restore", "--noflush")
+			b.add(err)
+		}
+	}
+	return b.err()
+}
+
+// blockInPlace: the routing sends all these users to our table, and the kill
+// switch is called and refuses them. Without the kill switch, the routing and the
+// chains are there too, but the chains refuse nobody.
+func blockInPlace(uids []int) (bool, error) {
+	have, err := currentRuleUIDs()
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(uids, func(uid int) bool { return !slices.Contains(have, uid) }) {
+		return false, nil
+	}
+	for _, c := range chains {
+		if c.name != "APPVPN_KILL" && (c.name != "APPVPN_KILL6" || !hasIPv6()) {
+			continue
+		}
+		// First the chain itself: a rule that leads to a missing one is an error.
+		checks := [][]string{{"-S", c.name}, {"-C", c.parent, "-j", c.name}}
+		for _, uid := range uids {
+			checks = append(checks, []string{"-C", c.name, "-m", "owner", "--uid-owner", strconv.Itoa(uid), "-j", "REJECT"})
+		}
+		for _, check := range checks {
+			if found, err := exists(c.cmd, append([]string{"-t", c.table}, check...)...); err != nil || !found {
+				return false, err
+			}
+		}
+	}
+	return true, nil
 }
 
 // guardAddress makes the packets that bear the tunnel's address leave by the
@@ -220,9 +274,4 @@ func localPrefixes6() ([]string, error) {
 		}
 	}
 	return res, nil
-}
-
-// Cleanup removes the tunnel, the routing rules and the firewall chains.
-func Cleanup() error {
-	return newKernel().removeRules()
 }

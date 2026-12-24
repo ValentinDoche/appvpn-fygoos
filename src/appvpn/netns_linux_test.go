@@ -290,7 +290,9 @@ func (l lab) route6(when string, uid int, addr string, want bool) {
 	}
 }
 
-func newLab(t *testing.T) lab {
+// needNamespace stops a test that would change the network of the machine.
+func needNamespace(t *testing.T) {
+	t.Helper()
 	if os.Getenv("APPVPN_NETNS") == "" {
 		t.Skip("needs root in an empty network namespace, see the top of this file")
 	}
@@ -303,7 +305,15 @@ func newLab(t *testing.T) lab {
 			}
 		}
 	}
+}
+
+func newLab(t *testing.T) lab {
+	t.Helper()
+	needNamespace(t)
 	l := lab{t: t}
+	// The kernel must not give the traffic, which takes a new port for each
+	// connection, one that a test uses here later. Of this namespace only.
+	l.sh("echo 40404,40406,47047,47048,51994-51999 > /proc/sys/net/ipv4/ip_local_reserved_ports")
 	// IPv6 addresses are ready at once: one that comes later is not a change
 	// made by App VPN.
 	l.sh("echo 0 > /proc/sys/net/ipv6/conf/default/accept_dad; ip link set lo up")
@@ -317,7 +327,7 @@ func newLab(t *testing.T) lab {
 	l.sh("ip -6 addr add 2001:db8:1::2/64 dev home0 nodad; ip -6 route add default via 2001:db8:1::1")
 	l.provider = l.namespace("tunnel", "setup0")
 	l.sh("ip link del setup0")
-	t.Cleanup(func() { Cleanup(); l.sh("ip link del home0"); l.endClosedConnections() })
+	t.Cleanup(func() { Cleanup(""); l.sh("ip link del home0"); l.endClosedConnections() })
 	return l
 }
 
@@ -449,7 +459,7 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	l.expect("kill switch off, tunnel up", appUID, "udp4", "192.168.1.1:53", "tunnel")
 	l.expect("kill switch off, tunnel up", appUID, "udp4", "127.0.0.53:53", "tunnel")
 
-	if err := Cleanup(); err != nil {
+	if err := Cleanup(""); err != nil {
 		t.Error(err)
 	}
 	if left := stripCounters(l.sh("iptables-save; ip6tables-save; ip rule; ip -6 rule; ip route show table all; ip -6 route show table all")); strings.Contains(left, "APPVPN") || strings.Contains(left, "518") {

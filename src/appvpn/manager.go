@@ -32,6 +32,9 @@ type Options struct {
 	StateDir string // where config.json lives
 	AppsDir  string // installed FygoOS apps, normally /var/apps
 	AppName  string // our own appname, left out of the app list
+	// BootBlock is the file that "appvpn -boot" reads, "" for none: kept up to date
+	// with the settings.
+	BootBlock string
 }
 
 // Status is the tunnel's state.
@@ -89,15 +92,18 @@ type Manager struct {
 	applied  bool        // the rules of the current config are in place
 	rulesErr error       // the last change of the network rules failed: tick tries again
 	missing  []string    // selected apps whose user is not known now
-	leak     *LeakResult
-	lastLeak *LastLeak   // the last verdict, kept once leak is cleared
-	leaking  bool        // a leak was proven, and no test passed nor was the tunnel replaced since
-	last     *LastTunnel // of this account
-	speed    speedMeter
-	open     openPort // in the rules in place
-	qbt      *qbtSync // nil: nothing to give to qBittorrent
-	checkErr error    // the last check of the tunnel failed
-	gen      int      // connection attempt, to drop stale results
+	boot     bootState
+	// raiseJumps: our jumps may be below the rules of other programs.
+	raiseJumps bool
+	leak       *LeakResult
+	lastLeak   *LastLeak   // the last verdict, kept once leak is cleared
+	leaking    bool        // a leak was proven, and no test passed nor was the tunnel replaced since
+	last       *LastTunnel // of this account
+	speed      speedMeter
+	open       openPort // in the rules in place
+	qbt        *qbtSync // nil: nothing to give to qBittorrent
+	checkErr   error    // the last check of the tunnel failed
+	gen        int      // connection attempt, to drop stale results
 	// cancelAttempt ends the attempt that is running, nil when there is none.
 	// Until then the tunnel is in its hands.
 	cancelAttempt context.CancelFunc
@@ -125,8 +131,15 @@ func New(opts Options) (*Manager, error) {
 		status:    Status{State: StateDisconnected},
 	}
 	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
-	removeStaleTemps(opts.StateDir)
+	removeStaleTemps(opts.StateDir, configFile)
+	none := hasNoConfig(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
+	if opts.BootBlock != "" {
+		removeStaleTemps(filepath.Dir(opts.BootBlock), filepath.Base(opts.BootBlock))
+		if err == nil && none {
+			err = checkGone(opts.BootBlock)
+		}
+	}
 	m.cfg = cfg
 	if err != nil {
 		m.lost = true
@@ -141,22 +154,32 @@ func New(opts Options) (*Manager, error) {
 func (m *Manager) Start(ctx context.Context) {
 	m.ctx, m.cancel = context.WithCancel(ctx)
 	m.mu.Lock()
+	atBoot := m.checkBootBlockLocked()
 	signedIn := m.cfg.signedIn()
 	switch {
 	case signedIn:
 		m.resolveAppsLocked()
 		m.applyRulesLocked()
+		m.raiseJumpsLocked()
 		m.tunnelDownLocked()
 	case m.lost:
 		m.netMu.Lock()
 		m.net.clear()
 		m.netMu.Unlock()
 		log.Print("the network rules of the previous run, if any, stay in place")
+		if len(atBoot.UIDs) > 0 {
+			if m.boot.atStart != bootInPlace {
+				m.boot.restore = true
+				m.applyRulesLocked()
+			}
+			m.raiseJumpsLocked()
+		}
 	default:
 		log.Print("signed out: nothing to connect")
 		m.applyRulesLocked()
 		m.tunnelDownLocked()
 	}
+	m.saveBootBlockLocked()
 	m.mu.Unlock()
 	if signedIn {
 		m.connect()
@@ -248,13 +271,19 @@ func missingApp(name string, uid int) App {
 // or removes them all when signed out; with mu held. The tunnel may be down:
 // the kill switch then blocks. On failure tick tries again.
 func (m *Manager) applyRulesLocked() error {
-	if m.lost {
+	if m.lost && !m.boot.restore {
 		return nil // the rules in place are not known
 	}
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
 	var err error
-	if m.cfg.signedIn() {
+	if m.lost {
+		// All of them at once: the rules of a user left out would be removed.
+		var uids []int
+		if uids, err = m.lostUIDsLocked(); err == nil {
+			err = m.net.apply(bootBlock{UIDs: uids}.rules())
+		}
+	} else if m.cfg.signedIn() {
 		m.uids = m.cfg.uidList()
 		fr := m.cfg.rules(m.tunnelDNSLocked())
 		m.open = m.openPortLocked()

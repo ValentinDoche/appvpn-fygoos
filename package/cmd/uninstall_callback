@@ -60,8 +60,10 @@ delete_data() {
 
 # A server still running would put its rules back.
 pid="$(server_pid)" && kill -KILL "$pid" && sleep 1
+# After the server, which would write its file again.
+remove_boot_block >/dev/null 2>&1
 bin="$(server_bin)"
-[ -x "$bin" ] && "$bin" -cleanup >/dev/null 2>&1
+[ -x "$bin" ] && "$bin" -cleanup -boot-block "$BOOT_BLOCK" >/dev/null 2>&1
 remove_network >/dev/null 2>&1
 
 if [ "${wizard_delete_data:-false}" = "true" ]; then
