@@ -1,15 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.7.0-1
+
+Start version: with the kill switch on, the chosen apps are blocked from the start of the NAS.
 
 ### Features
 
-- Kill switch: the chosen apps are blocked from the start of the NAS, before the network is up, and no longer only once App VPN has started. ([#32](https://github.com/ValentinDoche/appvpn-fygoos/issues/32))
-- **Change to know**: with the kill switch on, a NAS that restarts while App VPN is stopped now keeps the chosen apps blocked until App VPN starts. Before, they got their normal connection back. To give it back to them, start App VPN and turn off the kill switch or the app, or uninstall App VPN. ([#32](https://github.com/ValentinDoche/appvpn-fygoos/issues/32))
+- Kill switch: the chosen apps are blocked from the start of the NAS, before the network is up, and no longer only once App VPN has started. ([35cf485](https://github.com/ValentinDoche/appvpn-fygoos/commit/35cf485)) ([afdcc8c](https://github.com/ValentinDoche/appvpn-fygoos/commit/afdcc8c))
+- **Change to know**: with the kill switch on, a NAS that restarts while App VPN is stopped now keeps the chosen apps blocked until App VPN starts. Before, they got their normal connection back. To give it back to them, start App VPN and turn off the kill switch or the app, or uninstall App VPN. ([35cf485](https://github.com/ValentinDoche/appvpn-fygoos/commit/35cf485))
+
+### Fixes
+
+- When the saved settings are lost or damaged, the apps that used the VPN stay blocked, even if the NAS restarts, until you sign in and choose your apps again. ([35cf485](https://github.com/ValentinDoche/appvpn-fygoos/commit/35cf485)) ([82d183e](https://github.com/ValentinDoche/appvpn-fygoos/commit/82d183e))
 
 ### Core
 
-- App VPN installs a small system service, `appvpn-boot`, and its folder `/var/lib/appvpn`. Uninstalling App VPN removes both. ([#32](https://github.com/ValentinDoche/appvpn-fygoos/issues/32))
+- App VPN installs a small system service, `appvpn-boot`, and its folder `/var/lib/appvpn`. Uninstalling App VPN removes both. ([afdcc8c](https://github.com/ValentinDoche/appvpn-fygoos/commit/afdcc8c)) ([6d7fdb0](https://github.com/ValentinDoche/appvpn-fygoos/commit/6d7fdb0))
+
+### CI/CD
+
+- The GitHub Actions of the build, the tests and the release are updated, still pinned by commit. ([105fa95](https://github.com/ValentinDoche/appvpn-fygoos/commit/105fa95))
 
 ## 0.6.0-1
 
