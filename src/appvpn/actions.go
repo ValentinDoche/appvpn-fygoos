@@ -59,6 +59,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	cfg = cfg.withCredentials(provider, c)
 	other := cfg.Provider != m.cfg.Provider || cfg.credentials() != m.cfg.credentials()
 	if err := m.saveLocked(cfg); err != nil {
+		m.forgetSessionsLocked()
 		m.mu.Unlock()
 		return err
 	}
@@ -73,8 +74,20 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	m.resolveAppsLocked()
 	m.applyRulesLocked() // a failure is shown by the state, and retried
 	m.connectLocked()
+	m.forgetSessionsLocked()
 	m.mu.Unlock()
 	return nil
+}
+
+// forgetSessionsLocked drops what the providers keep in memory for other
+// credentials than the current ones; with mu held. After the end of the running
+// attempt, which could bring it back.
+func (m *Manager) forgetSessionsLocked() {
+	for _, p := range m.providers {
+		if p, ok := p.(interface{ forget(keep Credentials) }); ok {
+			p.forget(m.cfg.credentials())
+		}
+	}
 }
 
 // SignOut removes the tunnel, the rules and the credentials: the app is
@@ -90,6 +103,7 @@ func (m *Manager) SignOut() error {
 		return err
 	}
 	m.endAttemptLocked()
+	m.forgetSessionsLocked()
 	m.startOverLocked()
 	m.failed = nil
 	m.status, m.leak = Status{State: StateDisconnected}, nil

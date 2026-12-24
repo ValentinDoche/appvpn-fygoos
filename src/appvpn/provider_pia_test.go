@@ -29,6 +29,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -78,6 +79,9 @@ func (ca testCA) certificate(name string, until time.Time) (*tls.Certificate, er
 	return &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: ca.key}, err
 }
 
+// piaHome are the networks of the NAS, whatever those of the machine of the tests.
+var piaHome = ownNetworks{netip.MustParsePrefix("127.0.0.1/8"), netip.MustParsePrefix("192.168.1.2/24"), netip.MustParsePrefix("10.0.0.242/32")}
+
 type piaRequest struct{ server, token, key string }
 
 // fakePIA plays the token service, the list and every server, on one address:
@@ -94,11 +98,12 @@ type fakePIA struct {
 	signed   func(list []byte) []byte       // nil: the list and its signature
 	token    http.HandlerFunc               // nil: checks piaUser
 	addKey   func(piaRequest) (int, string) // nil: accepts the last token
-	bad      map[string]string              // servers with a wrong certificate: ca, name or date
+	bad      map[string]string              // servers with a wrong certificate (ca, name or date), dead or silent
 	tokens   int                            // given
 	asked    []string                       // paths
 	keys     []piaRequest
 	problems []string
+	closing  chan struct{} // ends the silent servers
 }
 
 // change does do between two requests.
@@ -122,7 +127,7 @@ func newFakePIA(t *testing.T) (*fakePIA, *pia) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakePIA{ca: newTestCA(t), other: newTestCA(t), signer: signer, bad: map[string]string{},
+	f := &fakePIA{ca: newTestCA(t), other: newTestCA(t), signer: signer, bad: map[string]string{}, closing: make(chan struct{}),
 		regions: []map[string]any{piaPlace("France", "FR", false, "paris1", "paris2", "paris3")}}
 	f.Server = httptest.NewUnstartedServer(f)
 	f.Config.ErrorLog = log.New(io.Discard, "", 0)              // refused certificates
@@ -131,9 +136,12 @@ func newFakePIA(t *testing.T) (*fakePIA, *pia) {
 		t.Fatal(err)
 	}
 	f.TLS = &tls.Config{Certificates: []tls.Certificate{*web}, GetCertificate: func(h *tls.ClientHelloInfo) (*tls.Certificate, error) {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		switch f.bad[h.ServerName] {
+		var bad string
+		f.change(func() { bad = f.bad[h.ServerName] })
+		switch bad {
+		case "silent":
+			<-f.closing
+			return nil, errors.New("silent")
 		case "ca":
 			return f.other.certificate(h.ServerName, time.Now().Add(time.Hour))
 		case "name":
@@ -147,6 +155,7 @@ func newFakePIA(t *testing.T) (*fakePIA, *pia) {
 	}}
 	f.StartTLS()
 	t.Cleanup(func() {
+		close(f.closing)
 		f.Close()
 		for _, p := range f.problems {
 			t.Error(p)
@@ -158,6 +167,8 @@ func newFakePIA(t *testing.T) (*fakePIA, *pia) {
 	p.tokenURL, p.listURL = f.URL+"/token", f.URL+"/list"
 	p.web = piaClient(f.ca.pool(), "", netip.AddrPort{})
 	p.roots, p.listKey = f.ca.pool(), &signer.PublicKey
+	p.checkServer = func(netip.Addr) error { return nil } // all on 127.0.0.1
+	p.networks = func() (ownNetworks, error) { return piaHome, nil }
 	return f, p
 }
 
@@ -362,7 +373,7 @@ func TestPIATellsTheRefusalsOfTheTokenServiceApart(t *testing.T) {
 		body string
 		want error
 	}{
-		{401, "", ErrBadCredentials}, {403, "", ErrBadCredentials}, {402, "", errSubscription}, {429, "", ErrRateLimited},
+		{401, "", ErrBadCredentials}, {403, "", ErrProviderDown}, {402, "", errSubscription}, {429, "", ErrRateLimited},
 		{500, "", ErrProviderDown}, {404, "", ErrProviderDown}, {200, "<html>" + piaUser.Password, ErrProviderDown},
 		{200, `{"token":""}`, ErrProviderDown}, {200, `{}`, ErrProviderDown},
 	} {
@@ -392,11 +403,14 @@ func TestPIATellsTheRefusalsOfTheTokenServiceApart(t *testing.T) {
 func TestPIASendsNothingWithoutAUserNameOrAPassword(t *testing.T) {
 	f, p := newFakePIA(t)
 	for _, c := range []Credentials{{}, {Username: "p1"}, {Password: "x"}, {Token: "x"}} {
-		if err := p.Verify(context.Background(), c); !errors.Is(err, ErrBadCredentials) {
-			t.Errorf("err = %v", err)
-		}
-		if _, err := p.Tunnels(context.Background(), c, Location{}, nil); !errors.Is(err, ErrBadCredentials) {
-			t.Errorf("err = %v", err)
+		_, err := p.Tunnels(context.Background(), c, Location{}, nil)
+		for _, err := range []error{err, p.Verify(context.Background(), c)} {
+			if !errors.Is(err, errLoginMissing) || !errors.Is(err, errLoginRefused) || strings.Contains(err.Error(), "refused") {
+				t.Errorf("err = %v", err)
+			}
+			if wait := new(backoff).next(err); wait != refusedLoginDelay {
+				t.Errorf("next try in %s", wait)
+			}
 		}
 	}
 	if len(f.asked) != 0 {
@@ -455,7 +469,9 @@ func TestPIASkipsTheServersThatGiveNothingUsable(t *testing.T) {
 	for name, answer := range map[string]string{
 		"not JSON": "<html>", "empty": "{}", "bad key": good(testPeer, "abc"), "no port": good("1337", "0"),
 		"loopback": good("10.10.0.5", "127.0.0.1"), "IPv6": good("10.10.0.5", "fd00::1"), "no address": good("10.10.0.5", ""),
-		"port of another type": good("1337", `"1337"`),
+		"port of another type": good("1337", `"1337"`), "too long": `{"pad":"` + strings.Repeat("a", 64<<10) + `",` + piaAccepted[1:],
+		"the NAS's address": good("10.10.0.5", "192.168.1.2"), "home network": good("10.10.0.5", "192.168.1.77"),
+		"a network behind a wide prefix": good("10.10.0.5", "192.168.1.77/32"),
 	} {
 		f, p := newFakePIA(t)
 		f.addKey = func(q piaRequest) (int, string) {
@@ -469,12 +485,245 @@ func TestPIASkipsTheServersThatGiveNothingUsable(t *testing.T) {
 			t.Errorf("%s: %+v", name, list)
 		}
 	}
-	for answer, want := range map[string]string{`[]`: piaDNS, `["fd00::1","127.0.0.1","x","10.0.0.242"]`: "10.0.0.242"} {
+	for answer, want := range map[string]string{`[]`: piaDNS, `["fd00::1","127.0.0.1","x","10.0.0.241"]`: "10.0.0.241",
+		`["192.168.1.2","10.0.0.242","192.168.1.1"]`: "192.168.1.1", `["192.168.1.2"]`: piaDNS} {
 		f, p := newFakePIA(t)
 		f.addKey = func(piaRequest) (int, string) { return 200, good(`["10.0.0.243","10.0.0.242"]`, answer) }
 		if got := piaTunnels(t, p, Location{})[0].DNS.String(); got != want {
 			t.Errorf("DNS %s: %s, want %s", answer, got, want)
 		}
+	}
+}
+
+func TestPIARefusesAServerWhoseOnlyDNSIsTheNASItself(t *testing.T) {
+	f, p := newFakePIA(t)
+	p.networks = func() (ownNetworks, error) {
+		return append(ownNetworks{netip.MustParsePrefix(piaDNS + "/32")}, piaHome...), nil
+	}
+	f.addKey = func(q piaRequest) (int, string) {
+		if q.server == "paris2" {
+			return 200, strings.Replace(piaAccepted, `["10.0.0.243",`, `["10.0.0.241",`, 1)
+		}
+		return 200, piaAccepted // both are the NAS's, and so is the usual one
+	}
+	if list := piaTunnels(t, p, Location{}); !slices.Equal(serverNames(list), []string{"paris2"}) || list[0].DNS.String() != "10.0.0.241" {
+		t.Errorf("got %+v", list)
+	}
+	p.networks = func() (ownNetworks, error) { return nil, errors.New("x") }
+	if _, err := p.Tunnels(context.Background(), piaUser, Location{}, nil); !errors.Is(err, ErrProviderDown) {
+		t.Errorf("addresses not known: %v", err)
+	}
+}
+
+func TestTheNetworksOfTheNASAreThoseOfItsInterfaces(t *testing.T) {
+	own, err := newPIA().networks()
+	if err != nil || !own.has(netip.MustParseAddr("127.0.0.1")) || !own.reach(netip.MustParseAddr("127.9.9.9")) || own.has(netip.MustParseAddr("127.9.9.9")) {
+		t.Errorf("got %v, %v", own, err)
+	}
+}
+
+func TestPIADoesNotHoldAUsableServerBackForTheOthers(t *testing.T) {
+	f, p := newFakePIA(t)
+	if p.spareTimeout != 2*time.Second || p.keyTimeout != 5*time.Second {
+		t.Errorf("limits %s, then %s", p.keyTimeout, p.spareTimeout)
+	}
+	p.keyTimeout, p.spareTimeout = time.Minute, 50*time.Millisecond
+	f.regions = []map[string]any{piaPlace("France", "FR", false, "s1", "s2", "s3", "s4", "s5")}
+	f.bad = map[string]string{"s2": "silent", "s3": "silent", "s4": "silent", "s5": "silent"}
+	start := time.Now()
+	if got := serverNames(piaTunnels(t, p, Location{})); !slices.Equal(got, []string{"s1"}) {
+		t.Errorf("servers %v", got)
+	}
+	if took := time.Since(start); took > 20*time.Second {
+		t.Errorf("held back %s", took)
+	}
+
+	// Nor for a new token: the one in use is good, a server accepted it.
+	f.change(func() {
+		f.bad, f.asked = nil, nil
+		f.addKey = func(q piaRequest) (int, string) {
+			if q.server == "s1" {
+				return 200, piaAccepted
+			}
+			return 401, ""
+		}
+	})
+	if got := serverNames(piaTunnels(t, p, Location{})); !slices.Equal(got, []string{"s1"}) || f.count("/token") != 0 {
+		t.Errorf("servers %v, asked %v", got, f.asked)
+	}
+}
+
+// roundTrip answers in place of the network.
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (r roundTrip) RoundTrip(req *http.Request) (*http.Response, error) { return r(req) }
+
+func TestPIADoesNotWaitLongForAnAnswer(t *testing.T) {
+	for name, c := range map[string]struct {
+		limit time.Duration
+		ask   func(*pia)
+	}{
+		"token": {15 * time.Second, func(p *pia) {
+			if err := p.Verify(context.Background(), piaUser); !errors.Is(err, ErrProviderDown) {
+				t.Errorf("token: %v", err)
+			}
+		}},
+		"list": {10 * time.Second, func(p *pia) {
+			if _, err := p.Countries(context.Background()); !errors.Is(err, ErrProviderDown) {
+				t.Errorf("list: %v", err)
+			}
+		}},
+		"connection times": {time.Second, func(p *pia) {
+			r := piaRegion{}
+			r.Servers.WG = []piaServer{{IP: "192.0.2.1", CN: "x"}}
+			if got := p.nearest(context.Background(), slices.Repeat([]piaRegion{r}, 3*piaMaxProbes), 1337); len(got) != 3*piaMaxProbes {
+				t.Errorf("%d regions left", len(got))
+			}
+		}},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			p := newPIA()
+			p.web = &http.Client{Transport: roundTrip(func(req *http.Request) (*http.Response, error) {
+				<-req.Context().Done()
+				return nil, req.Context().Err()
+			})}
+			p.latency = func(ctx context.Context, _ netip.AddrPort) (time.Duration, error) {
+				<-ctx.Done()
+				return 0, ctx.Err()
+			}
+			end := time.AfterFunc(time.Hour, func() { panic(name + ": no limit") })
+			defer end.Stop()
+			start := time.Now()
+			c.ask(p)
+			if took := time.Since(start); took != c.limit {
+				t.Errorf("%s: gave up after %s, want %s", name, took, c.limit)
+			}
+		})
+	}
+}
+
+func TestPIALimitsTheProbesAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPIA()
+		var mu sync.Mutex
+		now, most, all := 0, 0, 0
+		p.latency = func(context.Context, netip.AddrPort) (time.Duration, error) {
+			mu.Lock()
+			now, all = now+1, all+1
+			most = max(most, now)
+			mu.Unlock()
+			time.Sleep(10 * time.Millisecond)
+			mu.Lock()
+			now--
+			mu.Unlock()
+			return time.Millisecond, nil
+		}
+		r := piaRegion{}
+		r.Servers.WG = []piaServer{{IP: "192.0.2.1", CN: "x"}}
+		p.nearest(context.Background(), slices.Repeat([]piaRegion{r}, 3*piaMaxProbes), 1337)
+		if most != piaMaxProbes || all != 3*piaMaxProbes {
+			t.Errorf("%d at once, %d in all", most, all)
+		}
+	})
+}
+
+func TestPIARefusesAnAnswerThatIsTooLong(t *testing.T) {
+	f, p := newFakePIA(t)
+	f.token = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"pad":"%s","token":"x"}`, strings.Repeat("a", 64<<10))
+	}
+	if err := p.Verify(context.Background(), piaUser); !errors.Is(err, ErrProviderDown) {
+		t.Errorf("token: %v", err)
+	}
+	pad := ""
+	f.signed = func(text []byte) []byte {
+		text = []byte(`{"pad":"` + pad + `",` + string(text[1:]))
+		return []byte(string(text) + "\n\n" + f.signature(text))
+	}
+	if _, err := p.askServers(context.Background()); err != nil {
+		t.Errorf("short list: %v", err)
+	}
+	f.change(func() { pad = strings.Repeat("a", 4<<20) })
+	if _, err := p.askServers(context.Background()); !errors.Is(err, ErrProviderDown) {
+		t.Errorf("list: %v", err)
+	}
+}
+
+func TestPIARefusesAnOldVersionOfTLS(t *testing.T) {
+	ca := newTestCA(t)
+	cert, err := ca.certificate("paris1", time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{*cert}, MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS11}
+	srv.StartTLS()
+	defer srv.Close()
+	client := piaClient(ca.pool(), "paris1", netip.MustParseAddrPort(srv.Listener.Addr().String()))
+	if resp, err := client.Get("https://paris1/"); err == nil {
+		resp.Body.Close()
+		t.Error("TLS 1.1 was accepted")
+	}
+	for name, c := range map[string]*http.Client{"web": newPIA().web, "server": client} {
+		if got := c.Transport.(*http.Transport).TLSClientConfig.MinVersion; got < tls.VersionTLS12 {
+			t.Errorf("%s: minimum version %#x", name, got)
+		}
+	}
+}
+
+func TestPIALeavesOutTheServersOfTheListThatCannotBeOne(t *testing.T) {
+	f, p := newFakePIA(t)
+	p.checkServer = newPIA().checkServer // as in production
+	place := func(ip, cn string) map[string]any {
+		r := piaPlace(ip+cn, "FR", false)
+		r["servers"] = map[string]any{"wg": []map[string]string{{"ip": ip, "cn": cn}}}
+		return r
+	}
+	f.regions = []map[string]any{place("192.0.2.1", "Server-12197-7a"), place("192.0.2.2", "paris.example.com")}
+	for _, ip := range []string{"127.0.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "2001:db8::1", "x"} {
+		f.regions = append(f.regions, place(ip, "good"))
+	}
+	for _, cn := range []string{"", "a b", "a/b", "a?x=", "a@b", "a:1", "-a", "a-", "a..b", ".a", "a.", "a\nb", "é", strings.Repeat("a", 64)} {
+		f.regions = append(f.regions, place("192.0.2.3", cn))
+	}
+	list, err := p.askServers(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range list.regions {
+		got = append(got, r.Servers.WG[0].CN)
+	}
+	if !slices.Equal(got, []string{"Server-12197-7a", "paris.example.com"}) {
+		t.Errorf("kept %q", got)
+	}
+	f.regions = slices.Repeat([]map[string]any{place("192.0.2.1", "good")}, piaMaxRegions+1)
+	if list, err := p.askServers(context.Background()); err != nil || len(list.regions) != piaMaxRegions {
+		t.Errorf("a very long list: %v, %v", list, err)
+	}
+}
+
+func TestPIAForgetsTheTokenOfOtherCredentials(t *testing.T) {
+	_, p := newFakePIA(t)
+	if err := p.Verify(context.Background(), piaUser); err != nil {
+		t.Fatal(err)
+	}
+	if p.forget(piaUser); p.savedToken(piaUser) == "" {
+		t.Error("its own credentials: forgotten")
+	}
+	if p.forget(Credentials{}); p.token != "" || p.owner == ownerOf(piaUser) {
+		t.Error("still there")
+	}
+
+	// An answer that comes just after the sign-out.
+	ctx, cancel := context.WithCancel(context.Background())
+	p.web = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		cancel()
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"token":"late"}`))}, nil
+	})}
+	if err := p.Verify(ctx, piaUser); err == nil || p.token != "" {
+		t.Errorf("late: err %v, token %q", err, p.token)
 	}
 }
 
@@ -499,16 +748,14 @@ func TestPIASkipsASilentServerAndStopsWhenCancelled(t *testing.T) {
 	defer silent.Close()
 	_, p := newFakePIA(t)
 	s := TunnelConfig{Server: "paris1", Endpoint: netip.MustParseAddrPort(silent.Addr().String())}
-	p.keyTimeout = 50 * time.Millisecond
-	_, err = p.register(context.Background(), s, piaToken)
+	_, err = p.register(context.Background(), s, piaToken, 50*time.Millisecond)
 	if !errors.Is(err, ErrProviderDown) {
 		t.Errorf("silent: %v", err)
 	}
 	expectNoPIASecret(t, err)
-	p.keyTimeout = time.Hour
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
-	if _, err = p.register(ctx, s, piaToken); err == nil {
+	if _, err = p.register(ctx, s, piaToken, time.Hour); err == nil {
 		t.Error("cancelled: no error")
 	}
 	expectNoPIASecret(t, err)
@@ -617,9 +864,9 @@ func TestPIANamesItsPlacesAndLabelsTheVirtualOnes(t *testing.T) {
 		}
 		got = append(got, line)
 	}
-	want := []string{"DZ Algeria (virtual):", "AU Australia: Streaming Optimized, Sydney,", "FR France: Streaming Optimized,",
-		"YY Mixed: Mixed (virtual), Town,", "NL Netherlands: Streaming Optimized,",
-		"GB United Kingdom: London,", "US United States: Alabama (virtual), Chicago, East Streaming Optimized,", "XX Xland: Twin, XX Twin,"}
+	want := []string{"DZ Algeria (virtual):", "AU Australia: Sydney,", "FR France:",
+		"YY Mixed: Mixed (virtual), Town,", "NL Netherlands:",
+		"GB United Kingdom: London,", "US United States: Alabama (virtual), Chicago,", "XX Xland: Twin, XX Twin,"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}

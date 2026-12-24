@@ -154,6 +154,7 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 	check("status", append(both[:len(both):len(both)], []sentence{
 		{ErrBadCredentials, nord, "bad_credentials", "NordVPN refused your token. Update it to connect again."},
 		{errLoginRefused, login, "bad_credentials", "Private Internet Access refused your username or password. Update your password to connect again."},
+		{fmt.Errorf("PIA: %w", errLoginMissing), login, "bad_credentials", "Your Private Internet Access username and password are missing. Enter them again in Settings."},
 		{limited, nord, "rate_limited", "NordVPN received too many requests."},
 		{ErrNoServer, abroad, "no_server", "No server is available in this location. Choose another location."},
 		{ErrNoServer, nord, "no_server", "No server is available now. App VPN keeps trying."},
@@ -533,6 +534,31 @@ func TestARefusedSignInWithAPasswordSpeaksOfThePassword(t *testing.T) {
 			t.Errorf("a very long %s: %s", field, body)
 		}
 	}
+}
+
+func TestTheTokenOfPIAIsForgottenWithItsCredentials(t *testing.T) {
+	signedIn := func() (*Manager, *pia) {
+		_, p := newFakePIA(t)
+		m, _ := fakeManager(t, oneApp())
+		m.providers[ProviderPIA] = p
+		if err := m.SignIn(context.Background(), ProviderPIA, piaUser); err != nil {
+			t.Fatal(err)
+		}
+		m.wg.Wait()
+		if p.savedToken(piaUser) == "" {
+			t.Fatal("no token")
+		}
+		return m, p
+	}
+	m, p := signedIn()
+	if err := m.SignOut(); err != nil || p.token != "" {
+		t.Errorf("signed out: err %v, token %q", err, p.token)
+	}
+	m, p = signedIn()
+	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "x"}); err != nil || p.token != "" {
+		t.Errorf("another provider: err %v, token %q", err, p.token)
+	}
+	m.wg.Wait()
 }
 
 // keepingProvider keeps the credentials it is asked to check.

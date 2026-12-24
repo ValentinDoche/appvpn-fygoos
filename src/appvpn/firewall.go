@@ -140,18 +140,6 @@ func ownSource(addr netip.Addr) (netip.Addr, error) {
 	return addr, nil
 }
 
-// addresses returns the IPv4 addresses of an interface.
-func addresses(link net.Interface) ([]netip.Addr, error) {
-	list, err := link.Addrs()
-	var res []netip.Addr
-	for _, a := range list {
-		if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() {
-			res = append(res, p.Addr())
-		}
-	}
-	return res, err
-}
-
 // allowLoopbackDNS lets the DNS that APPVPN_DNS takes from a loopback stub
 // (source 127.0.0.1) use the tunnel; without this setting the kernel drops it.
 // It would also let the tunnel reach the services listening on 127.0.0.1:

@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,13 +48,16 @@ const (
 	piaListTimeout    = 10 * time.Second
 	piaLatencyTimeout = time.Second
 	piaKeyTimeout     = 5 * time.Second // per server
+	piaSpareTimeout   = 2 * time.Second // the same, once a server accepted a key: it waits for the others
 
 	// A key stays on its server for hours: few of them, and one after the other.
 	piaCandidates = 2 // servers that accepted a key, per attempt
 	piaTries      = 5 // servers asked, per attempt
 
-	piaMaxList   = 4 << 20
-	piaMaxAnswer = 64 << 10
+	piaMaxList    = 4 << 20
+	piaMaxAnswer  = 64 << 10
+	piaMaxRegions = 1000 // the others are left out: there are about 200
+	piaMaxProbes  = 100  // at once
 )
 
 // The CA of PIA's servers and the key that signs their list, both from PIA's
@@ -69,11 +73,20 @@ var (
 	// errLoginRefused is ErrBadCredentials for a password: tried again rarely,
 	// or the provider may lock the account.
 	errLoginRefused = fmt.Errorf("user name or password: %w", ErrBadCredentials)
+	// errLoginMissing: nothing was asked. 0.5.0 drops them when it saves the
+	// settings, see Config.
+	errLoginMissing error = missingLogin{}
 	// errSubscription: the password is good, the subscription has ended.
 	errSubscription = errors.New("the subscription has expired")
 	// errKeyRefused: the servers refuse our key, even with a new token.
 	errKeyRefused = errors.New("the servers refused the key")
 )
+
+// missingLogin is an errLoginRefused that does not say that PIA refused.
+type missingLogin struct{}
+
+func (missingLogin) Error() string { return "no user name or no password" }
+func (missingLogin) Unwrap() error { return errLoginRefused }
 
 // pia signs in to Private Internet Access with a user name and a password. They
 // give a token, and each server accepts a WireGuard key with that token. The
@@ -86,9 +99,12 @@ type pia struct {
 	web               *http.Client   // for both URLs
 	roots             *x509.CertPool // of the servers: PIA's own CA alone
 	listKey           *rsa.PublicKey
-	keyTimeout        time.Duration
-	now               func() time.Time
-	latency           func(context.Context, netip.AddrPort) (time.Duration, error)
+	// Changed by the tests only.
+	keyTimeout, spareTimeout time.Duration
+	now                      func() time.Time
+	latency                  func(context.Context, netip.AddrPort) (time.Duration, error)
+	networks                 func() (ownNetworks, error)
+	checkServer              func(netip.Addr) error // the address of a server in the list
 
 	mu      sync.Mutex // for the fields below, never held during a request
 	token   string
@@ -111,7 +127,8 @@ func newPIA() *pia {
 	return &pia{
 		tokenURL: piaTokenURL, listURL: piaListURL,
 		web: piaClient(nil, "", netip.AddrPort{}), roots: roots, listKey: key.(*rsa.PublicKey),
-		keyTimeout: piaKeyTimeout, now: time.Now, latency: connectTime,
+		keyTimeout: piaKeyTimeout, spareTimeout: piaSpareTimeout, now: time.Now, latency: connectTime,
+		networks: readOwnNetworks, checkServer: checkHost,
 	}
 }
 
@@ -166,7 +183,7 @@ func (p *pia) answer(client *http.Client, req *http.Request, limit int64) (*http
 // askToken gets a new token and keeps it. A refusal leaves the one in place.
 func (p *pia) askToken(ctx context.Context, c Credentials) (string, error) {
 	if c.Username == "" || c.Password == "" {
-		return "", fmt.Errorf("PIA: %w", errLoginRefused) // dropped by an older version, see Config
+		return "", fmt.Errorf("PIA: %w", errLoginMissing)
 	}
 	ctx, cancel := context.WithTimeout(ctx, piaTokenTimeout)
 	defer cancel()
@@ -186,7 +203,7 @@ func (p *pia) askToken(ctx context.Context, c Credentials) (string, error) {
 	}
 	switch resp.StatusCode {
 	case http.StatusOK:
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusUnauthorized: // not 403: a firewall or a filter in front of PIA answers it
 		return "", fmt.Errorf("PIA: %w", errLoginRefused)
 	case http.StatusPaymentRequired:
 		return "", fmt.Errorf("PIA: %w", errSubscription)
@@ -201,6 +218,9 @@ func (p *pia) askToken(ctx context.Context, c Credentials) (string, error) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if ctx.Err() != nil { // cancelled by a sign-out: forget may have run already
+		return "", fmt.Errorf("PIA token: too late: %w", ErrProviderDown)
+	}
 	p.token, p.owner, p.expires = got.Token, ownerOf(c), p.now().Add(piaTokenTTL)
 	return got.Token, nil
 }
@@ -226,6 +246,15 @@ func (p *pia) dropToken(token string) {
 	defer p.mu.Unlock()
 	if p.token == token {
 		p.token = ""
+	}
+}
+
+// forget drops the token, unless it is the one of these credentials.
+func (p *pia) forget(keep Credentials) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.owner != ownerOf(keep) {
+		p.token, p.owner, p.expires = "", [sha256.Size]byte{}, time.Time{}
 	}
 }
 
@@ -266,8 +295,12 @@ type piaList struct {
 	regions []piaRegion
 }
 
+// piaServerName is the name of a machine: it goes into a URL and the log.
+var piaServerName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,9}$`)
+
 // parsePIAList reads the list: one line of JSON, then its signature in base64.
-func parsePIAList(data []byte, key *rsa.PublicKey) (*piaList, error) {
+// check refuses the addresses that are not a server's.
+func parsePIAList(data []byte, key *rsa.PublicKey, check func(netip.Addr) error) (*piaList, error) {
 	text, sig, _ := bytes.Cut(data, []byte("\n"))
 	signature, err := base64.StdEncoding.DecodeString(string(bytes.Join(bytes.Fields(sig), nil)))
 	sum := sha256.Sum256(text)
@@ -294,9 +327,9 @@ func parsePIAList(data []byte, key *rsa.PublicKey) (*piaList, error) {
 	for _, r := range raw.Regions {
 		r.Servers.WG = slices.DeleteFunc(r.Servers.WG, func(s piaServer) bool {
 			ip, err := netip.ParseAddr(s.IP)
-			return err != nil || !ip.Is4() || s.CN == ""
+			return err != nil || !ip.Is4() || check(ip) != nil || !piaServerName.MatchString(s.CN)
 		})
-		if !r.Offline && r.Name != "" && r.Country != "" && len(r.Servers.WG) > 0 {
+		if !r.Offline && r.Name != "" && r.Country != "" && len(r.Servers.WG) > 0 && len(l.regions) < piaMaxRegions {
 			l.regions = append(l.regions, r)
 		}
 	}
@@ -431,7 +464,7 @@ func (p *pia) askServers(ctx context.Context) (*piaList, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("PIA list: HTTP %d: %w", resp.StatusCode, ErrProviderDown)
 	}
-	list, err := parsePIAList(body, p.listKey)
+	list, err := parsePIAList(body, p.listKey, p.checkServer)
 	if err != nil {
 		return nil, fmt.Errorf("PIA list: %w: %w", err, ErrProviderDown)
 	}
@@ -448,6 +481,7 @@ func (p *pia) noneAnswered() {
 }
 
 // Countries leaves the number of servers out: the list has only some of them.
+// The regions for streaming are not cities.
 func (p *pia) Countries(ctx context.Context) ([]Country, error) {
 	list, err := p.servers(ctx)
 	if err != nil {
@@ -460,7 +494,7 @@ func (p *pia) Countries(ctx context.Context) ([]Country, error) {
 			c = &Country{Code: r.Country, Name: r.country}
 			byCode[r.Country] = c
 		}
-		if r.city != "" {
+		if r.city != "" && !r.streaming() {
 			c.Cities = append(c.Cities, City{Name: r.city})
 		}
 	}
@@ -487,8 +521,11 @@ func (p *pia) nearest(ctx context.Context, regions []piaRegion, port uint16) []p
 	}
 	list := make([]timed, len(regions))
 	var wg sync.WaitGroup
+	slots := make(chan struct{}, piaMaxProbes)
 	for i, r := range regions {
 		wg.Go(func() {
+			slots <- struct{}{} // never for long: they all end with ctx
+			defer func() { <-slots }()
 			took, err := p.latency(ctx, netip.AddrPortFrom(netip.MustParseAddr(r.Servers.WG[0].IP), port))
 			if err != nil {
 				took = time.Hour
@@ -535,28 +572,28 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 	servers = orderCandidates(servers, failed)
 
 	var res []TunnelConfig
-	var refused, limited error
+	var refused, limited, last error
+	limit := p.keyTimeout
 	for _, s := range servers[:min(len(servers), piaTries)] {
-		tc, err := p.register(ctx, s, token)
-		if errors.Is(err, errKeyRefused) && !renewed {
+		tc, err := p.register(ctx, s, token, limit)
+		if errors.Is(err, errKeyRefused) && !renewed && len(res) == 0 {
 			// The token may have ended sooner than expected: once, a new one.
 			renewed = true
 			p.dropToken(token)
 			if token, err = p.askToken(ctx, c); err != nil {
-				if len(res) > 0 {
-					break
-				}
 				return nil, err
 			}
-			tc, err = p.register(ctx, s, token)
+			tc, err = p.register(ctx, s, token, limit)
 		}
 		switch {
 		case err == nil:
-			res = append(res, tc)
+			res, limit = append(res, tc), p.spareTimeout
 		case errors.Is(err, errKeyRefused):
 			refused = err
 		case errors.Is(err, ErrRateLimited):
 			limited = err
+		default:
+			last = err
 		}
 		if len(res) == piaCandidates || ctx.Err() != nil {
 			break
@@ -572,11 +609,11 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 		return nil, refused
 	}
 	p.noneAnswered()
-	return nil, fmt.Errorf("PIA: no server accepts a key: %w", ErrProviderDown)
+	return nil, fmt.Errorf("no server accepts a key, the last one: %w", last)
 }
 
 // register gives a new key to a server and returns the tunnel it allows.
-func (p *pia) register(ctx context.Context, s TunnelConfig, token string) (TunnelConfig, error) {
+func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit time.Duration) (TunnelConfig, error) {
 	fail := func(what string, class error) (TunnelConfig, error) {
 		return TunnelConfig{}, fmt.Errorf("PIA server: %s: %w", what, class)
 	}
@@ -584,7 +621,7 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string) (Tunne
 	if err != nil {
 		return TunnelConfig{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, p.keyTimeout)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	u := url.URL{Scheme: "https", Host: net.JoinHostPort(s.Server, strconv.Itoa(int(s.Endpoint.Port()))), Path: "/addKey",
 		RawQuery: url.Values{"pt": {token}, "pubkey": {base64.StdEncoding.EncodeToString(key.PublicKey().Bytes())}}.Encode()}
@@ -626,15 +663,23 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string) (Tunne
 	if err != nil || !addr.Is4() || checkHost(addr) != nil {
 		return fail("no usable address", ErrProviderDown)
 	}
+	own, err := p.networks()
+	if err != nil {
+		return fail("the addresses of the NAS cannot be read", ErrProviderDown)
+	}
+	if own.reach(addr) {
+		return fail("its address for us is in a network of the NAS", ErrProviderDown)
+	}
 	s.PrivateKey, s.PeerKey = key.Bytes(), peer
 	s.Endpoint = netip.AddrPortFrom(s.Endpoint.Addr(), got.Port)
 	s.Address = netip.PrefixFrom(addr, addr.BitLen()) // alone: a wider one would route the home network into the tunnel
-	s.DNS = netip.MustParseAddr(piaDNS)
-	for _, text := range got.DNS {
-		if dns, err := netip.ParseAddr(text); err == nil && dns.Is4() && checkHost(dns) == nil {
+	for _, text := range append(got.DNS, piaDNS) {
+		// The kernel delivers what goes to an address of the NAS to the NAS itself,
+		// whatever the rules: a resolver there would ask by the home connection.
+		if dns, err := netip.ParseAddr(text); err == nil && dns.Is4() && checkHost(dns) == nil && !own.has(dns) {
 			s.DNS = dns
-			break
+			return s, nil
 		}
 	}
-	return s, nil
+	return fail("its DNS is an address of the NAS", ErrProviderDown)
 }

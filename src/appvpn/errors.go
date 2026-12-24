@@ -37,6 +37,7 @@ const (
 	textRulesFailed    = "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center."
 	textRulesRemain    = "You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them."
 	textLoginNotTaken  = " did not accept this username or password. Check both, then try again."
+	textLoginMissing   = " username and password are missing. Enter them again in Settings."
 	textLoginRefused   = " refused your username or password. Update your password to connect again."
 	textTokenNotTaken  = " did not accept this token. Check it or create a new one."
 	textTokenRefused   = " refused your token. Update it to connect again."
@@ -91,6 +92,8 @@ func userMessage(err error, cfg Config) string {
 		return "Your " + cfg.providerName() + " subscription has expired. Renew it, then try again."
 	case errors.Is(err, errKeyRefused):
 		return cfg.providerName() + " did not accept the key of this NAS. Check your subscription, then try again."
+	case errors.Is(err, errLoginMissing):
+		return "Your " + cfg.providerName() + textLoginMissing
 	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
 		return cfg.providerName() + textLoginRefused
 	case errors.Is(err, ErrBadCredentials):

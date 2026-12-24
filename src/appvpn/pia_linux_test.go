@@ -47,6 +47,7 @@ func (f *fakePIA) serveKeys(l lab, port uint16) {
 func TestNetnsPIAConnectsWithAKeyOfItsOwnAndRegistersAnotherOneWhenTheTunnelIsLost(t *testing.T) {
 	l := newLab(t)
 	f, p := newFakePIA(t)
+	p.networks = newPIA().networks
 	f.regions = []map[string]any{piaPlace("France", "FR", false, "paris1")}
 	f.serveKeys(l, 51995)
 	cfg := oneApp()
@@ -131,4 +132,44 @@ func TestNetnsPIAConnectsWithAKeyOfItsOwnAndRegistersAnotherOneWhenTheTunnelIsLo
 	}
 	m.Stop()
 	expect("stopped", "blocked")
+}
+
+func TestNetnsPIATakesNoAddressNorDNSOfTheHomeNetwork(t *testing.T) {
+	l := newLab(t)
+	l.sh("ip addr add 10.0.0.242/32 dev home0")
+	f, p := newFakePIA(t)
+	p.networks = newPIA().networks
+	f.regions = []map[string]any{piaPlace("France", "FR", false, "paris1")}
+	f.serveKeys(l, 51996)
+	accept, address := f.addKey, "192.168.1.1" // the home router's
+	f.addKey = func(q piaRequest) (int, string) {
+		code, body := accept(q)
+		body = strings.Replace(body, tunnelIP4, address, 1)
+		return code, strings.Replace(body, `["`+piaDNS, `["192.168.1.2","10.0.0.242","`+piaDNS, 1) // twice the NAS
+	}
+	cfg := oneApp()
+	cfg.Provider, cfg.Token = ProviderPIA, ""
+	cfg.Username, cfg.Password = piaUser.Username, piaUser.Password
+	m, _ := fakeManager(t, cfg)
+	m.net = kernel{}
+	m.providers[ProviderPIA] = p
+	m.connect()
+	m.wg.Wait()
+	expectState(t, "an address of the home network", m, StateError)
+	l.expect("an address of the home network", appUID, "tcp4", "192.168.1.1:80", "home")
+	l.expect("an address of the home network", appUID, "tcp4", "1.1.1.1:80", "blocked")
+
+	f.change(func() { address = tunnelIP4 })
+	m.connect()
+	m.wg.Wait()
+	expectState(t, "connected", m, StateConnected)
+	if dns := m.View().Status.DNS; dns != piaDNS {
+		t.Errorf("DNS %s", dns)
+	}
+	l.expect("DNS", appUID, "udp4", "192.168.1.1:53", "tunnel")
+	l.expect("web", appUID, "tcp4", "1.1.1.1:80", "tunnel")
+	l.expect("home", appUID, "tcp4", "192.168.1.1:80", "home")
+	l.expect("another user", otherUID, "tcp4", "192.168.1.1:80", "home")
+	m.Stop()
+	l.expect("stopped", appUID, "udp4", "192.168.1.1:53", "blocked")
 }

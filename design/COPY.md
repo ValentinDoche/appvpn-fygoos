@@ -212,7 +212,7 @@ In 3.3 to 3.9, {provider} is the name of the provider in use, as the server give
 | banner.exposed | **Apps exposed** The VPN is down and the kill switch is off. {n} apps use your home connection. | exposed | M: "Not protected" |
 | banner.exposedconnecting | **Apps exposed** The VPN is connecting and the kill switch is off. {n} apps may use your home connection. | connecting-exposed, reconnecting with the kill switch off | New |
 | banner.token | **Apps blocked** {provider} refused your token. Update it to connect again. | bad-token | M: "NordVPN no longer accepts your token", "2 apps are blocked until you add a new one." |
-| banner.login | **Apps blocked** see 4, `bad_credentials` | the same, for a login | New |
+| banner.login | **Apps blocked** see 4, `bad_credentials` | the same, for a login, refused or missing | New |
 | banner.server | **Apps blocked** No server is available in {place}. Choose another location. | no-server. {place} is added by the window, see 4 | M: "No server available in France, Paris", "Choose another city or country." |
 | banner.exposedreason | **Apps exposed** {reason} {n} apps use your home connection. | bad-token, no-server, any error, kill switch off | New |
 | banner.none | **No app uses the VPN** Choose the apps that should use it. | no-app | M: "No app uses the VPN yet", "The VPN is connected. Choose the apps that should use it." |
@@ -478,6 +478,7 @@ The API sends `error` (the sentence), `code` and, when the provider asked to wai
 | `bad_credentials` | status | NordVPN refused your token. Update it to connect again. | "The provider refused your sign-in. Disconnect and sign in again." |
 | `bad_credentials` | form, username and password | Private Internet Access did not accept this username or password. Check both, then try again. | New |
 | `bad_credentials` | status, username and password | Private Internet Access refused your username or password. Update your password to connect again. | New |
+| `bad_credentials` | status, username and password missing (see `set.loginmissing`): nothing was asked to the provider | Your Private Internet Access username and password are missing. Enter them again in Settings. | New |
 | `rate_limited` | form, `retryAfter` known | NordVPN received too many requests. Try again in {duration}. | "The provider asks to wait. Try again in a few minutes." |
 | `rate_limited` | form, no `retryAfter` | NordVPN received too many requests. Try again later. | same |
 | `rate_limited` | status | NordVPN received too many requests. The window adds `banner.retry` from `retryAt`: "Next try in {duration}." | "The provider asks to wait before the next connection." |

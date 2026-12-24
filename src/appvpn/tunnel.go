@@ -14,7 +14,6 @@ import (
 )
 
 const (
-	tunnelIf   = "appvpn0"
 	defaultMTU = 1420
 	// encryptedMark is set on the tunnel's own encrypted packets: they keep
 	// the app's socket owner, and the kill switch must let them out.
