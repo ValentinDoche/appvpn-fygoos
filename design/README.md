@@ -22,17 +22,17 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 ## Pages and states
 
 - `signin.html`: `provider`, `provider-8`, `provider-6`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `pia-empty`, `pia-error-username`, `pia-checking`, `pia-rejected`, `surfshark-empty`, `surfshark-error-empty`, `surfshark-checking`, `surfshark-rejected`, `proton-empty`, `ipvanish-empty`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`, `express-empty`, `ghost-empty`, `ghost-files`, `ghost-missing`, `ovpn-empty`, `ovpn-error-empty`, `ovpn-error-password`
-- `overview.html`: `connected`, `openvpn`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `key-no-answer`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`
-- `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`, `proton-file`, `openvpn-file`
+- `overview.html`: `connected`, `openvpn`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `key-no-answer`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`, `port-active`, `port-taken`
+- `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`, `proton-file`, `openvpn-file`, `no-port`
 - `apps.html`: `default`, `down-blocked`, `down-exposed`, `empty`, `with-docker`, `choose-again`
-- `settings.html`: `default`, `wireguard`, `proton`, `openvpn`, `update-token`, `update-token-rejected`, `login`, `update-password`, `update-password-rejected`, `key`, `update-key`, `update-key-rejected`, `kill-switch-off`, `copied`
+- `settings.html`: `default`, `wireguard`, `proton`, `openvpn`, `update-token`, `update-token-rejected`, `login`, `update-password`, `update-password-rejected`, `key`, `update-key`, `update-key-rejected`, `kill-switch-off`, `copied`, `port-off`, `port-waiting`, `port-asking`, `port-active`, `port-used`, `port-taken`, `port-unavailable`, `port-failed`, `port-address-error`, `qbt-setting`, `qbt-set`, `qbt-no-answer`, `qbt-login`, `qbt-other`, `qbt-not-chosen`
 - `dialogs.html`: `sign-out`, `sign-out-login`, `sign-out-key`, `sign-out-file`, `sign-out-brand`, `sign-out-openvpn`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
 
 `not-admin` replaces the whole window, whatever the page.
 
 ## House rules
 
-- The window is 1100x596. The page never scrolls, only inner lists do.
+- The window is 1100x596. The page never scrolls, only inner lists do. Two exceptions: Settings with port forwarding, which has more to say than the window can hold, and a window under 900 px, where the cards are in one column with the height of their content.
 - Light and dark are both designed. Dark is the class `dark` on `<html>`.
 - No inline style, no web font, no external file. Icons are inline SVG.
 - Plain English: "choose", "can't", "Recommended server", "VPN" (not "tunnel"). Sentence case.
@@ -72,7 +72,7 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | All | Chips on Apps without icon | Icon and word in every status chip | Never colour alone |
 | Overview | 2x2 grid only | Status banner above the same 2x2 grid | Says first if the apps are protected |
 | Overview | "Disconnect" | "Reconnect" | Sign out is now in Settings, with a confirmation. There is no Pause |
-| Overview | "Port forwarding" row | Removed | Never available, nothing to do about it |
+| Overview | "Port forwarding" row | "Port" row, only while there is a port, with "Copy" | With no port there is nothing to do here: Settings says why |
 | Overview | App rows 36 | 34 | 4 apps fit under the banner. More apps scroll in the card |
 | Overview | "Public IP" in Connection | "VPN IP address" | Not mistaken for the home address |
 | Overview | Upload line solid | Dashed, in the chart and its legend | Never colour alone |
@@ -130,6 +130,10 @@ The status word comes from the server and decides the dot, the banner title and 
 - **"Next try in..."** is in the banner, after the sentence and outside its live region: a screen reader must not read a countdown.
 - **"Runs as" is gone** from Apps: it shows a technical user name that nobody can act on here.
 - **The data is the same on every page**: 6 apps, 3 chosen (qBittorrent, Prowlarr, Sonarr), 2 of them running. `choose-again` has one more, not found.
+
+- **Port forwarding never changes the status.** A port that is missing, refused or kept closed is said in its own card, in amber with an icon: the apps are as protected as before.
+- **The Port row fills the Connection card**: at 1100x596 its 4 rows leave the usual 16 under them. Do not add a fifth one.
+- **Settings with a provider that can forward ports**: Port forwarding goes under Account and Protection to the other column, for two columns of about the same height.
 
 ## Contrast
 

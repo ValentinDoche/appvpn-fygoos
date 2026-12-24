@@ -163,6 +163,7 @@ dt { color: var(--muted); }
 dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 dd.bad { color: var(--bad); }
 dd svg { vertical-align: -3px; margin-right: var(--g-s); }
+dd.port { display: flex; flex-wrap: wrap; column-gap: var(--g-m); }
 .speeds { display: flex; gap: calc(2 * var(--g-l)); }
 .speeds .v { font-size: var(--f-xl); line-height: 28px; font-weight: 700; }
 .legend { display: flex; align-items: center; gap: var(--g-s); color: var(--muted); }
