@@ -11,28 +11,28 @@ import { readState, stateNames } from "./states.mjs";
 const COPY = readFileSync(new URL("../../design/COPY.md", import.meta.url), "utf8").replace(/\r?\n/g, " ");
 const PIA = "Private Internet Access", AT = "127.0.0.1:8080";
 const FAILED = PIA + " refused to give a port. App VPN keeps trying.";
-const UNUSED = "No app uses this port yet.", BY_HAND = " Enter it in your app, as the port for incoming connections.";
-const NOT_HERE = "Port forwarding is not available at this location.";
-const LOGIN = "qBittorrent asks for a password, and App VPN can't sign in to it. Enter the port by hand in qBittorrent: Tools › Options › Connection › Port used for incoming connections.";
-const TAKEN = "Another program uses port 47047, so App VPN keeps it closed. If it is one of your apps, choose it in Apps. To get another port, turn this option off, then on.";
+const UNUSED = "No app uses this port yet. Enter it in your app.", NOT_HERE = "Port forwarding is not available at this location.";
+const LOGIN = "qBittorrent asks for a password, which App VPN can't give. Enter the port by hand: Tools › Options › Connection › Port used for incoming connections.";
+const TAKEN = "Another program uses this port, so it is kept closed. Choose it in Apps, or turn this off and on for another port.";
 
 // The sentences of each state: those read by a screen reader, in their order.
 const SAYS = {
   "pf-off": [],
-  "pf-waiting": ["The port appears here when the VPN is connected.", "App VPN sets the port when it has one."],
-  "pf-asking": [`Asking ${PIA} for a port…`],
-  "pf-active": ["Your port is 47047.", UNUSED + BY_HAND],
-  "pf-used": ["Your port is 47047.", "qBittorrent uses this port."],
-  "pf-taken": ["Your port is 47047.", TAKEN],
-  "pf-unavailable": [NOT_HERE],
-  "pf-unavailable-any": ["This server can't give a port. Reconnect to use another one."],
+  "pf-waiting": ["Waiting for the VPN."],
+  "pf-asking": ["Asking for a port…"],
+  "pf-active": ["Port 47047", UNUSED],
+  "pf-used": ["Port 47047", "qBittorrent uses this port."],
+  "pf-taken": ["Port 47047", TAKEN],
+  "pf-unavailable": ["Not available at this location."],
+  "pf-unavailable-any": ["This server can't give a port."],
   "pf-failed": [FAILED],
-  "pf-qbt-setting": ["Your port is 47047.", UNUSED, "Setting the port in qBittorrent…"],
-  "pf-qbt-set": ["Your port is 47047.", "qBittorrent uses this port.", "The port is set in qBittorrent."],
-  "pf-qbt-no-answer": ["Your port is 47047.", UNUSED, `qBittorrent does not answer at ${AT}. Check that it is running, and its address. App VPN keeps trying.`],
-  "pf-qbt-login": ["Your port is 47047.", UNUSED, LOGIN],
-  "pf-qbt-other": ["Your port is 47047.", UNUSED, `The app at ${AT} is not qBittorrent. Check the address.`],
-  "pf-qbt-not-chosen": ["Your port is 47047.", TAKEN, `The program at ${AT} is not one of your chosen apps. Check the address, or choose qBittorrent in Apps.`]
+  "pf-qbt-setting": ["Port 47047", "Setting the port in qBittorrent…"],
+  "pf-qbt-set": ["Port 47047", "qBittorrent uses this port."],
+  "pf-qbt-set-only": ["Port 47047", "The port is set in qBittorrent."],
+  "pf-qbt-no-answer": ["Port 47047", "qBittorrent does not answer. Check the address, and that it is running. App VPN keeps trying."],
+  "pf-qbt-login": ["Port 47047", LOGIN],
+  "pf-qbt-other": ["Port 47047", "This address is not the one of qBittorrent."],
+  "pf-qbt-not-chosen": ["Port 47047", TAKEN, "The program at this address is not a chosen app. Check the address, or choose qBittorrent in Apps."]
 };
 
 const plain = (html) => html.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]*>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
@@ -61,7 +61,8 @@ function setup(name, page = "settings", { fail, change = {}, answer } = {}) {
   };
   ctx.field = (key) => document.querySelector(`[data-key="${key}"]`);
   ctx.click = (action) => PAGES[page].on.click[action]({}, ctx);
-  ctx.save = (value) => { ctx.field("qbt-address").value = value; PAGES[page].on.submit["save-qbt"]({}, ctx); return settled(); };
+  ctx.type = (value) => { ctx.field("qbt-address").value = value; PAGES[page].on.input["qbt-address"](ctx.field("qbt-address"), ctx); };
+  ctx.save = (value) => { ctx.type(value); PAGES[page].on.submit["save-qbt"]({}, ctx); return settled(); };
   ctx.render();
   return ctx;
 }
@@ -76,15 +77,19 @@ test("every state of the port and of qBittorrent has its sentences, read by scre
 });
 
 test("the texts of the card are those of COPY.md", () => {
-  const asWritten = (text) => text.replace(/47047/g, "{port}").replaceAll(AT, "{address}").replace("Asking " + PIA, "Asking {provider}").replace(/^qBittorrent uses/, "{app} uses").replace(BY_HAND, "");
+  const asWritten = (text) => text.replace("47047", "{port}").replace(/^qBittorrent uses/, "{app} uses");
   for (const [name, says] of Object.entries(SAYS)) {
-    const fixed = [...setup(name).card.replace(/<svg.*?<\/svg>/g, "").matchAll(/>([^<]+)</g)].map((m) => m[1].replace(/&#39;/g, "'"))
-      .filter((t) => !/^(Your port is |47047|\.)$/.test(t) && t !== UNUSED + BY_HAND);
+    const fixed = [...setup(name).card.replace(/<svg.*?<\/svg>/g, "").matchAll(/>([^<]+)</g)].map((m) => m[1].replace(/&#39;/g, "'"));
     for (const text of [...says, ...fixed].map(asWritten)) {
-      if (text !== FAILED) assert.ok(COPY.includes(`| ${text} |`) || COPY.includes(` ${text} `) || COPY.includes(`"${text}"`), `${name}: "${text}" is not in COPY.md`);
+      if (text !== FAILED) assert.ok(COPY.includes(`| ${text} |`) || COPY.includes(`"${text}"`), `${name}: "${text}" is not in COPY.md`);
     }
   }
-  assert.ok(COPY.includes(BY_HAND));
+});
+
+test("when all is well the card has nothing more than its switches, the port, the address and one sentence", () => {
+  assert.equal(plain(setup("pf-qbt-set").card).replace(/\s+/g, " "), "Port forwardingLets other people reach a chosen app.Port 47047CopyqBittorrent uses this port." +
+    "Set it in qBittorrentAlso turns off UPnP in qBittorrent.qBittorrent address");
+  assert.equal(plain(setup("pf-off").card), "Port forwardingLets other people reach a chosen app.");
 });
 
 test("a provider that can't forward ports has no word about it, on any page", () => {
@@ -99,7 +104,8 @@ test("a provider that can't forward ports has no word about it, on any page", ()
 
 test("the first switch sends one explicit value, and shows the rest only when on", () => {
   const off = setup("pf-off");
-  assert.match(button(off.card, "portForward"), /role="switch" aria-checked="false" aria-labelledby="portForward-label" aria-describedby="portForward-text"/);
+  assert.match(button(off.card, "portForward"), /role="switch" aria-checked="false" aria-labelledby="port-title" aria-describedby="portForward-text"/);
+  assert.match(off.card, /<h2 class="lbl" id="port-title">Port forwarding<\/h2>/);
   assert.equal(button(off.card, "qbittorrent"), undefined);
   off.click("portForward");
   assert.deepEqual(off.calls, [["options", { portForward: true }]]);
@@ -116,11 +122,10 @@ test("the qBittorrent switch keeps the address, and has no username nor password
   off.click("qbittorrent");
   on.click("qbittorrent");
   assert.deepEqual([off.calls, on.calls], [[["qbittorrent", { on: true }]], [["qbittorrent", { on: false }]]]);
-  assert.match(input(on.card), new RegExp(`value="${AT}" aria-describedby="qbt-address-help">`));
-  assert.match(on.card, /<label for="qbt-address">Address of its web interface<\/label>/);
+  assert.match(input(on.card), new RegExp(`value="${AT}">`));
+  assert.match(on.card, /<label for="qbt-address">qBittorrent address<\/label>/);
   assert.equal(on.card.match(/<input/g).length, 1);
   assert.doesNotMatch(on.card, /type="password"|username/i);
-  assert.match(plain(on.card), /It also turns off its UPnP port mapping, which is useless behind a VPN\./);
 });
 
 test("a new address is sent as typed without its spaces, then shown as the server saved it", async () => {
@@ -130,8 +135,25 @@ test("a new address is sent as typed without its spaces, then shown as the serve
   await ctx.save(" http://127.0.0.1:48080/ ");
   assert.deepEqual(ctx.calls, [["qbittorrent", { on: true, address: "http://127.0.0.1:48080/" }]]);
   assert.equal(ctx.field("qbt-address").value, "127.0.0.1:48080");
-  assert.ok(ctx.field("save-qbt").focused);
-  assert.doesNotMatch(ctx.card, /aria-invalid/);
+  assert.ok(ctx.field("qbt-address").focused);
+  assert.doesNotMatch(ctx.card, /aria-invalid|data-key="save-qbt"/);
+});
+
+test("Save is there only while the field has another address", async () => {
+  const ctx = setup("pf-qbt-set"), shown = () => !!button(ctx.card, "save-qbt");
+  assert.ok(!shown());
+  await ctx.save(AT); // Enter
+  assert.deepEqual(ctx.calls, []);
+  for (const [typed, expected] of [["127.0.0.1:80801", true], [AT, false], ["", true]]) {
+    ctx.type(typed);
+    assert.equal(shown(), expected, typed);
+  }
+  for (const action of ["qbittorrent", "portForward"]) {
+    ctx.type("x");
+    ctx.click(action);
+    ctx.render();
+    assert.ok(!shown(), action);
+  }
 });
 
 test("an empty or refused address is said under the field, which gets the focus", async () => {
@@ -141,12 +163,12 @@ test("an empty or refused address is said under the field, which gets the focus"
     ctx.field("qbt-address").focused = false;
     await ctx.save(typed);
     assert.equal(ctx.calls.length, calls); // the POST, then a read of the state
-    assert.match(input(ctx.card), /aria-describedby="qbt-address-error qbt-address-help" aria-invalid="true"/);
+    assert.match(input(ctx.card), /aria-describedby="qbt-address-error" aria-invalid="true"/);
     assert.ok(ctx.card.includes(`id="qbt-address-error" data-live="assertive"`) && plain(ctx.card).includes(error));
     assert.ok(ctx.field("qbt-address").focused);
     assert.equal(ctx.field("qbt-address").value, typed, "what is typed stays");
     assert.doesNotMatch(ctx.html, /192\.0\.2\.7/);
-    PAGES.settings.on.input["qbt-address"]({}, ctx);
+    ctx.type("127.0.0.1:1");
     assert.doesNotMatch(ctx.card, /aria-invalid/);
   }
 });
@@ -165,6 +187,7 @@ test("nothing can be changed while a change runs or when App VPN does not answer
   for (const mood of [{ busy: true }, { stale: true }]) {
     const { ui, state } = setup("pf-qbt-set");
     Object.assign(ui, mood);
+    ui.settings.addressChanged = true;
     const card = region(mainHTML(state, ui, "settings"), "port");
     for (const key of ["portForward", "qbittorrent", "save-qbt"]) assert.match(button(card, key), / disabled/, key);
     assert.doesNotMatch(button(card, "copy-port"), / disabled/);

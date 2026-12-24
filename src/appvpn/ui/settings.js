@@ -188,8 +188,8 @@ async function copy(ctx) {
 
 export const settings = {
   title: "Settings",
-  // portCopy, addressError: see port.js. signError: under the field. at: which one, for a login (see loginInputs).
-  init: () => ({ editing: false, saving: false, signError: "", at: "", diagError: "", copied: null, portCopy: null, addressError: "" }),
+  // portCopy, address...: see port.js. signError: under the field. at: which one, for a login (see loginInputs).
+  init: () => ({ editing: false, saving: false, signError: "", at: "", diagError: "", copied: null, portCopy: null, addressError: "", addressChanged: false }),
   enter(ctx) {
     ctx.ui.settings = settings.init(); // a new object: what still runs belongs to the old one
     ctx.ui.settings.editing = refused(ctx.state); // the banner sends here to update it

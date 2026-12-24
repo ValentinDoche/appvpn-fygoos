@@ -340,7 +340,8 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .says.ok { color: var(--ok); }
 .says.warn { color: var(--warn); }
 .says .link { min-height: 19px; }
-.copyport { min-width: 104px; }
+/* The address and Save stay on one line down to 360. */
+.setcard .qbt .line > .input { flex-basis: 120px; }
 
 /* Dialog: a native <dialog>. The padding is on the box inside: a click on the dialog itself is a click outside.
    --scrim has a fallback for browsers where ::backdrop does not inherit it. */

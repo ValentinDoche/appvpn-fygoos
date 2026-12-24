@@ -41,7 +41,7 @@ In the tables, "M" is a mockup, "S" is the shipped `app.js`, "Go" is the Go code
 | Recommended server | The server used when no city, or no country, is chosen: the provider's own choice, or the one App VPN finds the fastest to answer when the provider recommends none | Fastest server, Best server |
 | location | Country and city together | region, place |
 | port forwarding | The feature: the VPN provider lets one port in, for a chosen app | port mapping (that is UPnP), open port |
-| port | The number that the provider gives. "Your port" | forwarded port, external port, listening port |
+| port | The number that the provider gives. "Port 47047" | forwarded port, external port, listening port |
 | web interface | The page of qBittorrent in the browser | WebUI, admin page |
 | NAS | The machine | server (that is the VPN server), box |
 | report | The diagnostics text | log, dump |
@@ -487,31 +487,28 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.ipv6.on | Always on while the kill switch is on. | kill switch on | S: "Always on with the kill switch." |
 | set.ipv6.off | Stops the apps that use the VPN from using IPv6 outside it. | kill-switch-off | M, S: "Stops these apps from using IPv6 outside the VPN." |
 | set.start | App VPN connects by itself when it starts. | all | M: "... when the NAS starts." |
-| port.title | Port forwarding | card, only when the state has `portForward`: a provider that can forward ports | New |
-| port.label | Get a port | switch, off by default | New |
-| port.help | Lets people on the internet reach a chosen app through the VPN, such as a torrent app. | under the switch, always | New |
-| port.waiting | The port appears here when the VPN is connected. | port-waiting | New |
-| port.asking | Asking {provider} for a port… | port-asking | New |
-| port.active | Your port is {port}. | port-active, with the button "Copy" | New |
-| port.unused | No app uses this port yet. With the qBittorrent switch off, then: Enter it in your app, as the port for incoming connections. | port-active, no `app` | New |
+| port.title | Port forwarding | card, only when the state has `portForward`: a provider that can forward ports. Also the name of its first switch, off by default | New |
+| port.help | Lets other people reach a chosen app. | beside the switch, always | New |
+| port.waiting | Waiting for the VPN. | port-waiting | New |
+| port.asking | Asking for a port… | port-asking | New |
+| port.active | Port {port} | port-active, with "Copy" | New |
+| port.unused | No app uses this port yet. Enter it in your app. | port-active, no `app`, the qBittorrent switch off | New |
 | port.used | {app} uses this port. | port-used, `app` | New |
-| port.taken | Another program uses port {port}, so App VPN keeps it closed. If it is one of your apps, choose it in Apps. To get another port, turn this option off, then on. | port-taken, link "Choose apps" | New |
-| port.none | Port forwarding is not available at this location. | port-unavailable, a country is chosen, link "Change location" | New |
-| port.noneany | This server can't give a port. Reconnect to use another one. | same, any country, button "Reconnect" | New |
+| port.taken | Another program uses this port, so it is kept closed. Choose it in Apps, or turn this off and on for another port. | port-taken, link "Choose apps" | New |
+| port.none | Not available at this location. | port-unavailable, a country is chosen, link "Change location" | New |
+| port.noneany | This server can't give a port. | same, any country, button "Reconnect" | New |
 | port.failed | see 4: the sentence of the server | port-failed | New |
-| qbt.label | Set the port in qBittorrent | second switch, only while the first is on. Off by default | New |
-| qbt.help | App VPN keeps the port up to date in qBittorrent. It also turns off its UPnP port mapping, which is useless behind a VPN. | under the switch, always | New |
-| qbt.address | Address of its web interface | the switch is on. The field has the saved address, else 127.0.0.1:8080, and a button "Save" | New |
-| qbt.address.help | 127.0.0.1 is your NAS itself. The port is the one you open qBittorrent with. | under the field | New |
+| qbt.label | Set it in qBittorrent | second switch, only while the first is on. Off by default | New |
+| qbt.help | Also turns off UPnP in qBittorrent. | under the switch, always | New |
+| qbt.address | qBittorrent address | the switch is on. The field has the saved address, else 127.0.0.1:8080. "Save" is beside it only while the field differs | New |
 | qbt.address.empty | Enter the address of qBittorrent. | under the field, empty | New |
 | qbt.address.refused | see 4, `invalid_address` | port-address-error, under the field | New |
-| qbt.waiting | App VPN sets the port when it has one. | no port yet | New |
 | qbt.setting | Setting the port in qBittorrent… | qbt-setting | New |
-| qbt.set | The port is set in qBittorrent. | qbt-set | New |
-| qbt.noanswer | qBittorrent does not answer at {address}. Check that it is running, and its address. App VPN keeps trying. | qbt-no-answer | New |
-| qbt.login | qBittorrent asks for a password, and App VPN can't sign in to it. Enter the port by hand in qBittorrent: Tools › Options › Connection › Port used for incoming connections. | qbt-login. No field for a username nor a password | New |
-| qbt.other | The app at {address} is not qBittorrent. Check the address. | qbt-other | New |
-| qbt.notchosen | The program at {address} is not one of your chosen apps. Check the address, or choose qBittorrent in Apps. | qbt-not-chosen, link "Choose apps" (not twice in the card) | New |
+| qbt.set | The port is set in qBittorrent. | set, no `app` yet. Then `port.used` says it alone: one line when all is well | New |
+| qbt.noanswer | qBittorrent does not answer. Check the address, and that it is running. App VPN keeps trying. | qbt-no-answer | New |
+| qbt.login | qBittorrent asks for a password, which App VPN can't give. Enter the port by hand: Tools › Options › Connection › Port used for incoming connections. | qbt-login. No field for a username nor a password | New |
+| qbt.other | This address is not the one of qBittorrent. | qbt-other | New |
+| qbt.notchosen | The program at this address is not a chosen app. Check the address, or choose qBittorrent in Apps. | qbt-not-chosen, link "Choose apps" (not twice in the card) | New |
 | set.diag | Diagnostics | all | |
 | set.report | The report has the version, VPN state, chosen apps, network rules and last log lines. Your sign-in details, keys and home IP address are removed. | all | M: "A report has the version, VPN state, last handshake, last errors and network rules. ..."; S: "A text file for a bug report. ..." |
 | set.copy | Copy diagnostics | all | |
@@ -741,13 +738,12 @@ Shown as those of a WireGuard file. {option} is always a word of our own lists, 
 | {n} apps with full access to the NAS | The API sends the count. It does not today: leave the line out |
 | App VPN connects by itself when it starts | Always true when signed in. "When the NAS starts" is false if the app was stopped before |
 | The report has... | Follow `diagnostics.go`. The age of the last handshake is there too since 0.4.0, no need to list it |
-| Your port is {port} | `portForward.state` is `active`: the provider gave it and keeps it. Never write that it is open or can be reached: nothing proves it |
+| Port {port} | `portForward.state` is `active`: the provider gave it and keeps it. Never write that it is open or can be reached: nothing proves it |
 | {app} uses this port | `portForward.app`: a program of this chosen app listens on the port |
 | No app uses this port yet | `active`, neither `app` nor `taken`: nothing listens on it |
-| Another program uses port {port} | `portForward.taken`: what listens on it is not a chosen app |
+| Another program uses this port | `portForward.taken`: what listens on it is not a chosen app |
 | The port is set in qBittorrent | `qbittorrent.state` is `set`: it is in the settings of qBittorrent. That it listens is `port.used` |
-| It also turns off its UPnP port mapping | App VPN writes these two settings of qBittorrent and nothing else |
-| App VPN keeps the port up to date in qBittorrent | It checks again by itself. Turning the switch off changes nothing in qBittorrent |
+| Also turns off UPnP in qBittorrent | App VPN writes the port and this setting of qBittorrent, and nothing else. Turning the switch off changes nothing there |
 | Home IP address removed from the report | Always: other public addresses are replaced too, but the ones of the VPN provider stay |
 | Your token is deleted from the NAS | After a sign-out. The token stays valid in the Nord Account: never write "revoked" |
 | Your private key is deleted from the NAS | After a sign-out. The key stays valid at Surfshark: never write "revoked" |

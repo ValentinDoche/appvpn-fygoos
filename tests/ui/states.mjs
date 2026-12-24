@@ -22,6 +22,7 @@ const PORTS = {
   "pf-failed": { portForward: forward({ state: "failed", code: "port_refused", error: "Private Internet Access refused to give a port. App VPN keeps trying." }) },
   "pf-qbt-setting": { portForward: qbt("setting") },
   "pf-qbt-set": { portForward: qbt("set", APP) },
+  "pf-qbt-set-only": { portForward: qbt("set") },
   "pf-qbt-no-answer": { portForward: qbt("no_answer") },
   "pf-qbt-login": { portForward: qbt("login_needed") },
   "pf-qbt-other": { portForward: qbt("not_qbittorrent") },
