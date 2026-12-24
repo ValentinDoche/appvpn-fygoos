@@ -4,7 +4,6 @@ package appvpn
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"net/netip"
 	"time"
@@ -50,7 +49,7 @@ type QBittorrentView struct {
 // tunnelPort is the port of a tunnel: it ends with it. Changed with mu held.
 type tunnelPort struct {
 	port   uint16             // that the provider sends to the tunnel, 0 for none
-	bound  time.Time          // last accepted by the provider, on the monotonic clock
+	bound  time.Time          // last accepted by the provider
 	next   time.Time          // next request; zero: now
 	cancel context.CancelFunc // of the running request, nil when there is none
 	wait   backoff
@@ -72,6 +71,20 @@ func (t *liveTunnel) endPort() {
 	t.port = tunnelPort{}
 }
 
+// endPortLocked also ends what is running in qBittorrent, for a port that is
+// given up with its settings; with mu held.
+func (m *Manager) endPortLocked() {
+	m.tunnel.endPort()
+	m.checkQBittorrentLocked(time.Now())
+}
+
+// elapsed is the time between two readings of the clock, the longer of the two
+// that it has: the monotonic one stops while the NAS sleeps, the wall one may be
+// set back.
+func elapsed(from, to time.Time) time.Duration {
+	return max(to.Sub(from), to.Round(0).Sub(from.Round(0)))
+}
+
 // portForwarderLocked is nil when the current provider forwards no port.
 func (m *Manager) portForwarderLocked() portForwarder {
 	f, _ := m.providers[m.cfg.Provider].(portForwarder)
@@ -90,8 +103,11 @@ func (m *Manager) openPortLocked() openPort {
 		log.Printf("port forwarding: closed, who listens cannot be read: %v", err)
 	}
 	p.use, p.unread = usersOf(list, netip.AddrPortFrom(m.tunnel.Address.Addr(), p.port), m.cfg.uidList()), err != nil
-	if err != nil {
+	switch web, werr := parseQBittorrentAddress(m.cfg.qbittorrentAddress()); {
+	case err != nil:
 		p.use = portUse{}
+	case werr == nil && web.Port() == p.port:
+		p.use = portUse{foreign: true} // the web interface of qBittorrent must never be reached
 	}
 	return p.use.open(p.port)
 }
@@ -114,12 +130,12 @@ func (m *Manager) checkPortLocked(now time.Time) {
 		return
 	}
 	p := &t.port
-	if p.port != 0 && now.Sub(p.bound) >= portLife {
+	if p.port != 0 && elapsed(p.bound, now) >= portLife {
 		log.Print("port forwarding: closed, the provider has not renewed it")
 		p.port, p.use = 0, portUse{}
 	}
 	f := m.portForwarderLocked()
-	if f == nil || !t.routed || t.lost || !t.PortVia.IsValid() || m.status.State != StateConnected || p.cancel != nil || now.Before(p.next) {
+	if f == nil || !t.routed || t.lost || !t.PortVia.IsValid() || m.status.State != StateConnected || p.cancel != nil || elapsed(p.next, now) < 0 {
 		return
 	}
 	ctx, cancel := context.WithCancel(m.ctx)
@@ -146,6 +162,8 @@ func (m *Manager) portAnswered(ctx context.Context, t *liveTunnel, got forwarded
 	}
 	p, now := &t.port, time.Now()
 	p.cancel = nil
+	// A claim that changes along with an error: the provider refused the old one.
+	refused := err != nil && claim != m.cfg.claim()
 	if claim != m.cfg.claim() {
 		cfg := m.cfg
 		cfg.setClaim(claim)
@@ -159,6 +177,12 @@ func (m *Manager) portAnswered(ctx context.Context, t *liveTunnel, got forwarded
 			log.Printf("port forwarding: %v", err)
 		}
 		p.err, p.next = err, now.Add(p.wait.next(err))
+		if refused && p.port != 0 {
+			log.Print("port forwarding: closed, the provider has refused it")
+			p.port, p.use = 0, portUse{}
+			m.applyRulesLocked() // a failure is shown by the state, and retried
+			m.checkQBittorrentLocked(now)
+		}
 		return
 	}
 	if p.err != nil || p.port != got.Port {
@@ -182,36 +206,6 @@ func (m *Manager) canTakePort(port uint16) bool {
 	return err == nil && canTake(list, port, cfg.uidList())
 }
 
-// SetPortForward turns the port forwarding on or off. Off, the port is closed at
-// once and forgotten: the next one is another. The tunnel stays.
-func (m *Manager) SetPortForward(on bool) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.portForwarderLocked() == nil {
-		return errBadRequest
-	}
-	cfg := m.cfg
-	cfg.PortForward = on
-	if !on {
-		cfg.setClaim(portClaim{})
-	}
-	if err := m.saveLocked(cfg); err != nil {
-		return err
-	}
-	if on {
-		return nil // asked at the next sample
-	}
-	m.tunnel.endPort()
-	m.checkQBittorrentLocked(time.Now())
-	if m.open.port == 0 {
-		return nil
-	}
-	if err := m.applyRulesLocked(); err != nil {
-		return fmt.Errorf("%w: %w", ErrRulesFailed, err)
-	}
-	return nil
-}
-
 // portViewLocked is nil when the provider forwards no port; with mu held.
 func (m *Manager) portViewLocked() *PortView {
 	if !m.cfg.signedIn() || m.portForwarderLocked() == nil {
@@ -233,10 +227,11 @@ func (m *Manager) portViewLocked() *PortView {
 	default:
 		v.State = portAsking
 	}
+	web, webErr := parseQBittorrentAddress(v.QBittorrent.Address)
 	switch {
 	case !v.QBittorrent.On:
 		v.QBittorrent.State = qbtOff
-	case v.State != portActive:
+	case v.State != portActive, webErr == nil && web.Port() == v.Port:
 		v.QBittorrent.State = qbtWaiting
 	case m.qbt == nil:
 		v.QBittorrent.State = qbtSetting
@@ -261,8 +256,8 @@ type qbtSync struct {
 // the last one.
 func (m *Manager) checkQBittorrentLocked(now time.Time) {
 	var want qbtSync
-	if m.cfg.PortForward && m.cfg.QBittorrent && m.tunnel != nil && m.tunnel.port.port != 0 {
-		if addr, err := parseQBittorrentAddress(m.cfg.qbittorrentAddress()); err == nil {
+	if m.cfg.signedIn() && m.cfg.PortForward && m.cfg.QBittorrent && m.tunnel != nil && m.tunnel.port.port != 0 {
+		if addr, err := parseQBittorrentAddress(m.cfg.qbittorrentAddress()); err == nil && addr.Port() != m.tunnel.port.port {
 			want = qbtSync{addr: addr, port: m.tunnel.port.port, state: qbtSetting}
 		}
 	}
@@ -279,7 +274,7 @@ func (m *Manager) checkQBittorrentLocked(now time.Time) {
 		m.qbt = &want
 	}
 	q := m.qbt
-	if q.cancel != nil || now.Before(q.next) {
+	if q.cancel != nil || elapsed(q.next, now) < 0 {
 		return
 	}
 	ctx, cancel := context.WithCancel(m.ctx)

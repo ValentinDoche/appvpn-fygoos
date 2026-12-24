@@ -66,7 +66,7 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	}
 	if m.tunnel != nil && other {
 		m.tunnel.lost = true // it belongs to the old account
-		m.tunnel.endPort()
+		m.endPortLocked()
 	}
 	if other {
 		m.last, m.lastLeak = nil, nil
@@ -105,7 +105,7 @@ func (m *Manager) SignOut() error {
 		return err
 	}
 	m.endAttemptLocked()
-	m.tunnel.endPort() // before the token is forgotten: its request could bring it back
+	m.endPortLocked() // before the token is forgotten: its request could bring it back
 	m.forgetSessionsLocked()
 	m.startOverLocked()
 	m.failed = nil
@@ -188,8 +188,20 @@ func (m *Manager) SetApp(name string, on bool) error {
 
 // SetOptions changes the kill switch or the IPv6 block (nil: unchanged).
 func (m *Manager) SetOptions(killSwitch, blockIPv6 *bool) error {
+	return m.changeOptions(killSwitch, blockIPv6, nil)
+}
+
+// SetPortForward turns the port forwarding on or off. Off, the port is closed at
+// once and forgotten: the next one is another. The tunnel stays.
+func (m *Manager) SetPortForward(on bool) error { return m.changeOptions(nil, nil, &on) }
+
+// changeOptions saves all the changes at once (nil: unchanged), then applies them.
+func (m *Manager) changeOptions(killSwitch, blockIPv6, portForward *bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if portForward != nil && m.portForwarderLocked() == nil {
+		return errBadRequest
+	}
 	cfg := m.cfg
 	if killSwitch != nil {
 		cfg.KillSwitch = *killSwitch
@@ -197,8 +209,28 @@ func (m *Manager) SetOptions(killSwitch, blockIPv6 *bool) error {
 	if blockIPv6 != nil {
 		cfg.BlockIPv6 = *blockIPv6
 	}
+	if portForward != nil {
+		cfg.PortForward = *portForward
+		if !*portForward {
+			cfg.setClaim(portClaim{})
+		}
+	}
 	if err := m.saveLocked(cfg); err != nil {
 		return err
+	}
+	if !cfg.PortForward {
+		m.endPortLocked()
+	}
+	if killSwitch == nil && blockIPv6 == nil {
+		// The port alone: the tests of the apps stay valid. On, it is asked at the
+		// next sample.
+		if cfg.PortForward || m.open.port == 0 && m.rulesErr == nil {
+			return nil
+		}
+		if err := m.applyRulesLocked(); err != nil {
+			return fmt.Errorf("%w: %w", ErrRulesFailed, err)
+		}
+		return nil
 	}
 	return m.rulesChangedLocked()
 }

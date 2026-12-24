@@ -104,15 +104,7 @@ func (a api) options(_ *http.Request, body json.RawMessage) error {
 	if req.KillSwitch == nil && req.BlockIPv6 == nil && req.PortForward == nil {
 		return errBadRequest // an unknown field must not look like a change
 	}
-	if req.PortForward != nil {
-		if err := a.m.SetPortForward(*req.PortForward); err != nil {
-			return err
-		}
-		if req.KillSwitch == nil && req.BlockIPv6 == nil {
-			return nil
-		}
-	}
-	return a.m.SetOptions(req.KillSwitch, req.BlockIPv6)
+	return a.m.changeOptions(req.KillSwitch, req.BlockIPv6, req.PortForward)
 }
 
 func (a api) qbittorrent(_ *http.Request, body json.RawMessage) error {

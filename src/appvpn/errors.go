@@ -170,7 +170,7 @@ func portMessage(err error, cfg Config) string {
 	case errors.Is(err, errSubscription):
 		return userMessage(err, cfg)
 	case errors.Is(err, ErrBadCredentials):
-		return name + " refused your username or password, so App VPN has no port. Update your password in Settings."
+		return name + " refused your username or password. Update your password."
 	case errors.Is(err, ErrRateLimited):
 		return name + textRateLimited + " App VPN asks for a port again later."
 	case errors.Is(err, ErrProviderDown):

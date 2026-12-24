@@ -17,16 +17,26 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unsafe"
 )
 
 // forwardingProvider also forwards a port.
 type forwardingProvider struct {
 	fakeProvider
 	mu     sync.Mutex
-	err    error         // of the next requests
-	wait   chan struct{} // nil: the answer comes at once
-	claims []portClaim   // received
-	loc    Location      // of the last connection
+	err    error           // of the next requests
+	wait   chan struct{}   // nil: the answer comes at once
+	claims []portClaim     // received
+	loc    Location        // of the last connection
+	asked  context.Context // of the last request
+	refuse bool            // the claim too
+	forgot []bool          // at each forget: was that request cancelled
+}
+
+func (p *forwardingProvider) forget(Credentials) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.forgot = append(p.forgot, p.asked != nil && p.asked.Err() != nil)
 }
 
 var canaryClaim = portClaim{"canary-payload", "canary-signature"}
@@ -38,15 +48,18 @@ func (p *forwardingProvider) Tunnels(ctx context.Context, c Credentials, loc Loc
 	return p.fakeProvider.Tunnels(ctx, c, loc, failed)
 }
 
-func (p *forwardingProvider) forwardPort(_ context.Context, _ Credentials, _ TunnelConfig, claim portClaim, _ *net.Dialer, usable func(uint16) bool) (forwardedPort, portClaim, error) {
+func (p *forwardingProvider) forwardPort(ctx context.Context, _ Credentials, _ TunnelConfig, claim portClaim, _ *net.Dialer, usable func(uint16) bool) (forwardedPort, portClaim, error) {
 	p.mu.Lock()
-	err, wait := p.err, p.wait
+	err, wait, refuse := p.err, p.wait, p.refuse
+	p.asked = ctx
 	p.claims = append(p.claims, claim)
 	p.mu.Unlock()
 	if wait != nil {
 		<-wait
 	}
 	switch {
+	case err != nil && refuse:
+		return forwardedPort{}, portClaim{}, err
 	case err != nil:
 		return forwardedPort{}, claim, err
 	case claim == portClaim{} && !usable(47047):
@@ -501,5 +514,200 @@ func TestTheSecretsOfThePortAreNeverShownNorLogged(t *testing.T) {
 	}
 	if strings.Contains(logged.String(), "47047") {
 		t.Errorf("the port in the log:\n%s", &logged)
+	}
+}
+
+func TestARunningRequestEndsBeforeTheOldAccountIsForgotten(t *testing.T) {
+	for name, leave := range map[string]func(*portLab) error{
+		"sign-out": func(l *portLab) error { return l.SignOut() },
+		"another account": func(l *portLab) error {
+			return l.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "other"})
+		},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			l := newPortLab(t, nil)
+			l.connected()
+			wait := make(chan struct{})
+			l.provider.change(func() { l.provider.wait = wait })
+			l.samples(sampleEvery)
+			if err := leave(l); err != nil {
+				t.Fatal(err)
+			}
+			close(wait)
+			synctest.Wait()
+			if !slices.Equal(l.provider.forgot, []bool{true}) {
+				t.Errorf("%s: cancelled when forgotten: %v", name, l.provider.forgot)
+			}
+			if l.config().claim() == canaryClaim {
+				t.Errorf("%s: the late answer is saved", name)
+			}
+		})
+	}
+}
+
+func TestThePortIsAskedAgainAfterARepair(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newPortLab(t, nil)
+		l.connected()
+		l.samples(sampleEvery)
+		l.provider.take()
+		l.locked(func() { l.repairLocked(time.Now(), "test") })
+		l.samples(3 * sampleEvery)
+		if n := len(l.provider.take()); n != 1 {
+			t.Errorf("asked %d times", n)
+		}
+	})
+}
+
+func (l *portLab) locked(do func()) {
+	l.Manager.mu.Lock()
+	defer l.Manager.mu.Unlock()
+	do()
+}
+
+func TestARefusedPortIsClosedAtOnceAndHiddenInTheReport(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newPortLab(t, nil)
+		l.listen(theApp)
+		l.connected()
+		l.samples(sampleEvery)
+		l.expect("open", portActive, blocked, "ask provider", "tunnel up one", "route", inPlace, portOpen)
+		const rules = "-A APPVPN_IN -p tcp -m tcp ! --dport 47047 -j DROP\n-A APPVPN_IN -m conntrack --ctorigdstport 47047 -j RETURN"
+		report := func(when string) {
+			t.Helper()
+			if text := l.Diagnostics(func(string, string, ...string) (string, error) { return rules, nil }); strings.Contains(text, "47047") {
+				t.Errorf("%s: the port is in the report", when)
+			}
+		}
+		report("open")
+		l.locked(func() { l.tunnel.port.next = time.Time{} })
+		l.provider.change(func() { l.provider.err, l.provider.refuse = errPortRefused, true })
+		l.net.change(func() { l.net.fail = errors.New("locked") })
+		l.samples(sampleEvery)
+		if v := l.View().PortForward; v.State != portFailed || v.Code != "port_refused" || v.Port != 0 {
+			t.Errorf("refused: %+v", v)
+		}
+		report("refused, its rule still there")
+		l.net.change(func() { l.net.fail = nil })
+		l.net.take()
+		l.samples(sampleEvery)
+		expectCalls(t, "closed", l.net.take(), inPlace)
+	})
+}
+
+// clockSet is t as if the wall clock had been moved by this much, the monotonic one
+// untouched: what a sleep of the NAS or a new time does.
+func clockSet(t *testing.T, at time.Time, by time.Duration) time.Time {
+	t.Helper()
+	moved := at
+	*(*uint64)(unsafe.Pointer(&moved)) += uint64(by/time.Second) << 30
+	if moved.Sub(at) != 0 || moved.Round(0).Sub(at.Round(0)) != by {
+		t.Fatal("time.Time has changed: this helper must follow")
+	}
+	return moved
+}
+
+func TestTheTimeOfAPortCountsTheSleepOfTheNAS(t *testing.T) {
+	now := time.Now()
+	for by, want := range map[time.Duration]time.Duration{0: 5 * time.Minute, time.Hour: 65 * time.Minute, -time.Hour: 5 * time.Minute} {
+		if got := elapsed(now, clockSet(t, now.Add(5*time.Minute), by)); got != want {
+			t.Errorf("clock moved by %v: %v, want %v", by, got, want)
+		}
+	}
+	l := newPortLab(t, nil)
+	l.listen(theApp)
+	l.connect()
+	l.wg.Wait()
+	l.tick(time.Now(), false)
+	l.wg.Wait()
+	l.provider.take()
+	l.provider.change(func() { l.provider.err = fmt.Errorf("x: %w", ErrProviderDown) })
+	l.tick(clockSet(t, time.Now(), 11*time.Minute), false)
+	l.wg.Wait()
+	if v, n := l.View().PortForward, len(l.provider.take()); v.State != portActive || n != 1 {
+		t.Errorf("after 11 minutes of sleep: %+v, asked %d times", v, n)
+	}
+	l.tick(clockSet(t, time.Now(), 16*time.Minute), false)
+	l.wg.Wait()
+	if v := l.View().PortForward; v.State != portFailed || l.open != (openPort{}) {
+		t.Errorf("after 16 minutes of sleep: %+v, open %+v", v, l.open)
+	}
+}
+
+func TestTheWebInterfaceOfQBittorrentIsNeverOpened(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newPortLab(t, nil)
+		l.listen(theApp)
+		l.connected()
+		l.samples(sampleEvery)
+		l.net.take()
+		web := "127.0.0.1:47047"
+		if err := l.SetQBittorrent(true, &web); err != nil {
+			t.Fatal(err)
+		}
+		l.samples(sampleEvery)
+		if v := l.expect("set after the port", portActive, inPlace); !v.Taken || v.App != "" || v.QBittorrent.State != qbtWaiting || l.qbt != nil {
+			t.Errorf("set after the port: %+v", v)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) { // a port kept from before is not checked as a new one
+		l := newPortLab(t, func(c *Config) { c.QBittorrentAddress = "127.0.0.1:47047"; c.setClaim(canaryClaim) })
+		l.listen(theApp)
+		l.connected()
+		l.samples(sampleEvery)
+		if v := l.View().PortForward; !v.Taken || l.open != (openPort{}) {
+			t.Errorf("set before the port: %+v", v)
+		}
+	})
+}
+
+func TestTheOptionsAreSavedTogetherEvenWhenTheRulesFail(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newPortLab(t, func(c *Config) { c.KillSwitch = false })
+		l.listen(theApp)
+		l.connected()
+		l.samples(sampleEvery)
+		l.net.change(func() { l.net.fail = errors.New("locked") })
+		err := api{m: l.Manager}.options(nil, []byte(`{"portForward":false,"killSwitch":true}`))
+		if cfg := l.config(); !errors.Is(err, ErrRulesFailed) || cfg.PortForward || !cfg.KillSwitch {
+			t.Errorf("%v, saved %v and kill switch %v", err, cfg.PortForward, cfg.KillSwitch)
+		}
+		if err := l.SetPortForward(false); !errors.Is(err, ErrRulesFailed) {
+			t.Errorf("again, the rule still there: %v", err)
+		}
+	})
+}
+
+func TestNothingIsWrittenInQBittorrentForAnAccountThatLeft(t *testing.T) {
+	for name, leave := range map[string]func(*portLab) error{
+		"sign-out": func(l *portLab) error { return l.SignOut() },
+		"another account": func(l *portLab) error {
+			return l.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "other"})
+		},
+	} {
+		f := newFakeQBittorrent(t)
+		at := f.addr().String()
+		l := newPortLab(t, func(c *Config) { c.QBittorrent, c.QBittorrentAddress = true, at })
+		l.listen("tcp/" + at + "/app")
+		in, hold := make(chan struct{}), make(chan struct{})
+		f.answer = func(w http.ResponseWriter, _ *http.Request) {
+			close(in)
+			<-hold
+			fmt.Fprint(w, `{"listen_port":1,"upnp":true}`)
+		}
+		l.connect()
+		l.wg.Wait()
+		l.tick(time.Now(), false)
+		l.wg.Wait()
+		l.tick(time.Now(), false)
+		<-in
+		if err := leave(l); err != nil {
+			t.Fatal(err)
+		}
+		close(hold)
+		l.wg.Wait()
+		if got := f.take(); !slices.Equal(got, []string{qbtRead}) {
+			t.Errorf("%s: asked %q", name, got)
+		}
 	}
 }

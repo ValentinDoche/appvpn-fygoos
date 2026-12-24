@@ -188,6 +188,8 @@ var (
 	ipv4Pattern = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
 	// Also matches the time in the log, see ipv6Label.
 	ipv6Pattern = regexp.MustCompile(`[0-9A-Fa-f:.]*:[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*`)
+	// The forwarded port in our rules, also one that is not ours any more.
+	portPattern = regexp.MustCompile(`(--ctorigdstport|! --dport) \d+`)
 	// 10:11:12, or the 01:00 of a time zone.
 	timePattern = regexp.MustCompile(`^\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$`)
 	// "dial tcp 1.2.3.4:443: refused", left to ipv4Pattern.
@@ -302,6 +304,7 @@ func (s *scrubber) scrub(text string) string {
 	for _, secret := range s.secrets {
 		text = strings.ReplaceAll(text, secret, "<secret>")
 	}
+	text = portPattern.ReplaceAllString(text, "$1 <secret>")
 	text = keyPattern.ReplaceAllLiteralString(text, "<key>")
 	text = tokenPattern.ReplaceAllLiteralString(text, "<secret>")
 	for _, re := range s.hosts {

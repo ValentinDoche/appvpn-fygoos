@@ -617,7 +617,7 @@ A code with several cases: the window shows the sentence of the server, except f
 
 ### Port forwarding
 
-In `portForward.error` and `portForward.code`, only in the state `failed`: no port, or one that the provider has not renewed for 15 minutes. It never changes `status` nor `protection`. The sentence is shown as it comes. The provider is the one in use. Before that, the cause is in the log only.
+In `portForward.error` and `portForward.code`, only in the state `failed`: no port, or one that the provider refuses, or has not renewed for 15 minutes. It never changes `status` nor `protection`. The sentence is shown as it comes. The provider is the one in use. Before that, the cause is in the log only.
 
 | Code | Case | Final text |
 | --- | --- | --- |
@@ -625,7 +625,7 @@ In `portForward.error` and `portForward.code`, only in the state `failed`: no po
 | `rate_limited` | asked to wait | Private Internet Access received too many requests. App VPN asks for a port again later. |
 | `port_refused` | the request is refused, with a new sign-in too | Private Internet Access refused to give a port. App VPN keeps trying. |
 | `port_unusable` | three ports in a row below 1024 or already used on the NAS | Private Internet Access gave only ports that your NAS can't use. App VPN keeps trying. |
-| `bad_credentials` | the password is refused when the sign-in is renewed | Private Internet Access refused your username or password, so App VPN has no port. Update your password in Settings. |
+| `bad_credentials` | the password is refused when the sign-in is renewed | Private Internet Access refused your username or password. Update your password. |
 | none | the subscription has ended | Your Private Internet Access subscription has expired. Renew it, then try again. |
 
 What goes wrong with qBittorrent has no code here: `portForward.qbittorrent.state` says it, and its sentences are in 3.8.

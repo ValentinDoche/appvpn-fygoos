@@ -230,7 +230,7 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{limited, login, "rate_limited", "Private Internet Access received too many requests. App VPN asks for a port again later."},
 		{fmt.Errorf("PIA: %w", errPortRefused), login, "port_refused", "Private Internet Access refused to give a port. App VPN keeps trying."},
 		{fmt.Errorf("PIA: %w", errPortUnusable), login, "port_unusable", "Private Internet Access gave only ports that your NAS can't use. App VPN keeps trying."},
-		{errLoginRefused, login, "bad_credentials", "Private Internet Access refused your username or password, so App VPN has no port. Update your password in Settings."},
+		{errLoginRefused, login, "bad_credentials", "Private Internet Access refused your username or password. Update your password."},
 		{errSubscription, login, "", "Your Private Internet Access subscription has expired. Renew it, then try again."},
 	}, portMessage)
 	said := func(err error, _ Config) string { return err.Error() }
