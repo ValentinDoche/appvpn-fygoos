@@ -65,9 +65,7 @@ func (m *Manager) connectLocked() <-chan error {
 		m.leak = nil
 	}
 	gen, cfg, failed := m.gen, m.cfg, slices.Clone(m.failed)
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		defer cancel()
 		list, err := m.askProvider(ctx, cfg, failed)
 		if asked != nil {
@@ -89,7 +87,7 @@ func (m *Manager) connectLocked() <-chan error {
 			return
 		}
 		m.checkConnection(gen)
-	}()
+	})
 	return asked
 }
 

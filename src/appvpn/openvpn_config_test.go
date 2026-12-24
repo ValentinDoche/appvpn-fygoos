@@ -193,7 +193,7 @@ func checkOwnLines(t *testing.T, config string) []string {
 	t.Helper()
 	var names []string
 	block := ""
-	for _, line := range strings.Split(strings.TrimSuffix(config, "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(config, "\n"), "\n") {
 		switch {
 		case block != "" && line == "</"+block+">":
 			block = ""

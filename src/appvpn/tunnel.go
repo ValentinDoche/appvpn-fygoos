@@ -99,7 +99,7 @@ func tunnelRouted() (bool, error) {
 // lines such as "default dev appvpn0 table 5180 scope link".
 func tunnelTables(out string) []string {
 	var tables []string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		f := strings.Fields(line)
 		i := slices.Index(f, "table")
 		if len(f) > 2 && f[0] == "default" && f[1] == "dev" && f[2] == tunnelIf && i > 0 && i+1 < len(f) {

@@ -171,7 +171,7 @@ func runningUIDs() map[int]bool {
 		if err != nil {
 			continue // the process ended
 		}
-		for _, line := range strings.Split(string(data), "\n") {
+		for line := range strings.SplitSeq(string(data), "\n") {
 			if f := strings.Fields(line); len(f) > 1 && f[0] == "Uid:" {
 				if uid, err := strconv.Atoi(f[1]); err == nil {
 					res[uid] = true

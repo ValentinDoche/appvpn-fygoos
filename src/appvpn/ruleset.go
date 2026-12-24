@@ -143,7 +143,7 @@ func jumpsOf(cmd, table string) map[string][]string {
 func jumpMoves(parent string, names []string, listing string) string {
 	var ours []string
 	others, low := false, false
-	for _, line := range strings.Split(listing, "\n") {
+	for line := range strings.SplitSeq(listing, "\n") {
 		rule, ok := strings.CutPrefix(line, "-A "+parent+" ")
 		if !ok {
 			continue // the policy

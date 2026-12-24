@@ -206,12 +206,7 @@ func (c Config) location() Location {
 
 // hasApp reports whether the app uses the VPN.
 func (c Config) hasApp(name string) bool {
-	for _, n := range c.Apps {
-		if n == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.Apps, name)
 }
 
 // withApp returns the config with the app added or removed.

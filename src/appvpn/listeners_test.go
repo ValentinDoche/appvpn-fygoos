@@ -47,7 +47,7 @@ func FuzzParseListeners(f *testing.F) {
 
 func listenersOf(t *testing.T, text string) (list []listener) {
 	t.Helper()
-	for _, s := range strings.Fields(text) { // proto/address/uid
+	for s := range strings.FieldsSeq(text) { // proto/address/uid
 		f := strings.Split(s, "/")
 		uid := map[string]int{"app": 21001, "app2": 21003, "other": 21002, "root": 0}[f[2]]
 		list = append(list, listener{f[0], netip.MustParseAddrPort(f[1]), uid})

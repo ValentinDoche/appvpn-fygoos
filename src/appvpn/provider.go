@@ -298,8 +298,7 @@ func (e *rateLimitError) Unwrap() error { return ErrRateLimited }
 
 // retryAfter is the delay the provider asked for, 0 when it gave none.
 func retryAfter(err error) time.Duration {
-	var e *rateLimitError
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*rateLimitError](err); ok {
 		return e.after
 	}
 	return 0

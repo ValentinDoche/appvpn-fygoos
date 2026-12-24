@@ -448,7 +448,7 @@ func FuzzOpenVPNLine(f *testing.F) {
 	f.Fuzz(func(t *testing.T, text string) {
 		s := newTestSession(t)
 		known := []string{commandHoldRelease, commandStop, `username "Auth" "bob"`, `password "Auth" "secret"`}
-		for _, line := range strings.Split(text, "\n") {
+		for line := range strings.SplitSeq(text, "\n") {
 			for _, command := range play(s, line) {
 				if !slices.Contains(known, command) {
 					t.Errorf("command %q", command)

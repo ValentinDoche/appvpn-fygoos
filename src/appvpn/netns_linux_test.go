@@ -344,7 +344,7 @@ func (l lab) endClosedConnections() {
 		left = 0
 		for _, file := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
 			data, _ := os.ReadFile(file)
-			for _, line := range strings.Split(string(data), "\n") {
+			for line := range strings.SplitSeq(string(data), "\n") {
 				// The state (FIN_WAIT1, LAST_ACK or CLOSING), and no inode.
 				if f := strings.Fields(line); len(f) > 9 && f[9] == "0" && (f[3] == "04" || f[3] == "09" || f[3] == "0B") {
 					left++

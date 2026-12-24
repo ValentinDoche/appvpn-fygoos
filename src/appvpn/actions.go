@@ -271,9 +271,7 @@ func (m *Manager) retestLocked() {
 		return // no context: not started (tests)
 	}
 	m.retesting = true
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		ready := m.takeLeakSlot(m.ctx)
 		m.mu.Lock()
 		m.retesting = false
@@ -282,7 +280,7 @@ func (m *Manager) retestLocked() {
 			defer m.freeLeakSlot()
 			m.runLeakTest(m.ctx, m.probes)
 		}
-	}()
+	})
 }
 
 // Countries lists the current provider's locations (none for a file).

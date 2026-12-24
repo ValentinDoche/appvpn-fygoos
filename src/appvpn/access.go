@@ -49,7 +49,7 @@ func ParseUIDs(list string) ([]uint32, error) {
 		return nil, nil
 	}
 	var uids []uint32
-	for _, s := range strings.Split(list, ",") {
+	for s := range strings.SplitSeq(list, ",") {
 		uid, err := strconv.ParseUint(strings.TrimSpace(s), 10, 32)
 		if err != nil {
 			return nil, fmt.Errorf("bad UID %q in %q", s, list)

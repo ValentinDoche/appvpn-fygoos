@@ -250,7 +250,7 @@ func portForwardingLab(t *testing.T, change func(*Config)) (lab, *Manager, *fake
 // atHome is how many packets of these ports left by the home link.
 func (l lab) atHome() (n int) {
 	l.t.Helper()
-	for _, line := range strings.Split(l.sh("iptables -w 5 -t mangle -nvxL LAB | tail -n +3"), "\n") {
+	for line := range strings.SplitSeq(l.sh("iptables -w 5 -t mangle -nvxL LAB | tail -n +3"), "\n") {
 		if f := strings.Fields(line); len(f) > 0 {
 			packets, _ := strconv.Atoi(f[0])
 			n += packets

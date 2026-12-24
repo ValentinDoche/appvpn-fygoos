@@ -156,7 +156,7 @@ func checkWireGuardFile(t *testing.T, conf string) bool {
 // peerSections counts them on its own, not with the parser, which is tested here.
 func peerSections(conf string) int {
 	n := 0
-	for _, line := range strings.Split(strings.TrimPrefix(conf, "\ufeff"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimPrefix(conf, "\ufeff"), "\n") {
 		line, _, _ = strings.Cut(line, "#")
 		line, _, _ = strings.Cut(line, ";")
 		line = strings.TrimSpace(line)

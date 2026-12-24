@@ -259,7 +259,7 @@ func localPrefixes6() ([]string, error) {
 	}
 	seen := map[string]bool{}
 	var res []string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 4 || f[1] == tunnelIf || f[1] == "lo" {
 			continue
