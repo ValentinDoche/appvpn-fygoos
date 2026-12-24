@@ -23,8 +23,7 @@ func applyRules(fr firewallRules) error {
 		return errors.Join(err, applyFirewall(fr), applyRouting(fr))
 	}
 	fr.prefixes6, err6 = localPrefixes6()
-	return errors.Join(err, err6, applyFirewall(fr), applyRouting(fr),
-		applyRouting6(fr))
+	return errors.Join(err, err6, applyFirewall(fr), applyRouting(fr), applyRouting6(fr))
 }
 
 // removeRules deletes all that applyRules sets, and the tunnel first: without
@@ -55,10 +54,10 @@ func applyFirewall(fr firewallRules) error {
 	return b.err()
 }
 
-// loadRules fills the given chains, all of the same command, then makes sure that each is called once from
-// its parent chain. The jumps are never removed by an update. When a table
-// fails, the ones before it are loaded: their jumps are still needed, the kill
-// switch (filter table) first.
+// loadRules fills the given chains, all of the same command, then makes sure
+// that each is called once from its parent chain. The jumps are never removed
+// by an update. When a table fails, the ones before it are loaded: their jumps
+// are still needed, the kill switch (filter table) first.
 func loadRules(chains []firewallChain, fr firewallRules) error {
 	var b batch
 	_, err := output(fr.ruleset(chains), chains[0].cmd+"-restore", "--noflush")
