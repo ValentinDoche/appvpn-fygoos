@@ -17,7 +17,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 
 - **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
 - **Providers**: NordVPN (access token, NordLynx), Private Internet Access (username and password, WireGuard), Surfshark (WireGuard private key), Proton VPN and IPVanish (their WireGuard file) and any other WireGuard `.conf` file.
-- **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access and Surfshark, whose virtual locations say so). A WireGuard file sets its own location.
+- **Location**: country and city, or the server the provider recommends (NordVPN) or that answers first (Private Internet Access and Surfshark, whose virtual locations say so; for Surfshark, one of the least loaded when none answers). A WireGuard file sets its own location.
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
 - **Leak test**: checks the IP, DNS and IPv6 an app really uses.
@@ -36,7 +36,7 @@ You need **FygoOS 1.2.1010 or later** (System Settings → Device Information sh
    - **Surfshark**: a private key, from your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Create one for the NAS alone: two devices with the same key disturb each other.
    - **NordVPN**: Nord Account › NordVPN › Set up NordVPN manually › Access token.
    - **Private Internet Access**: your username (it looks like `p1234567`) and your password. App VPN saves them on your NAS, to connect again by itself.
-   - **IPVanish**: a WireGuard file, created in your IPVanish account.
+   - **IPVanish**: the WireGuard file that IPVanish gives you.
    - **WireGuard file**: a `.conf` file from your provider.
 4. In **Apps**, turn on the apps that should use the VPN.
 

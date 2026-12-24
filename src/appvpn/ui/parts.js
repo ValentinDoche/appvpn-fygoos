@@ -165,9 +165,12 @@ export function signWords(state) {
 // value is for what the state has, never for what is typed. No name: a form sent
 // by the browser itself would have nothing to put in the address.
 // describedBy: ids. more: HTML of other attributes.
-export function secretInput({ id, type = "password", autocomplete = "off", describedBy = [], invalid = false, checking = false, value = "", grow = false, more = "" }) {
+// new-password for every secret, not current-password nor off, which browsers
+// ignore there: the window has the address of FygoOS, and a browser would fill
+// in the password of the NAS.
+export function secretInput({ id, type = "password", describedBy = [], invalid = false, checking = false, value = "", grow = false, more = "" }) {
   const ids = describedBy.filter(Boolean).join(" ");
-  return `<input class="input${grow ? " grow" : ""}" id="${id}" type="${type}" autocomplete="${autocomplete}" spellcheck="false"` +
+  return `<input class="input${grow ? " grow" : ""}" id="${id}" type="${type}" autocomplete="${type === "password" ? "new-password" : "off"}" spellcheck="false"` +
     `${type === "text" ? ' autocapitalize="none" autocorrect="off"' : ""} data-action="${id}" data-key="${id}"${more}` +
     `${value ? ` value="${esc(value)}"` : ""}${ids ? ` aria-describedby="${ids}"` : ""}${invalid ? ' aria-invalid="true"' : ""}${checking ? " readonly" : ""}>`;
 }
@@ -176,14 +179,12 @@ export function secretInput({ id, type = "password", autocomplete = "off", descr
 // error is about: "username", "password", "both" (the provider does not say
 // which) or "" for neither. An error about the username alone goes under it, any
 // other under the password.
-// new-password, not current-password: the window has the address of FygoOS, and a
-// browser would fill in the password of the NAS.
 export function loginInputs({ username, password, error, at, checking, usernameHelp = "", passwordHelp = "" }) {
   const alone = at === "username", both = at === "both";
   return [
     secretInput({ type: "text", ...username, checking, invalid: alone || both,
       describedBy: [error && alone && username.id + "-error", error && both && password.id + "-error", usernameHelp && username.id + "-help"] }),
-    secretInput({ autocomplete: "new-password", ...password, checking, invalid: at === "password" || both,
+    secretInput({ ...password, checking, invalid: at === "password" || both,
       describedBy: [error && !alone && password.id + "-error", passwordHelp && password.id + "-help"] })
   ];
 }

@@ -141,7 +141,7 @@ test("pia-empty: both fields have a label and a help, and the browser fills in n
 test("surfshark-empty: one masked field, and nothing for the browser to fill in or to send", () => {
   const h = shark();
   assert.match(words(h), /\|Step 2 of 2: sign in\|Surfshark\|Private key\|Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair\. Surfshark shows it only once\. Paste the private key, not the public one\.\|Sign in\|$/);
-  assert.match(tag(h, "key"), /type="password" autocomplete="off" spellcheck="false".* aria-describedby="key-help"/);
+  assert.match(tag(h, "key"), /type="password" autocomplete="new-password" spellcheck="false".* aria-describedby="key-help"/);
   assert.match(h, /<label for="key">/);
   assert.equal(h.match(/<input/g).length, 1);
   assert.doesNotMatch(h, / name=| value=|aria-invalid|readonly|disabled/);
@@ -149,7 +149,7 @@ test("surfshark-empty: one masked field, and nothing for the browser to fill in 
 });
 
 test("surfshark-error-empty, surfshark-rejected and surfshark-checking", () => {
-  for (const error of ["Paste your private key.", "This is not a WireGuard private key. Copy it again from Surfshark."]) {
+  for (const error of ["Paste your private key.", "This is not a WireGuard private key. Check it, or create a new one at Surfshark."]) {
     const h = shark({ error });
     assert.match(tag(h, "key"), /aria-describedby="key-error key-help" aria-invalid="true"/);
     assert.match(h, new RegExp(`id="key-error"[^>]*><svg.*</svg><span>${error}</span>`));

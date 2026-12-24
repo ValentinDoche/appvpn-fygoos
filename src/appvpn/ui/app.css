@@ -64,10 +64,10 @@ svg { flex-shrink: 0; }
 .main { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
 .top { height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-l); padding: 0 32px; border-bottom: 1px solid var(--line); }
 .top .btn { min-width: 128px; }
-/* A provider with a long name goes under the title in a narrow window: on one line, never cut. */
+/* In a narrow window the provider goes under the title: on one line, never cut. */
 @media (max-width: 519px) {
-  .top:has(> .long) { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
-  .top > .long { order: 1; flex-basis: 100%; }
+  .top:has(> .provider) { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
+  .top > .provider { order: 1; flex-basis: 100%; }
   .top { gap: var(--g-s); padding: 0 24px; }
   .top .btn { min-width: 0; }
 }

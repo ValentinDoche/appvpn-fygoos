@@ -16,6 +16,7 @@ Provider version: Private Internet Access, Surfshark, Proton VPN and IPVanish ca
 ### Fixes
 
 - Sign-in: in a short window, the form scrolls from its top. ([f425a34](https://github.com/ValentinDoche/appvpn-fygoos/commit/f425a34))
+- Overview: in a narrow window, the text of the banner stays readable, with its button under it. ([4ed77c4](https://github.com/ValentinDoche/appvpn-fygoos/commit/4ed77c4))
 - WireGuard file: an empty `PresharedKey` line is read as no preshared key, instead of refusing the file. ([70a9eaf](https://github.com/ValentinDoche/appvpn-fygoos/commit/70a9eaf))
 
 ## 0.5.0-1
