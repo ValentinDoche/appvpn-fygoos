@@ -70,7 +70,7 @@ func applyRouting(fr firewallRules) error {
 			removeBarrier(table)
 		}
 	}
-	b.add(updateRules(ipv4, wantedRules(fr), func(r ipRule) bool { return fr.keepSource && r.from != "" }))
+	b.add(updateRules(ipv4, wantedRules(fr), func(r ipRule) bool { return fr.keepAddress && r.from != "" }))
 	return b.err()
 }
 

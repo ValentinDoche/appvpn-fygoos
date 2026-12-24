@@ -147,7 +147,7 @@ func TestNetnsAnAddressThatTheNASAlreadyHasIsNotGuarded(t *testing.T) {
 		}
 		l.expect(when, appUID, "tcp4", "1.1.1.1:80", "blocked")
 	}
-	if err := guardSource(netip.MustParseAddr("192.168.1.2")); err != nil {
+	if err := guardAddress(netip.MustParseAddr("192.168.1.2")); err != nil {
 		t.Fatal(err)
 	}
 	check("tunnel set up")

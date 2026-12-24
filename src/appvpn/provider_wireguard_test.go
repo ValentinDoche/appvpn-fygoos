@@ -102,6 +102,24 @@ func TestParseWireGuardFallsBackToAPublicDNS(t *testing.T) {
 	}
 }
 
+func TestTheAddressOfAFileIsNeverItsDNS(t *testing.T) {
+	for dns, want := range map[string]string{"10.2.0.2": fallbackDNS, "10.2.0.2, 10.2.0.1": "10.2.0.1", "10.2.0.2\nDNS = 10.2.0.3": "10.2.0.3"} {
+		conf := strings.Replace(sampleConf, "DNS = 10.2.0.1", "DNS = "+dns, 1)
+		tc, _, err := parseWireGuard(conf)
+		if err != nil || tc.DNS.String() != want {
+			t.Errorf("%q: %s, err %v, want %s", dns, tc.DNS, err, want)
+		}
+		list, err := wireGuardFile{}.Tunnels(context.Background(), Credentials{Conf: conf}, Location{}, nil)
+		if err != nil || len(list) != 1 || list[0].DNS.String() != want {
+			t.Errorf("%q: tunnels %+v, err %v", dns, list, err)
+		}
+	}
+	conf := strings.NewReplacer("10.2.0.2/32", fallbackDNS, "DNS = 10.2.0.1\n", "").Replace(sampleConf)
+	if _, _, err := parseWireGuard(conf); !errors.Is(err, errBadAddress) {
+		t.Errorf("nothing is left to ask: %v", err)
+	}
+}
+
 func TestParseWireGuardRejectsIncompleteFiles(t *testing.T) {
 	cases := map[string]string{
 		"no private key": "[Interface]\nAddress=10.0.0.2/32\n[Peer]\nPublicKey=" + testPeer + "\nEndpoint=1.2.3.4:1\n",

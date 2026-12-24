@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -104,6 +105,29 @@ type fakePIA struct {
 	keys     []piaRequest
 	problems []string
 	closing  chan struct{} // ends the silent servers
+
+	forward []uint16                         // the ports to give, one after the other; the last one again
+	granted int                              // of these, given
+	portEnd string                           // expires_at of the payloads
+	bound   []string                         // payloads accepted
+	bind    func(q url.Values) (int, string) // nil: accepts what was given
+}
+
+// piaPortEnd: written again by Go, it loses its last zero.
+const piaPortEnd = "2099-06-30T22:33:44.634933730Z"
+
+// grant is the answer to getSignature: a JSON that nobody would write the same way.
+func (f *fakePIA) grant(token string) string {
+	port := f.forward[min(f.granted, len(f.forward)-1)]
+	f.granted++
+	text := fmt.Sprintf(`{ "token":"%s", "port":%d,"expires_at":"%s" , "n":%d}`, token, port, f.portEnd, f.granted)
+	payload := base64.StdEncoding.EncodeToString([]byte(text))
+	return fmt.Sprintf(`{"status":"OK","payload":"%s","signature":"%s"}`, payload, signPort(payload))
+}
+
+func signPort(payload string) string {
+	sum := sha256.Sum256([]byte("canary" + payload))
+	return base64.StdEncoding.EncodeToString(sum[:])
 }
 
 // change does do between two requests.
@@ -127,7 +151,7 @@ func newFakePIA(t *testing.T) (*fakePIA, *pia) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakePIA{ca: newTestCA(t), other: newTestCA(t), signer: signer, bad: map[string]string{}, closing: make(chan struct{}),
+	f := &fakePIA{ca: newTestCA(t), other: newTestCA(t), signer: signer, bad: map[string]string{}, closing: make(chan struct{}), portEnd: piaPortEnd,
 		regions: []map[string]any{piaPlace("France", "FR", false, "paris1", "paris2", "paris3")}}
 	f.Server = httptest.NewUnstartedServer(f)
 	f.Config.ErrorLog = log.New(io.Discard, "", 0)              // refused certificates
@@ -164,6 +188,7 @@ func newFakePIA(t *testing.T) (*fakePIA, *pia) {
 	f.addr = netip.MustParseAddrPort(f.Listener.Addr().String())
 	f.ports = []int{int(f.addr.Port())}
 	p := newPIA()
+	p.portPort = f.addr.Port()
 	p.tokenURL, p.listURL = f.URL+"/token", f.URL+"/list"
 	p.web = directClient(f.ca.pool(), "", netip.AddrPort{})
 	p.roots, p.listKey = f.ca.pool(), &signer.PublicKey
@@ -225,6 +250,27 @@ func (f *fakePIA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		io.WriteString(w, piaAccepted)
+	case "/getSignature":
+		if q := r.URL.Query(); q.Get("token") != fmt.Sprintf("%s%d", piaToken, f.tokens) {
+			w.WriteHeader(http.StatusUnauthorized)
+		} else if len(f.forward) == 0 {
+			io.WriteString(w, `{"status":"ERROR","message":"not here"}`)
+		} else {
+			io.WriteString(w, f.grant(q.Get("token")))
+		}
+	case "/bindPort":
+		q := r.URL.Query()
+		code, body := http.StatusOK, `{"status":"OK","message":"port scheduled for add"}`
+		if f.bind != nil {
+			code, body = f.bind(q)
+		} else if q.Get("signature") != signPort(q.Get("payload")) {
+			code, body = http.StatusUnauthorized, `{"status":"ERROR","message":"bad signature"}`
+		}
+		if code == http.StatusOK && strings.Contains(body, `"OK"`) {
+			f.bound = append(f.bound, q.Get("payload"))
+		}
+		w.WriteHeader(code)
+		io.WriteString(w, body)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -486,7 +532,7 @@ func TestPIASkipsTheServersThatGiveNothingUsable(t *testing.T) {
 		}
 	}
 	for answer, want := range map[string]string{`[]`: piaDNS, `["fd00::1","127.0.0.1","x","10.0.0.241"]`: "10.0.0.241",
-		`["192.168.1.2","10.0.0.242","192.168.1.1"]`: "192.168.1.1", `["192.168.1.2"]`: piaDNS} {
+		`["192.168.1.2","10.0.0.242","192.168.1.1"]`: "192.168.1.1", `["10.10.0.5","10.0.0.241"]`: "10.0.0.241", `["192.168.1.2"]`: piaDNS} {
 		f, p := newFakePIA(t)
 		f.addKey = func(piaRequest) (int, string) { return 200, good(`["10.0.0.243","10.0.0.242"]`, answer) }
 		if got := piaTunnels(t, p, Location{})[0].DNS.String(); got != want {

@@ -16,17 +16,18 @@ import (
 	"time"
 )
 
-// daemon runs the real program, built next to this test binary, with a saved
-// WireGuard file, as cmd/main does.
+// daemon runs the real program, built next to this test binary, with the
+// settings of a user who is signed in, as cmd/main does.
 type daemon struct {
 	lab
 	bin, dir string
-	path     string // PATH of the program
+	path     string     // PATH of the program
+	files    []*os.File // that it is started with
 	cmd      *exec.Cmd
 	done     chan struct{} // closed once it ended
 }
 
-func (l lab) daemon(path string) *daemon {
+func (l lab) daemon(path string, cfg Config) *daemon {
 	l.t.Helper()
 	self, err := os.Executable()
 	if err != nil {
@@ -39,11 +40,6 @@ func (l lab) daemon(path string) *daemon {
 	if err := os.Mkdir(d.file("apps"), 0o755); err != nil {
 		l.t.Fatal(err)
 	}
-	tc, b64 := l.wireGuardAtHome(51820), base64.StdEncoding.EncodeToString
-	cfg := oneApp() // appUID
-	cfg.Provider, cfg.Token = ProviderWireGuard, ""
-	cfg.Conf = fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s\nDNS = %s\n[Peer]\nPublicKey = %s\nEndpoint = %s\n",
-		b64(tc.PrivateKey), tc.Address, tc.DNS, b64(tc.PeerKey), tc.Endpoint)
 	if err := cfg.save(d.dir); err != nil {
 		l.t.Fatal(err)
 	}
@@ -57,6 +53,18 @@ func (l lab) daemon(path string) *daemon {
 	return d
 }
 
+// wireGuardFileAtHome starts a WireGuard server and returns the settings with its
+// file.
+func (l lab) wireGuardFileAtHome() Config {
+	l.t.Helper()
+	tc, b64 := l.wireGuardAtHome(51820), base64.StdEncoding.EncodeToString
+	cfg := oneApp() // appUID
+	cfg.Provider, cfg.Token = ProviderWireGuard, ""
+	cfg.Conf = fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s\nDNS = %s\n[Peer]\nPublicKey = %s\nEndpoint = %s\n",
+		b64(tc.PrivateKey), tc.Address, tc.DNS, b64(tc.PeerKey), tc.Endpoint)
+	return cfg
+}
+
 func (d *daemon) file(name string) string { return filepath.Join(d.dir, name) }
 
 func (d *daemon) command(args ...string) *exec.Cmd {
@@ -68,8 +76,7 @@ func (d *daemon) command(args ...string) *exec.Cmd {
 	d.t.Cleanup(func() { log.Close() })
 	cmd := exec.Command(d.bin, append(args, "-state", d.dir)...)
 	cmd.Env = append(os.Environ(), "PATH="+d.path)
-	cmd.Stdout, cmd.Stderr = log, log
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	cmd.Stdout, cmd.Stderr, cmd.ExtraFiles = log, log, d.files
 	return cmd
 }
 
@@ -175,9 +182,9 @@ type phase struct {
 
 // lifecycle runs every step that must keep the app protected, the first start
 // excepted, and gives what came out during each to check.
-func lifecycle(t *testing.T, path string, check func(leakWatch, phase, leaks)) {
+func lifecycle(t *testing.T, path string, server func(lab) Config, check func(leakWatch, phase, leaks)) {
 	l := newLab(t)
-	d := l.daemon(path)
+	d := l.daemon(path, server(l))
 	w := l.watchLeaks()
 	restart := func() { d.start(); d.connected() }
 	replaced := func() {
@@ -244,7 +251,7 @@ func lifecycle(t *testing.T, path string, check func(leakWatch, phase, leaks)) {
 }
 
 func TestNetnsNoPacketOfTheAppLeavesDuringTheLifeOfTheRealProgram(t *testing.T) {
-	lifecycle(t, os.Getenv("PATH"), func(w leakWatch, p phase, k leaks) {
+	lifecycle(t, os.Getenv("PATH"), lab.wireGuardFileAtHome, func(w leakWatch, p phase, k leaks) {
 		w.t.Helper()
 		w.expectNone(p.name, k)
 	})
@@ -268,7 +275,7 @@ func TestNetnsTheSameLifeLeaksWithoutTheKillSwitch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	lifecycle(t, dir+":"+os.Getenv("PATH"), func(w leakWatch, p phase, k leaks) {
+	lifecycle(t, dir+":"+os.Getenv("PATH"), lab.wireGuardFileAtHome, func(w leakWatch, p phase, k leaks) {
 		w.t.Helper()
 		w.t.Logf("%s: %s", p.name, k)
 		if k.of("app ") <= fewLeaks || k.byUID == 0 {

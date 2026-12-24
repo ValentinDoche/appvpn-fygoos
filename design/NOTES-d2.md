@@ -22,7 +22,8 @@ Last nav item, after Apps: `href="#settings"`, `aria-label="Settings"`, `title="
 **Sign in**
 - Provider tiles: 140 px squares in a `<ul>`, a logo (40 px, `mark()` of `logos.js`) above the name. They wrap and never grow with the window. `.choices` is not in the 860 px rule any more.
 - A usable tile is a `<button>`. A "Soon" tile is a `<div>`, not a disabled button: nothing to press, so no focus and no hover. It is quieter by its colours (`--muted`, `--line`, no card background), never by its opacity.
-- The logos have one colour, the one of the text: the brand colours do not have enough contrast on our cards in both themes.
+- The logos have the colours of their brands, those of `logos.js`, made for a white background. In dark each has a white plate, the same for all, or the dark red of WireGuard would not be seen. The light ones (Proton VPN, Surfshark, the disc of CyberGhost) are under 3 on white: the name beside always says the same.
+- A "Soon" tile has its logo in grey. In dark its white plate is dimmed too, with the letters of a provider without a logo.
 - The same logo, at 32 px, is beside the title in step 2, in the Account card of Settings and in the file card of Location. A provider without a logo has its letters, at the same size.
 - Step 2 opens with focus on the token field, the username or the file input. After an error, focus goes back there: with a login, to the password, unless the username is missing.
 - Username: `autocomplete="off"`. Password, token and private key: `new-password`. No `name`. The window has the address of FygoOS, and a browser would fill in the account of the NAS.

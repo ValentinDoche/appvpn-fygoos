@@ -21,6 +21,10 @@ const (
 	ProviderPIA       = "pia"
 	ProviderIPVanish  = "ipvanish"
 	ProviderWireGuard = "wireguard"
+	// These use an OpenVPN file.
+	ProviderExpress    = "expressvpn"
+	ProviderCyberGhost = "cyberghost"
+	ProviderOpenVPN    = "openvpn"
 )
 
 // signKind is what a provider asks for at sign-in.
@@ -28,14 +32,17 @@ type signKind string
 
 const (
 	signToken signKind = "token"
-	signFile  signKind = "file"
+	signFile  signKind = "file"  // a WireGuard file
 	signKey   signKind = "key"   // a WireGuard private key
 	signLogin signKind = "login" // user name and password
+	// signFileLogin is an OpenVPN file, with the user name and password that it
+	// needs, if any.
+	signFileLogin signKind = "file_login"
 )
 
 const (
-	protocolWireGuard = "wireguard" // NordLynx too
-	protocolOpenVPN   = "openvpn"
+	protocolWireGuard = "WireGuard" // NordLynx too
+	protocolOpenVPN   = "OpenVPN"
 )
 
 // providerInfo is a provider we know, whether it works or not: that is only
@@ -43,9 +50,7 @@ const (
 type providerInfo struct {
 	id, name  string
 	sign      signKind
-	protocols []string
-	// hidden: not shown before it works. These need OpenVPN.
-	hidden bool
+	protocols []string // the one that App VPN uses first
 }
 
 // registry lists the providers in the order they are shown, the ones that work
@@ -53,18 +58,19 @@ type providerInfo struct {
 var registry = [...]providerInfo{
 	{id: ProviderProton, name: "Proton VPN", sign: signFile, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: ProviderSurfshark, name: "Surfshark", sign: signKey, protocols: []string{protocolWireGuard, protocolOpenVPN}},
-	{id: "expressvpn", name: "ExpressVPN", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: ProviderNordVPN, name: "NordVPN", sign: signToken, protocols: []string{protocolWireGuard, protocolOpenVPN}},
 	{id: ProviderPIA, name: "Private Internet Access", sign: signLogin, protocols: []string{protocolWireGuard, protocolOpenVPN}},
+	{id: ProviderExpress, name: "ExpressVPN", sign: signFileLogin, protocols: []string{protocolOpenVPN}},
+	{id: ProviderCyberGhost, name: "CyberGhost", sign: signFileLogin, protocols: []string{protocolOpenVPN}},
 	{id: ProviderIPVanish, name: "IPVanish", sign: signFile, protocols: []string{protocolWireGuard, protocolOpenVPN}},
-	{id: "cyberghost", name: "CyberGhost", sign: signLogin, protocols: []string{protocolOpenVPN}, hidden: true},
 	{id: ProviderWireGuard, name: "WireGuard file", sign: signFile, protocols: []string{protocolWireGuard}},
-	{id: "openvpn", name: "OpenVPN file", sign: signFile, protocols: []string{protocolOpenVPN}, hidden: true},
+	{id: ProviderOpenVPN, name: "OpenVPN file", sign: signFileLogin, protocols: []string{protocolOpenVPN}},
 }
 
 // newProviders returns the providers that work, by id.
 func newProviders(client *http.Client) map[string]Provider {
 	file := wireGuardFile{resolver: net.DefaultResolver}
+	openVPN := openVPNFile{resolver: net.DefaultResolver}
 	return map[string]Provider{
 		ProviderProton:    file,
 		ProviderSurfshark: newSurfshark(),
@@ -72,6 +78,10 @@ func newProviders(client *http.Client) map[string]Provider {
 		ProviderPIA:       newPIA(),
 		ProviderIPVanish:  file,
 		ProviderWireGuard: file,
+
+		ProviderExpress:    openVPN,
+		ProviderCyberGhost: openVPN,
+		ProviderOpenVPN:    openVPN,
 	}
 }
 
@@ -90,19 +100,18 @@ func findProvider(id string) providerInfo {
 type ProviderChoice struct {
 	ID   string   `json:"id"`
 	Name string   `json:"name"`
-	Sign signKind `json:"sign"`           // token, file, key or login
+	Sign signKind `json:"sign"`           // token, file, key, login or file_login
 	Soon bool     `json:"soon,omitempty"` // shown, but a sign-in is refused
 }
 
-// providerChoices lists the providers to show: the working ones first, then
-// those that are not hidden.
+// providerChoices lists the providers to show: the working ones first.
 func providerChoices(working map[string]Provider) []ProviderChoice {
 	var res, soon []ProviderChoice
 	for _, p := range registry {
 		c := ProviderChoice{ID: p.id, Name: p.name, Sign: p.sign}
 		if _, ok := working[p.id]; ok {
 			res = append(res, c)
-		} else if !p.hidden {
+		} else {
 			c.Soon = true
 			soon = append(soon, c)
 		}
@@ -117,6 +126,7 @@ var (
 	ErrNoServer         = errors.New("no server available there")
 	ErrUnknownProvider  = errors.New("this provider is not supported yet")
 	ErrInvalidWireGuard = errors.New("invalid WireGuard configuration")
+	errBadRequest       = errors.New("bad request") // not something our page sends
 )
 
 // Credentials are what the user gives at sign-in: a token, a user name and a
@@ -134,7 +144,7 @@ type Credentials struct {
 
 // secrets are the values that the diagnostics must never show.
 func (c Credentials) secrets() []string {
-	return []string{c.Token, c.Username, c.Password, c.Key, c.Conf}
+	return append(blockLines(c.Conf), c.Token, c.Username, c.Password, c.Key, c.Conf)
 }
 
 // of keeps only what this kind of sign-in needs.
@@ -148,6 +158,8 @@ func (c Credentials) of(sign signKind) Credentials {
 		return Credentials{Key: c.Key}
 	case signFile:
 		return Credentials{Conf: c.Conf, ConfName: cleanFileName(c.ConfName)}
+	case signFileLogin:
+		return Credentials{Conf: c.Conf, ConfName: cleanFileName(c.ConfName), Username: c.Username, Password: c.Password}
 	}
 	c.ConfName = ""
 	return c
@@ -157,10 +169,16 @@ func (c Credentials) of(sign signKind) Credentials {
 type Location struct {
 	Country string
 	City    string
+	// ForwardsPort: without a country, only the servers that can forward a port;
+	// in a country, these first.
+	ForwardsPort bool
 }
 
-// TunnelConfig is everything needed to bring a WireGuard tunnel up.
+// TunnelConfig is everything needed to bring a tunnel up.
 type TunnelConfig struct {
+	// OpenVPN is nil for WireGuard. The keys are then empty, and Address, DNS and
+	// MTU too until the server gave them, once connected.
+	OpenVPN                           *openVPNParams
 	PrivateKey, PeerKey, PresharedKey []byte
 	Endpoint                          netip.AddrPort
 	Address                           netip.Prefix
@@ -168,11 +186,19 @@ type TunnelConfig struct {
 	MTU                               int        // 0: defaultMTU
 	Server, Country, City             string
 	SharedName                        bool // several servers are called Server, see id
+	// ID replaces the name in id, for servers that share both name and address.
+	ID string
+	// PortVia is the address that is asked for a port, through the tunnel. Invalid:
+	// this server forwards none.
+	PortVia netip.Addr
 }
 
 // id tells a server that failed from the others: its name, or its address when
 // other servers have the same name.
 func (tc TunnelConfig) id() string {
+	if tc.ID != "" {
+		return tc.ID
+	}
 	if tc.SharedName {
 		return tc.Endpoint.Addr().String()
 	}
@@ -185,11 +211,13 @@ type Country struct {
 	Name    string `json:"name"`
 	Servers int    `json:"servers"`
 	Cities  []City `json:"cities"`
+	NoPort  bool   `json:"noPort,omitempty"` // no server there forwards a port
 }
 
 type City struct {
 	Name    string `json:"name"`
 	Servers int    `json:"servers"`
+	NoPort  bool   `json:"noPort,omitempty"`
 }
 
 // sortedCountries sorts the countries and their cities by name.
@@ -213,6 +241,31 @@ type Provider interface {
 	// Countries lists the locations; nil when the provider has no choice.
 	Countries(ctx context.Context) ([]Country, error)
 }
+
+// portClaim is what a provider gave to get the same port again. Secrets, sent
+// back exactly as they were received.
+type portClaim struct{ Payload, Signature string }
+
+// forwardedPort is a port that the provider sends to this tunnel.
+type forwardedPort struct {
+	Port  uint16
+	Renew time.Duration // to ask again after this
+}
+
+// portForwarder is a Provider that can forward a port of its servers.
+type portForwarder interface {
+	Provider
+	// forwardPort asks for the port of this claim, or for a new one when it is
+	// empty or refused. It returns the claim to keep, with an error too. dialer
+	// opens sockets that only leave by the tunnel. usable tells whether the NAS can
+	// use a new port.
+	forwardPort(ctx context.Context, c Credentials, tc TunnelConfig, claim portClaim, dialer *net.Dialer, usable func(uint16) bool) (forwardedPort, portClaim, error)
+}
+
+var (
+	errPortRefused  = errors.New("the provider refused to give a port")
+	errPortUnusable = errors.New("no port that the NAS can use")
+)
 
 // maxCandidates is how many servers one connection attempt may try.
 const maxCandidates = 3

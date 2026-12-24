@@ -14,7 +14,10 @@ import (
 const (
 	connectTimeout = time.Minute // for the provider's API alone
 	handshakeWait  = 15 * time.Second
-	handshakePoll  = 500 * time.Millisecond
+	// openVPNWait is longer: a TLS handshake, then the settings of the server. The
+	// client gives up by itself after 25 s.
+	openVPNWait   = 30 * time.Second
+	handshakePoll = 500 * time.Millisecond
 	// stableAfter is how long a tunnel must last to forget the past failures: one
 	// that is lost sooner is retried after a delay.
 	stableAfter = 3 * time.Minute
@@ -181,11 +184,11 @@ func (m *Manager) tryServer(ctx context.Context, tc TunnelConfig, again bool, ge
 	if err := m.install(ctx, tc, again, gen); err != nil {
 		return err
 	}
-	handshake, err := m.waitHandshake(ctx)
+	st, err := m.waitHandshake(ctx, tc)
 	if err != nil {
 		return err
 	}
-	return m.route(ctx, handshake, gen)
+	return m.route(ctx, st, gen)
 }
 
 func (m *Manager) askProvider(ctx context.Context, cfg Config, failed []string) ([]TunnelConfig, error) {
@@ -217,9 +220,10 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 	m.status = Status{State: StateConnecting, Attempt: m.attempts, Server: tc.Server, Country: tc.Country, City: tc.City}
 	m.leak, m.leaking = nil, false
 	old := m.tunnel
+	old.endPort()
 	m.tunnel = &liveTunnel{TunnelConfig: tc}
-	if old != nil && old.routed && !m.cfg.KillSwitch {
-		m.applyRulesLocked() // the apps get their own resolver back meanwhile
+	if m.open.port != 0 || old != nil && old.routed && !m.cfg.KillSwitch {
+		m.applyRulesLocked() // the port is closed, the apps get their own resolver back meanwhile
 	}
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
@@ -230,48 +234,58 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 	return nil
 }
 
-// waitHandshake returns the first handshake of a new tunnel. No lock is held:
-// the user can sign out or change the settings, and a stop does not wait.
-func (m *Manager) waitHandshake(ctx context.Context) (time.Time, error) {
-	ctx, cancel := context.WithTimeout(ctx, handshakeWait)
+// waitHandshake returns the state of a new tunnel at its first handshake. No
+// lock is held: the user can sign out or change the settings, and a stop does not
+// wait.
+func (m *Manager) waitHandshake(ctx context.Context, tc TunnelConfig) (tunnelState, error) {
+	limit := handshakeWait
+	if tc.OpenVPN != nil {
+		limit = openVPNWait
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	poll := time.NewTicker(handshakePoll)
 	defer poll.Stop()
 	for {
 		st, err := m.net.tunnelState()
+		if err == nil && st.ended != nil {
+			return st, st.ended
+		}
 		if err == nil && !st.handshake.IsZero() {
-			return st.handshake, nil
+			return st, nil
 		}
 		select {
 		case <-poll.C:
 		case <-ctx.Done():
 			if err != nil {
-				return time.Time{}, fmt.Errorf("%w: %w", errNoHandshake, err)
+				return st, fmt.Errorf("%w: %w", errNoHandshake, err)
 			}
-			return time.Time{}, errNoHandshake
+			return st, errNoHandshake
 		}
 	}
 }
 
 // route sends the apps to the tunnel, whose server answered: connected.
-func (m *Manager) route(ctx context.Context, handshake time.Time, gen int) error {
+func (m *Manager) route(ctx context.Context, st tunnelState, gen int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.currentLocked(ctx, gen) {
 		return errStale
 	}
+	t := m.tunnel
+	t.TunnelConfig = t.linked(st.link)
 	m.netMu.Lock()
-	err := m.net.routeTunnel()
+	err := m.net.routeTunnel(t.TunnelConfig)
 	m.netMu.Unlock()
 	if err != nil {
 		return fmt.Errorf("tunnel: %w", err)
 	}
-	now, t := time.Now(), m.tunnel
+	now := time.Now()
 	t.routed, t.since = true, now
-	t.saw(handshake, now)
+	t.saw(st.handshake, now)
 	m.applyRulesLocked()
 	m.status = Status{State: StateConnected, Server: t.Server, Country: t.Country, City: t.City,
-		DNS: t.DNS.String(), Since: now, Handshake: handshake}
+		DNS: t.DNS.String(), Since: now, Handshake: st.handshake}
 	m.leak = nil                                    // of a test made while connecting
 	m.cancelAttempt = nil                           // done
 	m.attempts, m.connectErr, m.failed = 0, "", nil // the backoff: once it has lasted

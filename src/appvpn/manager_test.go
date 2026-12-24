@@ -5,8 +5,10 @@ package appvpn
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -70,4 +72,25 @@ func TestSettingsFromANewerVersionLeaveTheRulesInPlace(t *testing.T) {
 	expectCalls(t, "start", net.take())
 	m.Stop()
 	expectCalls(t, "stop", net.take(), "tunnel down")
+}
+
+func TestTheEndOfASignInAndAStartWithoutOneAreLogged(t *testing.T) {
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	m, net := fakeManager(t, oneApp())
+	net.fail = errors.New("locked")
+	m.SignOut()
+	if strings.Contains(logged.String(), "network rules removed") {
+		t.Errorf("rules that stay are said removed:\n%s", &logged)
+	}
+	net.fail = nil
+	if err := m.SignOut(); err != nil || !strings.Contains(logged.String(), "signed out: network rules removed\n") {
+		t.Errorf("%v, log:\n%s", err, &logged)
+	}
+	m.Start(context.Background())
+	m.Stop()
+	if !strings.Contains(logged.String(), "signed out: nothing to connect\n") {
+		t.Errorf("log:\n%s", &logged)
+	}
 }

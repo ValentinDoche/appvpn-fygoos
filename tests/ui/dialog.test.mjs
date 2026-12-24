@@ -44,7 +44,7 @@ test("sign-out-key", () => {
 test("sign-out of the file of a brand names the brand, and says that the file is deleted", () => {
   assert.equal(show(signOutDialog(readState("signed-in-brand-file"))),
     "Sign out of Proton VPN? You are signed out, the file is deleted from the NAS and 3 apps will use your home connection. [Sign out]");
-  assert.match(show(replaceFileDialog(readState("signed-in-brand-file"), "new.conf")), /^Replace proton-nl\.conf\?/);
+  assert.match(show(replaceFileDialog(readState("signed-in-brand-file"), [{ name: "new.conf" }])), /^Replace proton-nl\.conf\?/);
 });
 
 test("sign-out of a kind this window does not know says nothing of what is deleted", () => {
@@ -81,17 +81,17 @@ test("kill-switch-off-while-down counts the apps that run and names them all", (
 
 test("replace-file", () => {
   const state = readState("wireguard");
-  assert.equal(show(replaceFileDialog(state, "office-nl.conf")),
+  assert.equal(show(replaceFileDialog(state, [{ name: "office-nl.conf" }])),
     "Replace office-fr.conf? The VPN reconnects with office-nl.conf and the old file is deleted from the NAS. Your choice of apps stays the same. " +
     "Your apps have no internet access until the VPN is connected. [Replace file]");
-  assert.match(show(replaceFileDialog({ ...state, killSwitch: false, account: { provider: "wireguard" } }, "x")),
+  assert.match(show(replaceFileDialog({ ...state, killSwitch: false, account: { provider: "wireguard" } }, [{ name: "x" }])),
     /^Replace your WireGuard file\?.* Your apps may use your home connection until the VPN is connected\./);
 });
 
 test("replaceFile reads the file only once confirmed", async () => {
   let run, content;
   const sent = [], ctx = { state: readState("wireguard"), confirm: (c, r) => { [content, run] = [c, r]; return Promise.resolve(true); }, send: async (...a) => { sent.push(a); } };
-  await replaceFile(ctx, new File(["[Interface]"], "new.conf"));
+  await replaceFile(ctx, [new File(["[Interface]"], "new.conf")]);
   assert.match(content(readState("wireguard")).body, /new\.conf/);
   assert.deepEqual(sent, []);
   await run();
@@ -99,20 +99,20 @@ test("replaceFile reads the file only once confirmed", async () => {
   ctx.state = { ...ctx.state, provider: "openvpn" }; // the provider in use, whatever it is
   await run();
   assert.equal(sent[1][1].provider, "openvpn");
-  replaceFile(ctx, new File(["x".repeat(32769)], "big.conf"));
+  await replaceFile(ctx, [new File(["x".repeat(32769)], "big.conf")]);
   await assert.rejects(run, /^Error: This file is too large for a WireGuard file\. Choose another one\.$/);
 });
 
 test("a dialog with nothing left to confirm closes", () => {
   for (const state of [null, readState("signed-out")]) {
-    for (const d of [signOutDialog, killSwitchOffDialog, replaceFileDialog]) assert.equal(d(state, "x"), null);
+    for (const d of [signOutDialog, killSwitchOffDialog, replaceFileDialog]) assert.equal(d(state, []), null);
   }
   assert.equal(killSwitchOffDialog({ ...readState("connected"), killSwitch: false }), null);
-  assert.equal(replaceFileDialog(readState("connected"), "x"), null);
+  assert.equal(replaceFileDialog(readState("connected"), [{ name: "x" }]), null);
 });
 
 test("names are escaped, and the confirm button shows that it works", () => {
   const evil = "<img src=x>", state = { ...withApps("wireguard", app(evil)), account: { fileName: evil } };
-  for (const d of [killSwitchOffDialog(state), replaceFileDialog(state, evil)]) assert.doesNotMatch(dialogHTML(d), /<img/);
+  for (const d of [killSwitchOffDialog(state), replaceFileDialog(state, [{ name: evil }])]) assert.doesNotMatch(dialogHTML(d), /<img/);
   assert.match(dialogHTML(signOutDialog(state), { running: true }), /data-key="dialog-ok" disabled><span class="busy spin" aria-hidden="true"><\/span>Sign out/);
 });

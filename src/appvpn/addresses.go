@@ -54,7 +54,46 @@ func (n ownNetworks) has(a netip.Addr) bool {
 	return slices.ContainsFunc(n, func(p netip.Prefix) bool { return p.Addr() == a })
 }
 
+// delivers reports whether the kernel keeps what goes to a on the NAS or on the
+// home network, whatever the rules, once the tunnel has the given address: its
+// local table comes first. It has the addresses of the NAS, and the broadcast
+// address of each of its networks.
+func (n ownNetworks) delivers(a, tunnel netip.Addr) bool {
+	return a == tunnel || n.has(a) || slices.ContainsFunc(n, func(p netip.Prefix) bool { return a == broadcast(p) })
+}
+
+// broadcast is the last address of an IPv4 network, invalid for a network of one
+// or two addresses, which has none.
+func broadcast(p netip.Prefix) netip.Addr {
+	if !p.Addr().Is4() || p.Bits() > 30 {
+		return netip.Addr{}
+	}
+	b := p.Addr().As4()
+	for bit := p.Bits(); bit < 32; bit++ {
+		b[bit/8] |= 0x80 >> (bit % 8)
+	}
+	return netip.AddrFrom4(b)
+}
+
+// tunnelDNS returns the first of the servers that can be asked through a tunnel
+// with this address, invalid when there is none. A resolver of the NAS itself
+// would ask by the home connection.
+func (n ownNetworks) tunnelDNS(servers []netip.Addr, tunnel netip.Addr) netip.Addr {
+	for _, a := range servers {
+		if a.Is4() && checkHost(a) == nil && !n.delivers(a, tunnel) {
+			return a
+		}
+	}
+	return netip.Addr{}
+}
+
 // reach reports whether a is in a network that the NAS is connected to.
 func (n ownNetworks) reach(a netip.Addr) bool {
 	return slices.ContainsFunc(n, func(p netip.Prefix) bool { return p.Contains(a) })
+}
+
+// parseAddr returns an invalid address when s is not one.
+func parseAddr(s string) netip.Addr {
+	a, _ := netip.ParseAddr(s)
+	return a.Unmap()
 }

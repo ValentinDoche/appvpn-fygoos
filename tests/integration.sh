@@ -28,11 +28,31 @@ protection() {
   reaches_home "$APP_UID" || route=yes
   echo "chains=$(chain_count) rules=$(rule_count) firewall=$fw routing=$route"
 }
-BLOCKED="chains=10 rules=12 firewall=yes routing=yes" OPEN="chains=0 rules=0 firewall=no routing=no"
+BLOCKED="chains=11 rules=12 firewall=yes routing=yes" OPEN="chains=0 rules=0 firewall=no routing=no"
 script() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
 settings() { # kill switch
   printf '{"version":1,"provider":"nordvpn","token":"test","apps":["mine"],"appUids":{"mine":%s},"killSwitch":%s,"blockIPv6":true}' "$APP_UID" "$1" > "$TRIM_PKGVAR/config.json"
   cp "$TRIM_PKGVAR/config.json" "$TRIM_PKGVAR/config.json.bak"
+}
+OPENVPN_UID=2000005180
+openvpn_settings() { # the certificate was made for the tests, its key is not kept
+  local ca="MIH8MIGvoAMCAQICAQcwBQYDK2VwMA0xCzAJBgNVBAMTAmNhMCAXDTIwMDEwMTAwMDAwMFoYDzIwOTAwMTAxMDAwMDAwWjANMQswCQYDVQQDEwJjYTAqMAUGAytlcAMhAIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cozIwMDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBQ0dQ+YvVn8/JRtpFqqvpM74VSktTAFBgMrZXADQQDcDdSeJnnT0rbajKVmc0jSpibxyS9KjrFboH9MjF+5iX9jaMLpXUBjuy32oNQA8c1FXQUsWCH+jdlwhsF4/r4F"
+  printf '{"version":1,"provider":"openvpn","username":"test","password":"test","conf":"%s","apps":["mine"],"appUids":{"mine":%s},"killSwitch":true,"blockIPv6":true}' \
+    "client\\ndev tun\\nremote 203.0.113.9 1194\\nauth-user-pass\\n<ca>\\n-----BEGIN CERTIFICATE-----\\n$ca\\n-----END CERTIFICATE-----\\n</ca>\\n" "$APP_UID" > "$TRIM_PKGVAR/config.json"
+  cp "$TRIM_PKGVAR/config.json" "$TRIM_PKGVAR/config.json.bak"
+}
+# openvpn_client: the user and the rights of the client that runs, waited for up
+# to $1 tenths of a second (50 when not given). Found in its own namespace only.
+openvpn_client() {
+  local n dir
+  for ((n = 0; n < ${1:-50}; n++)); do
+    for dir in /proc/[0-9]*; do
+      [ "$(readlink "$dir/exe" 2>/dev/null)" = "$(readlink -f "$W/app/bin/openvpn-$ARCH")" ] || continue
+      awk '$1 == "Uid:" { u = $3 } $1 == "CapEff:" { printf "Uid: %s CapEff: %s\n", u, $2 }' "$dir/status"
+      return
+    done
+    sleep 0.1
+  done
 }
 # upgrade runs the scripts in the order of FygoOS 1.2.1202, the binaries being
 # replaced in between. $1: yes when the uninstall script is an old one, which
@@ -90,6 +110,15 @@ network_checks() {
   check "upgrade with the kill switch off" 0 "$(TRIM_APP_STATUS=UPGRADE script install_callback)"
   check "the apps are not blocked" "$OPEN" "$(protection)"
 
+  # The OpenVPN client of the package, with a server that does not answer.
+  openvpn_settings
+  check "start with an OpenVPN file" 0 "$(script main start)"
+  check "the OpenVPN client runs without any right" "Uid: $OPENVPN_UID CapEff: 0000000000000000" "$(openvpn_client)"
+  check "the selected app is blocked meanwhile" "$BLOCKED" "$(protection)"
+  check "stop with an OpenVPN file" 0 "$(script main stop)"
+  check "no OpenVPN client after the stop" "" "$(openvpn_client 1)"
+  check "no OpenVPN folder nor interface after the stop" 0 "$({ ls -d /run/appvpn-openvpn-*; ip -o link show appvpn0; } 2>/dev/null | wc -l)"
+
   settings true
   check "upgrade with the rules gone" 0 "$(TRIM_APP_STATUS=UPGRADE script install_callback)"
   check "the apps are blocked again" "$BLOCKED" "$(protection)"
@@ -109,6 +138,7 @@ fi
 
 # ---------- The package ----------
 PKG="${1:-dist/appvpn.fpk}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"
 # The daemon only trusts root on the socket (no -socket-uids): FygoOS is played
 # by root, a rogue app by an ordinary user.
@@ -132,6 +162,12 @@ cmd() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
 
 check "no CRLF in cmd/*" 0 "$(grep -l $'\r' "$W"/pkg/cmd/* | wc -l)"
 check "cmd/main is executable" yes "$([ -x "$W/pkg/cmd/main" ] && echo yes || echo no)"
+check "OpenVPN client of both architectures, executable" yes "$([ -x "$W/app/bin/openvpn-arm64" ] && [ -x "$W/app/bin/openvpn-amd64" ] && echo yes || echo no)"
+check "OpenVPN client, expected binaries" 0 "$(cd "$W/app/bin" && sha256sum -c --quiet "$ROOT/tools/openvpn.sha256" >/dev/null 2>&1; echo $?)"
+bash "$ROOT/tests/openvpn.sh" "$W/app/bin/openvpn-$ARCH" || fails=$((fails + 1))
+for f in README openvpn openvpn-GPL-2 openssl libcap-ng-LGPL-2.1 musl zig; do
+  check "license text $f" yes "$([ -s "$W/app/licenses/$f.txt" ] && echo yes || echo no)"
+done
 check "no install or settings form" 0 "$(ls "$W/pkg/wizard/install" "$W/pkg/wizard/config" 2>/dev/null | wc -l)"
 
 touch "$W/var/server.log" && chmod 700 "$W/var/server.log" # as left by 0.2.0

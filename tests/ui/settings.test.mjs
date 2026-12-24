@@ -39,7 +39,7 @@ function setup(name = "connected", { fail, change = {} } = {}) {
   ctx.field = (key) => document.querySelector(`[data-key="${key}"]`);
   ctx.click = (action) => settings.on.click[action]({}, ctx);
   ctx.save = (value) => { ctx.field("new-token").value = value; settings.on.submit["save-credentials"]({ querySelector: () => ctx.field("new-token") }, ctx); return settled(); };
-  ctx.pick = (file) => { const input = { files: file ? [file] : [], value: "x" }; settings.on.change["replace-file"](input, ctx); return input; };
+  ctx.pick = async (file) => { const input = { files: file ? [file] : [], value: "x" }; await settings.on.change["replace-file"](input, ctx); return input; };
   ctx.dialogText = () => { const d = ctx.dialog.content(ctx.state, ui); return d && [d.title, plain(d.body), d.ok]; };
   return ctx;
 }
@@ -344,7 +344,7 @@ test("the file of a brand: its name, and Replace file sends the brand", async ()
   const ctx = setup("signed-in-brand-file");
   assert.match(ctx.html, /<b title="Proton VPN">Proton VPN<\/b><span class="muted small" title="proton-nl\.conf">proton-nl\.conf<\/span>/);
   assert.doesNotMatch(ctx.html, /update-credentials/);
-  ctx.pick(file());
+  await ctx.pick(file());
   await ctx.dialog.run();
   assert.deepEqual(ctx.calls, [["signin", { provider: "protonvpn", conf: CONF, confName: "office-nl.conf" }]]);
 });
@@ -390,9 +390,9 @@ test("sign out and a new file wait for the confirmation", async () => {
   assert.deepEqual(out.calls, [["signout", undefined]]);
 
   const ctx = setup("wireguard");
-  ctx.pick(null);
+  await ctx.pick(null);
   assert.equal(ctx.dialog, null);
-  const input = ctx.pick(file());
+  const input = await ctx.pick(file());
   assert.equal(input.value, "", "the same file can be chosen again");
   assert.deepEqual(ctx.calls, []);
   assert.equal(ctx.dialogText()[0], "Replace office-fr.conf?");

@@ -17,6 +17,7 @@
   "status": {
     "state": "connected",
     "reconnecting": false,
+    "protocol": "WireGuard",
     "error": "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center.",
     "code": "rules_failed",
     "server": "fr842.nordvpn.com",

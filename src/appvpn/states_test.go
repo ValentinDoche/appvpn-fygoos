@@ -15,7 +15,7 @@ import (
 // The samples of testdata/states are what the window is built against.
 func TestTheSampleStatesHaveTheShapeOfTheAPI(t *testing.T) {
 	paths, err := filepath.Glob("testdata/states/*.json")
-	if err != nil || len(paths) != 16 {
+	if err != nil || len(paths) != 30 {
 		t.Fatalf("%d samples, err %v", len(paths), err)
 	}
 	for _, path := range paths {

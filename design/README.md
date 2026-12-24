@@ -21,18 +21,18 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 
 ## Pages and states
 
-- `signin.html`: `provider`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `pia-empty`, `pia-error-username`, `pia-checking`, `pia-rejected`, `surfshark-empty`, `surfshark-error-empty`, `surfshark-checking`, `surfshark-rejected`, `proton-empty`, `ipvanish-empty`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`
-- `overview.html`: `connected`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `key-no-answer`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`
-- `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`, `proton-file`
+- `signin.html`: `provider`, `provider-8`, `provider-6`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `pia-empty`, `pia-error-username`, `pia-checking`, `pia-rejected`, `surfshark-empty`, `surfshark-error-empty`, `surfshark-checking`, `surfshark-rejected`, `proton-empty`, `ipvanish-empty`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`, `express-empty`, `ghost-empty`, `ghost-files`, `ghost-missing`, `ovpn-empty`, `ovpn-error-empty`, `ovpn-error-password`
+- `overview.html`: `connected`, `openvpn`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `key-no-answer`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`, `port-active`, `port-taken`
+- `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`, `proton-file`, `openvpn-file`, `no-port`
 - `apps.html`: `default`, `down-blocked`, `down-exposed`, `empty`, `with-docker`, `choose-again`
-- `settings.html`: `default`, `wireguard`, `proton`, `update-token`, `update-token-rejected`, `login`, `update-password`, `update-password-rejected`, `key`, `update-key`, `update-key-rejected`, `kill-switch-off`, `copied`
-- `dialogs.html`: `sign-out`, `sign-out-login`, `sign-out-key`, `sign-out-file`, `sign-out-brand`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
+- `settings.html`: `default`, `wireguard`, `proton`, `openvpn`, `update-token`, `update-token-rejected`, `login`, `update-password`, `update-password-rejected`, `key`, `update-key`, `update-key-rejected`, `kill-switch-off`, `copied`, `port-off`, `port-waiting`, `port-asking`, `port-active`, `port-used`, `port-taken`, `port-unavailable`, `port-failed`, `port-address-error`, `qbt-setting`, `qbt-set`, `qbt-set-only`, `qbt-no-answer`, `qbt-login`, `qbt-other`, `qbt-not-chosen`
+- `dialogs.html`: `sign-out`, `sign-out-login`, `sign-out-key`, `sign-out-file`, `sign-out-brand`, `sign-out-openvpn`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
 
 `not-admin` replaces the whole window, whatever the page.
 
 ## House rules
 
-- The window is 1100x596. The page never scrolls, only inner lists do.
+- The window is 1100x596. The page never scrolls, only inner lists do. Two exceptions: Settings with port forwarding, which has more to say than the window can hold, and a window under 900 px, where the cards are in one column with the height of their content.
 - Light and dark are both designed. Dark is the class `dark` on `<html>`.
 - No inline style, no web font, no external file. Icons are inline SVG.
 - Plain English: "choose", "can't", "Recommended server", "VPN" (not "tunnel"). Sentence case.
@@ -50,12 +50,12 @@ Everything comes from the tokens at the top of `base.css`. No colour, radius, ga
 | Gap `--g-s`, `--g-m`, `--g-l` | 8 inside a component, 12 between components, 16 between cards |
 | Card padding `--pad-card` | 16 20, for every card, the sign-in form and the dialogs |
 | Font `--f-xs` to `--f-2xl` | 12 labels, 13 help and chips, 14 text, 16 card titles and verdict, 20 page, banner and dialog titles, 24 place |
-| Surfaces | `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
+| Surfaces | `--plate` and `--on-plate` (under a provider logo or its letters), `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
 
 - Icon strokes follow the size: 12 is 2.6, 16 and 18 are 2, 20 is 1.8, 22 is 2.2, 24 is 1.8, 26 is 2, 32 is 1.6. The warning triangle has one drawing: 12 in a chip, 16 in a field error or a row, 18 in a notice, 20 in a verdict, 22 in the banner.
-- Provider logos have two sizes: 40 in a tile, 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colour of the text beside them, and are hidden from screen readers. Letters, when there is no logo, have the same sizes.
+- Provider logos have two sizes: 40 in a tile, 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colours of their brands, on a white plate (`--plate`) in dark, and are hidden from screen readers. The CyberGhost logo is its own trademarked logo, redrawn from an image supplied by the owner, without any license claim; the others are from Simple Icons. Letters, when there is no logo, have the same sizes, on a neutral plate.
 - Under the pointer, the edge of a button or an option becomes `--muted`. The two large zones of the sign-in, the provider tile and the file zone, take `--accent`.
-- "Soon" is not a disabled control: `--muted` text and a `--line` edge, no opacity. A real disabled control keeps its colours, with an opacity.
+- "Soon" is not a disabled control: `--muted` text and a `--line` edge, no opacity. Its logo is grey, and in dark its white plate is dimmed. A real disabled control keeps its colours, with an opacity.
 - One icon per meaning: lock is "blocked", in the leak card too (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row. A verdict about an old test, or no test, has no icon.
 - The edge of a button, input, option or usable provider tile is `--control`. `--line` is only for the edges of cards and "Soon" tiles, and the lines between rows, which carry no information.
 - The button of a banner is always the main style, "Reconnect" too. On the red banner it is white.
@@ -72,7 +72,7 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | All | Chips on Apps without icon | Icon and word in every status chip | Never colour alone |
 | Overview | 2x2 grid only | Status banner above the same 2x2 grid | Says first if the apps are protected |
 | Overview | "Disconnect" | "Reconnect" | Sign out is now in Settings, with a confirmation. There is no Pause |
-| Overview | "Port forwarding" row | Removed | Never available, nothing to do about it |
+| Overview | "Port forwarding" row | "Port" row, only while there is a port, with "Copy" | With no port there is nothing to do here: Settings says why |
 | Overview | App rows 36 | 34 | 4 apps fit under the banner. More apps scroll in the card |
 | Overview | "Public IP" in Connection | "VPN IP address" | Not mistaken for the home address |
 | Overview | Upload line solid | Dashed, in the chart and its legend | Never colour alone |
@@ -87,8 +87,8 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | Apps | Kill switch and IPv6 switches | Moved to Settings | They apply to all apps |
 | Apps | Intro sentence | Removed | Already absent from the shipped app. The full list needs the space |
 | Apps | No Docker group | Docker group, no switch | Docker apps are not supported yet |
-| Sign in | 9 provider tiles, 3x3, with letters | 6 square tiles in two rows, with a logo and no help | The other 3 need OpenVPN, which App VPN does not have yet |
-| Sign in | Protocol selector | Removed | Only WireGuard exists |
+| Sign in | 9 provider tiles, 3x3, with letters | 9 square tiles, 5 and 4, with a logo and no help, and one sentence under the title | Two rows fit in the window. The sentence says that a file works with any other provider |
+| Sign in | Protocol selector | Removed | The provider decides: OpenVPN for ExpressVPN, CyberGhost and an OpenVPN file, WireGuard for the others |
 | Sign in | "Connect" | "Sign in", "Use this file" | Says what the button does |
 | Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch and setting row | New in 0.4.0 |
 
@@ -131,6 +131,10 @@ The status word comes from the server and decides the dot, the banner title and 
 - **"Runs as" is gone** from Apps: it shows a technical user name that nobody can act on here.
 - **The data is the same on every page**: 6 apps, 3 chosen (qBittorrent, Prowlarr, Sonarr), 2 of them running. `choose-again` has one more, not found.
 
+- **Port forwarding never changes the status.** A port that is missing, refused or kept closed is said in its own card, in amber with an icon: the apps are as protected as before.
+- **The Port row fills the Connection card**: at 1100x596 its 4 rows leave the usual 16 under them. Do not add a fifth one.
+- **Settings with a provider that can forward ports**: Port forwarding goes under Account and Protection to the other column, for two columns of about the same height.
+
 ## Contrast
 
 WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios measured on the colours of `base.css`. Soft backgrounds are blended over the card, or over the page for the banner.
@@ -145,10 +149,10 @@ WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios mea
 | Muted text on page | 5.56 | 7.76 |
 | Muted text on card | 6.07 | 7.04 |
 | Muted text on grey chip | 5.41 | 6.25 |
-| Logo and name of a "Soon" tile, and "Soon", on page | 5.56 | 7.76 |
-| Logo and name of a pressed tile (`--sel`) | 15.57 | 11.17 |
+| Name of a "Soon" tile, and "Soon", on page | 5.56 | 7.76 |
+| Name of a pressed tile (`--sel`) | 15.57 | 11.17 |
 | Edge of a tile under the pointer (`--accent`), on page | 4.74 | 6.86 |
-| Letters of a provider without a logo | 5.83 | 7.43 |
+| Letters of a provider without a logo | 6.74 | 7.56 |
 | Muted text on selected row | 5.31 | 5.62 |
 | Text on the accent (main button) | 5.17 | 6.86 |
 | Link on card | 6.70 | 9.66 |
@@ -171,5 +175,7 @@ WCAG AA needs 4.5 for text and 3 for icons and the edges of controls. Ratios mea
 The lowest text contrast found in the browser, on every state of the 6 pages, is 5.17 in light and 4.97 in dark.
 
 Under the threshold on purpose: `--line` on card (1.26 and 1.29) and on page (1.16 and 1.42, the edge of a "Soon" tile), only for decorative lines, and disabled controls, exempt from AA. A disabled switch that is on still has 3.03 and 3.74.
+
+Logos keep the colours of their brands, exempt from AA, and the name is always beside. On white, in both themes: Proton VPN 1.66, Surfshark 2.27, OpenVPN 2.80, NordVPN 3.40, ExpressVPN 4.53, Private Internet Access 4.98, WireGuard 9.61, CyberGhost 1.51 for its disc and 8.60 for the ghost on it. On the dark card without a plate, WireGuard would have 1.75.
 
 To check again: for each colour, `c = v / 255`, linear `c / 12.92` up to 0.03928, else `((c + 0.055) / 1.055) ^ 2.4`; luminance `0.2126 R + 0.7152 G + 0.0722 B`; ratio `(lighter + 0.05) / (darker + 0.05)`.

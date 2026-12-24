@@ -25,6 +25,16 @@
       "sign": "login"
     },
     {
+      "id": "expressvpn",
+      "name": "ExpressVPN",
+      "sign": "file_login"
+    },
+    {
+      "id": "cyberghost",
+      "name": "CyberGhost",
+      "sign": "file_login"
+    },
+    {
       "id": "ipvanish",
       "name": "IPVanish",
       "sign": "file"
@@ -33,6 +43,11 @@
       "id": "wireguard",
       "name": "WireGuard file",
       "sign": "file"
+    },
+    {
+      "id": "openvpn",
+      "name": "OpenVPN file",
+      "sign": "file_login"
     }
   ],
   "status": {

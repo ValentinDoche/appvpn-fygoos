@@ -99,8 +99,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nord, abroad, file, login, key := oneApp(), oneApp(), oneApp(), oneApp(), oneApp()
-	abroad.Country, file.Provider, login.Provider, key.Provider = "FR", ProviderWireGuard, ProviderPIA, ProviderSurfshark
+	nord, abroad, file, login, key, ovpn := oneApp(), oneApp(), oneApp(), oneApp(), oneApp(), oneApp()
+	abroad.Country, file.Provider, login.Provider, key.Provider, ovpn.Provider = "FR", ProviderWireGuard, ProviderPIA, ProviderSurfshark, ProviderExpress
 	limited := &rateLimitError{12 * time.Second}
 	const rules = "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center."
 	type sentence struct {
@@ -115,7 +115,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 			if got := message(c.err, c.cfg); got != c.text || errorCode(c.err) != c.code {
 				t.Errorf("%s, %v: %q %q, want %q %q", where, c.err, errorCode(c.err), got, c.code, c.text)
 			}
-			written := strings.NewReplacer("12 s.", "{duration}.", "Your change is saved. "+rules, rules, "NordVPN", provider,
+			written := strings.NewReplacer("12 s.", "{duration}.", `"client.key"`, `"{file}"`, `"port"`, `"{option}"`, `("up")`, `("{option}")`,
+				`("http-proxy-user-pass")`, `("{option}")`, `("management")`, `("{option}")`, `("secret")`, `("{option}")`, `("push")`, `("{option}")`, "Your change is saved. "+rules, rules, "NordVPN", provider,
 				"as Private Internet Access's VPN", "as Surfshark's VPN").Replace(c.text)
 			if errors.Is(c.err, ErrTunnelKept) {
 				_, written, _ = strings.Cut(written, ". ")
@@ -137,6 +138,36 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{errNoPeer, file, "invalid_file", "This file has no server key. Download it again from your provider."},
 		{errBadEndpoint, file, "invalid_file", "The server address in this file is not valid. Download it again from your provider."},
 		{errEndpointIPv6, file, "invalid_file", "The server of this file uses IPv6, which App VPN can't use. Ask your provider for a server with IPv4."},
+
+		{errOpenVPNTooLarge, ovpn, "file_too_large", "This file is too large for an OpenVPN file. Choose another one."},
+		{errNotOpenVPN, ovpn, "invalid_file", "This is not an OpenVPN file. Choose a .ovpn file from your provider."},
+		{errOpenVPNLine, ovpn, "invalid_file", "A line of this file can't be read. Download it again from your provider."},
+		{errOpenVPNUnknown, ovpn, "invalid_file", "This file has an option that App VPN does not know. Ask your provider for a standard OpenVPN file."},
+		{errOpenVPNNoRemote, ovpn, "file_no_endpoint", "This file has no server address. Download it again from your provider."},
+		{errOpenVPNBadRemote, ovpn, "invalid_file", "A server address in this file is not valid. Download it again from your provider."},
+		{errOpenVPNManyRemote, ovpn, "invalid_file", "This file has too many servers. Use a file with fewer servers."},
+		{errOpenVPNIPv6, ovpn, "invalid_file", "The server of this file uses IPv6, which App VPN can't use. Ask your provider for a server with IPv4."},
+		{errOpenVPNTap, ovpn, "invalid_file", "This file uses the TAP mode, which App VPN can't use. Ask your provider for a file with the TUN mode."},
+		{errOpenVPNNoCA, ovpn, "invalid_file", "This file has no certificate to check the server. Download it again from your provider."},
+		{errOpenVPNBadCert, ovpn, "invalid_file", "A certificate in this file is not valid. Download it again from your provider."},
+		{errOpenVPNExpired, ovpn, "invalid_file", "The certificate of this file has expired. Download it again from your provider."},
+		{errOpenVPNBadKey, ovpn, "invalid_file", "A key in this file is not valid. Download it again from your provider."},
+		{errOpenVPNEncrypted, ovpn, "invalid_file", "The key of this file is protected by a password, which App VPN can't use. Ask your provider for a file without it."},
+		{errOpenVPNNoLogin, ovpn, "invalid_file", "This file has no way to sign in to the server. Download it again from your provider."},
+		{errOpenVPNTwoTLSKeys, ovpn, "invalid_file", "This file has several keys where one is allowed. Download it again from your provider."},
+		{errOpenVPNCipher, ovpn, "invalid_file", "This file uses an encryption that is missing or too old. Ask your provider for a file with AES or ChaCha20."},
+		{errOpenVPNAuth, ovpn, "invalid_file", "This file uses a message check that is missing or too old. Ask your provider for a file with SHA256 or SHA512."},
+		{errOpenVPNCompressed, ovpn, "invalid_file", "This file uses compression, which App VPN refuses. Ask your provider for a file without it."},
+		{refusedScript.of("up"), ovpn, "invalid_file", `This file asks to run a program ("up"), which App VPN never does. Use a file without this option.`},
+		{refusedFile.of("http-proxy-user-pass"), ovpn, "invalid_file", `This file uses something outside of itself ("http-proxy-user-pass"), which App VPN can't use. Use a file without this option.`},
+		{refusedControl.of("management"), ovpn, "invalid_file", `This file changes how OpenVPN is run ("management"), which only App VPN does. Use a file without this option.`},
+		{refusedNetwork.of("secret"), ovpn, "invalid_file", `This file uses a mode that App VPN does not support ("secret"). Ask your provider for a standard OpenVPN file.`},
+		{refusedServer.of("push"), ovpn, "invalid_file", `This file is for a server ("push"). Choose the one for a client.`},
+		{refusedValue.of("port"), ovpn, "invalid_file", `The option "port" of this file is not valid. Download it again from your provider.`},
+		{newOpenVPNError(codeInvalidFile, "", missingFile("/x/client.key")), ovpn, "invalid_file", `This file needs "client.key". Add it with the .ovpn file.`},
+		{newOpenVPNError(codeInvalidFile, "", missingFile("")), ovpn, "invalid_file", "This file needs another file with a certificate or a key. Add it with the .ovpn file."},
+		{errLoginNeeded, ovpn, "login_needed", "This file needs a username and password."},
+		{errLoginUnusable, ovpn, "bad_credentials", "OpenVPN can't use this username or password. Each has 127 characters at most, on one line."},
 	}
 	both := append(files,
 		sentence{ErrProviderDown, nord, "provider_down", "The request to NordVPN failed. Check the internet connection of your NAS."},
@@ -160,6 +191,8 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{ErrRulesFailed, nord, "rules_failed", "Your change is saved. " + rules},
 		{ErrRulesRemain, nord, "rules_remain", "You are signed out, but some apps may stay blocked. App VPN keeps trying to unblock them."},
 		{ErrSignInFirst, nord, "config_unreadable", "Your settings could not be read. Sign in again first."},
+		{errAddressForm, login, "invalid_address", "Enter an address and a port, such as 127.0.0.1:8080."},
+		{errAddressAway, login, "invalid_address", "This address is not the one of your NAS. Use 127.0.0.1 with the port of qBittorrent."},
 		{errBadRequest, nord, "bad_request", "App VPN did not understand this request. Reload the window, then try again."},
 		{ErrUnknownApp, nord, "bad_request", "This app can't use the VPN now. Reload the window."},
 		{ErrDockerApp, nord, "bad_request", "Docker apps can't use the VPN yet. Choose another app."},
@@ -177,11 +210,29 @@ func TestEverySentenceIsTheOneOfTheDesign(t *testing.T) {
 		{ErrNoServer, nord, "no_server", "No server is available now. App VPN keeps trying."},
 		{errNoHandshake, nord, "no_handshake", "The VPN server does not answer. App VPN keeps trying."},
 		{errNoHandshake, file, "no_handshake", "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."},
+		{errServerRefusedLogin, ovpn, "bad_credentials", "The VPN server refused your username or password. They may differ from those of your account. Update your password to connect again."},
+		{errLoginMissing, ovpn, "bad_credentials", "The username and password of your OpenVPN file are missing. Enter them again in Settings."},
+		{errServerNotFound, ovpn, "provider_down", "Can't find the server of your OpenVPN file. Check the internet connection of your NAS, or replace the file."},
+		{fmt.Errorf("%w: %w", errNoHandshake, errServerCompresses), ovpn, "", "This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one."},
+		{fmt.Errorf("%w: %w", errTunnelLost, errServerCompresses), ovpn, "", "This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one."},
+		{errSecondFactor, ovpn, "", "The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one."},
+		{errOwnNetwork, ovpn, "", "Your home network uses the same addresses as this VPN. App VPN can't connect from this network."},
+		{errOwnNetwork, file, "", "Your home network uses the same addresses as this VPN. App VPN can't connect from this network."},
+		{errPublicAddress, ovpn, "", "This VPN server gives your NAS a public address, which App VPN refuses. Ask your provider for another file, then replace this one."},
+		{errNoHandshake, ovpn, "no_handshake", "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."},
 		{errNoHandshake, key, "no_handshake", "The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at Surfshark, then update it."},
 		{ErrUnknownProvider, nord, "bad_request", "This provider is not supported. Choose another one."},
 		{errTunnelLost, nord, "", "The VPN connection was lost. App VPN keeps trying."},
 		{errors.New("x"), nord, "", "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."},
 	}...), userMessage)
+	check("port", []sentence{
+		{fmt.Errorf("PIA port: %w", ErrProviderDown), login, "provider_down", "Private Internet Access did not answer when asked for a port. App VPN keeps trying."},
+		{limited, login, "rate_limited", "Private Internet Access received too many requests. App VPN asks for a port again later."},
+		{fmt.Errorf("PIA: %w", errPortRefused), login, "port_refused", "Private Internet Access refused to give a port. App VPN keeps trying."},
+		{fmt.Errorf("PIA: %w", errPortUnusable), login, "port_unusable", "Private Internet Access gave only ports that your NAS can't use. App VPN keeps trying."},
+		{errLoginRefused, login, "bad_credentials", "Private Internet Access refused your username or password. Update your password."},
+		{errSubscription, login, "", "Your Private Internet Access subscription has expired. Renew it, then try again."},
+	}, portMessage)
 	said := func(err error, _ Config) string { return err.Error() }
 	check("refused request", []sentence{
 		{errNotFromFygoOS, nord, "", "Open App VPN from the FygoOS desktop, as an admin."},
@@ -277,7 +328,7 @@ func TestOnlyTheEndOfALongTokenIsShown(t *testing.T) {
 		cfg.Provider, cfg.Token = p.id, strings.Repeat("a", 60)+"wxyz"
 		cfg.Username, cfg.Password = "p1234567", "canary"
 		got := cfg.account()
-		if (got.TokenEnd != "") != (p.sign == signToken) || (got.Username != "") != (p.sign == signLogin) || got.Sign != p.sign {
+		if (got.TokenEnd != "") != (p.sign == signToken) || (got.Username != "") != (p.sign == signLogin || p.sign == signFileLogin) || got.Sign != p.sign {
 			t.Errorf("%s: %+v", p.id, got)
 		}
 		if data, err := json.Marshal(got); err != nil || strings.Contains(string(data), "canary") {
@@ -398,6 +449,9 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 	const canaryPassword = " canary password+p-canary "
 	secrets := []string{strings.TrimSpace(canaryPassword), token, token[:40], token[8:], strings.TrimRight(canaryPrivate, "="), strings.TrimRight(canaryShared, "="),
 		strings.TrimRight(canaryKey('k'), "="), "PrivateKey", canaryPrivate[:12], strings.TrimRight(canaryKey('v'), "="), strings.TrimRight(canaryTunnelKey, "="), strings.TrimRight(canaryTunnelShared, "=")}
+	const canaryServer = "canary.vpn.example"
+	secrets = append(secrets, strings.Split(ovpnTest.key, "\n")[1], canaryServer)
+	ovpn := strings.Replace(expressOVPN, "city-1-ca-version-2.expressnetw.example", canaryServer, 1)
 	quote := func(s string) string {
 		data, err := json.Marshal(s)
 		if err != nil {
@@ -412,6 +466,8 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 		ProviderSurfshark: `{"provider":"surfshark","key":` + quote(" "+canaryKey('v')+"\n") + `}`,
 		ProviderProton:    `{"provider":"protonvpn","conf":` + quote(conf) + `,"confName":"` + name + `"}`,
 		ProviderIPVanish:  `{"provider":"ipvanish","conf":` + quote(conf) + `,"confName":"` + name + `"}`,
+		ProviderExpress: `{"provider":"expressvpn","file":` + quote(ovpn) + `,"fileName":"` + name + `","username":"p-canary","password":` + quote(canaryPassword) +
+			`,"extra":[{"name":"x","text":"x"}]}`,
 	} {
 		cfg := oneApp()
 		cfg.Provider, cfg.Token = "", ""
@@ -457,6 +513,7 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 			ProviderSurfshark: `"account":{"provider":"surfshark","sign":"key"}`,
 			ProviderProton:    `"account":{"provider":"protonvpn","sign":"file","fileName":"` + name + `"}`,
 			ProviderIPVanish:  `"account":{"provider":"ipvanish","sign":"file","fileName":"` + name + `"}`,
+			ProviderExpress:   `"account":{"provider":"expressvpn","sign":"file_login","username":"p-canary","fileName":"` + name + `"}`,
 		}[provider]
 		if s := state("signed in"); !strings.Contains(s, want) {
 			t.Errorf("%s: %s, want %s", provider, s, want)
@@ -480,6 +537,9 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 		m.providers[ProviderWireGuard] = wireGuardFile{}
 		act("signin", `{"provider":"wireguard","conf":`+quote(conf+"[Peer]\nPublicKey="+canaryKey('k'))+`}`, http.StatusBadRequest)
 		act("signin", `{"provider":"wireguard","conf":`+quote(strings.Replace(conf, canaryHost+":51820", canaryPrivate, 1))+`}`, http.StatusBadRequest)
+		m.providers[ProviderOpenVPN] = openVPNFile{}
+		act("signin", `{"provider":"openvpn","file":`+quote(ovpn+canaryPassword)+`}`, http.StatusBadRequest)
+		act("signin", `{"provider":"openvpn","file":`+quote(ovpn)+`,"password":`+quote(canaryPassword)+`}`, http.StatusBadRequest)
 		act("signin", `{"provider":"wireguard","conf":[`+quote(conf)+`,`+quote(token)+`]}`, http.StatusBadRequest)
 		m.opts.StateDir += "/missing"
 		act("options", `{"blockIPv6":true}`, http.StatusBadRequest)
@@ -499,7 +559,7 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 
 func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
-	for _, id := range append(fileProviders, ProviderSurfshark) {
+	for _, id := range append(slices.Concat(fileProviders, openVPNProviders), ProviderSurfshark) {
 		m.providers[id] = m.providers[ProviderNordVPN]
 	}
 	for _, c := range []struct{ provider, want string }{{ProviderWireGuard, "fr.conf"}, {ProviderNordVPN, ""}, {ProviderProton, "fr.conf"},
@@ -526,7 +586,7 @@ func TestTheNameOfTheFileIsCleanedAtSignIn(t *testing.T) {
 }
 
 func TestTheSameFileUnderAnotherNameIsNotAnotherAccount(t *testing.T) {
-	for _, id := range fileProviders {
+	for _, id := range slices.Concat(fileProviders, openVPNProviders) {
 		sameFileUnderAnotherName(t, id)
 	}
 }
@@ -648,7 +708,7 @@ func TestTheServerOfAFileIsNotInWhatIsKnownOfTheLastTunnel(t *testing.T) {
 		m.providers[p.id] = m.providers[ProviderNordVPN]
 		m.connect()
 		m.wg.Wait()
-		if last := m.View().Last; last == nil || (last.Server == "") != (p.sign == signFile) {
+		if last := m.View().Last; last == nil || (last.Server == "") != (p.sign == signFile || p.sign == signFileLogin) {
 			t.Errorf("%s: %+v", p.id, last)
 		}
 	}
@@ -853,7 +913,7 @@ func TestAProviderThatDoesNotWorkYetIsRefusedLikeAnUnknownOne(t *testing.T) {
 			ids = append(ids, p.id)
 		}
 	}
-	if len(ids) != 5 {
+	if len(ids) != 2 {
 		t.Fatalf("refused: %q", ids)
 	}
 	for _, id := range ids {

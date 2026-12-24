@@ -17,14 +17,17 @@ import (
 // applyRules sets the firewall, then the routing. The firewall first: it
 // blocks what the routing does not send to the tunnel.
 func applyRules(fr firewallRules) error {
-	source, err := tunnelSource()
-	return applyRulesFor(fr, source, err)
+	address, err := tunnelAddress()
+	return applyRulesFor(fr, address, err)
 }
 
 // applyRulesFor is applyRules once the tunnel's address was read. On a failure
-// (err), what guards it stays as it is: the tunnel may be up.
-func applyRulesFor(fr firewallRules, source netip.Addr, err error) error {
-	fr.source, fr.keepSource = source, err != nil
+// (err), what depends on it stays as it is: the tunnel may be up.
+func applyRulesFor(fr firewallRules, address netip.Addr, err error) error {
+	if err == nil && address.IsValid() {
+		fr.source, err = ownSource(address)
+	}
+	fr.address, fr.keepAddress = address, err != nil
 	var err6 error
 	if !hasIPv6() {
 		return errors.Join(err, applyFirewall(fr), applyRouting(fr))
@@ -51,8 +54,8 @@ func applyFirewall(fr firewallRules) error {
 	fr.tunnel, fr.encryptedMark = tunnelIf, encryptedMarkStr
 	var b batch
 	chains4 := chainsOf("iptables")
-	if fr.keepSource {
-		chains4 = slices.DeleteFunc(chains4, func(c firewallChain) bool { return c == sourceChain })
+	if fr.keepAddress {
+		chains4 = slices.DeleteFunc(chains4, func(c firewallChain) bool { return c == sourceChain || c == destinationChain })
 	}
 	if err := loadRules(chains4, fr); err != nil {
 		b.add(err)
@@ -83,29 +86,35 @@ func loadRules(chains []firewallChain, fr firewallRules) error {
 	return b.err()
 }
 
-// guardSource makes the packets that bear the tunnel's address leave by the
-// tunnel or not at all. It comes before the interface gets the address.
-func guardSource(addr netip.Addr) error {
-	addr, err := ownSource(addr)
+// guardAddress makes the packets that bear the tunnel's address leave by the
+// tunnel or not at all, and that nothing else than what is addressed to it enters
+// by the tunnel. It comes before the interface gets the address.
+func guardAddress(addr netip.Addr) error {
+	source, err := ownSource(addr)
 	if err != nil {
 		return err
 	}
-	return errors.Join(loadRules([]firewallChain{sourceChain}, firewallRules{tunnel: tunnelIf, source: addr}), updateSourceRule(addr))
+	fr := firewallRules{tunnel: tunnelIf, address: addr, source: source}
+	return errors.Join(loadRules([]firewallChain{sourceChain, destinationChain}, fr), updateSourceRule(source))
 }
 
-// unguardSource follows the removal of the interface: the kernel sends nothing
+// unguardAddress follows the removal of the interface: the kernel sends nothing
 // from an address that it does not have, and the address may be the one of a
-// container. As long as the interface is there, nothing changes.
-func unguardSource() {
+// container. An older version, that does not know APPVPN_DST, finds it empty and
+// may use a tunnel with another address. As long as the interface is there,
+// nothing changes.
+func unguardAddress() {
 	if st, err := readLink(); err != nil || st.exists {
 		return
 	}
-	remove("iptables", "-t", sourceChain.table, "-F", sourceChain.name)
+	for _, c := range []firewallChain{sourceChain, destinationChain} {
+		remove(c.cmd, "-t", c.table, "-F", c.name)
+	}
 	updateSourceRule(netip.Addr{})
 }
 
-// tunnelSource returns the address to guard, invalid when there is no tunnel.
-func tunnelSource() (netip.Addr, error) {
+// tunnelAddress reads the address of the tunnel, invalid when there is no tunnel.
+func tunnelAddress() (netip.Addr, error) {
 	link, err := net.InterfaceByName(tunnelIf)
 	if err != nil {
 		if st, err := readLink(); err != nil || st.exists {
@@ -117,7 +126,7 @@ func tunnelSource() (netip.Addr, error) {
 	if err != nil || len(addrs) == 0 {
 		return netip.Addr{}, err
 	}
-	return ownSource(addrs[0])
+	return addrs[0], nil
 }
 
 // ownSource returns addr, or an invalid one when the NAS already has it on
@@ -215,5 +224,5 @@ func localPrefixes6() ([]string, error) {
 
 // Cleanup removes the tunnel, the routing rules and the firewall chains.
 func Cleanup() error {
-	return removeRules()
+	return newKernel().removeRules()
 }

@@ -16,6 +16,7 @@
   "status": {
     "state": "connected",
     "reconnecting": false,
+    "protocol": "WireGuard",
     "server": "paris406",
     "country": "France",
     "dns": "10.0.0.243",

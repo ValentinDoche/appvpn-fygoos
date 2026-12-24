@@ -35,13 +35,18 @@ var serverName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])
 // go to another host. roots nil: the CAs of the system. With an address, it
 // connects there and expects the certificate of name.
 func directClient(roots *x509.CertPool, name string, addr netip.AddrPort) *http.Client {
+	return directClientBy(new(net.Dialer), roots, name, addr)
+}
+
+// directClientBy is directClient with the sockets of this dialer.
+func directClientBy(dialer *net.Dialer, roots *x509.CertPool, name string, addr netip.AddrPort) *http.Client {
 	tr := &http.Transport{
 		TLSClientConfig:   &tls.Config{RootCAs: roots, ServerName: name, MinVersion: tls.VersionTLS12},
 		DisableKeepAlives: true,
 	}
 	if addr.IsValid() {
 		tr.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return new(net.Dialer).DialContext(ctx, "tcp4", addr.String())
+			return dialer.DialContext(ctx, "tcp4", addr.String())
 		}
 	}
 	return &http.Client{

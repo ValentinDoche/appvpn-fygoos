@@ -1,0 +1,91 @@
+name: OpenVPN client
+
+# Builds the OpenVPN client of the package from pinned archives
+# (tools/openvpn.sh) for both architectures, then runs each on its own
+# architecture. Called by test.yml and release.yml.
+#   artifact openvpn          openvpn-amd64 and openvpn-arm64
+#   artifact openvpn-sources  what the release attaches, as the licenses ask
+# The cache can't change the result: the script checks the binaries and the
+# archives against the hashes of the repository, whatever their origin.
+on:
+  workflow_call:
+    outputs:
+      sources-sha256:
+        description: SHA-256 of openvpn-sources.tar
+        value: ${{ jobs.build.outputs.sources-sha256 }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sources-sha256: ${{ steps.sources.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: cache
+        with:
+          path: .cache/openvpn
+          key: openvpn-${{ hashFiles('tools/openvpn.sh', 'tools/openvpn.sha256', 'package/app/licenses/*') }}
+
+      - name: Tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends autoconf automake binutils bzip2 curl libtool make perl pkg-config xz-utils
+          sudo install -d -o "$USER" /build
+
+      - name: Build, or check the cached build
+        run: bash tools/openvpn.sh
+
+      - name: Sources
+        id: sources
+        run: |
+          bash tools/openvpn.sh sources dist/openvpn-sources.tar
+          echo "sha256=$(sha256sum dist/openvpn-sources.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openvpn
+          path: .cache/openvpn/openvpn-*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openvpn-sources
+          path: dist/openvpn-sources.tar
+          if-no-files-found: error
+          compression-level: 0
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: amd64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: openvpn
+          path: .cache/openvpn
+
+      - name: The binary runs
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          chmod +x ".cache/openvpn/openvpn-$ARCH"
+          bash tests/openvpn.sh ".cache/openvpn/openvpn-$ARCH"

@@ -12,6 +12,7 @@
   "status": {
     "state": "connecting",
     "reconnecting": false,
+    "protocol": "WireGuard",
     "attempt": 1,
     "server": "fr842.nordvpn.com",
     "country": "France",

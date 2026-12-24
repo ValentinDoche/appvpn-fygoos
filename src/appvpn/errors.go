@@ -23,10 +23,11 @@ const (
 	codeConfigUnreadable = "config_unreadable"
 	codeTunnelKept       = "tunnel_kept"
 	codeBadRequest       = "bad_request"
+	codeLoginNeeded      = "login_needed" // the OpenVPN file needs a user name and a password
+	codePortRefused      = "port_refused"
+	codePortUnusable     = "port_unusable"
+	codeInvalidAddress   = "invalid_address" // of the web interface of qBittorrent
 )
-
-// errBadRequest: not something our page sends.
-var errBadRequest = errors.New("bad request")
 
 // The sentences of design/COPY.md used in several places. Some start with the
 // name of the provider.
@@ -59,6 +60,16 @@ func errorCode(err error) string {
 		return codeRulesRemain
 	case errors.As(err, &file):
 		return file.code
+	case errors.Is(err, errLoginNeeded):
+		return codeLoginNeeded
+	case errors.Is(err, errServerCompresses), errors.Is(err, errPublicAddress), errors.Is(err, errOwnNetwork): // a silent server too, for the next attempts
+		return ""
+	case errors.Is(err, errPortRefused):
+		return codePortRefused
+	case errors.Is(err, errPortUnusable):
+		return codePortUnusable
+	case errors.Is(err, errAddressForm), errors.Is(err, errAddressAway):
+		return codeInvalidAddress
 	case errors.Is(err, errPrivateKeyInvalid): // before the class that it wraps
 		return codeInvalidKey
 	case errors.Is(err, ErrBadCredentials):
@@ -95,12 +106,28 @@ func userMessage(err error, cfg Config) string {
 		return "Your " + cfg.providerName() + " subscription has expired. Renew it, then try again."
 	case errors.Is(err, errKeyRefused):
 		return cfg.providerName() + " did not accept the key of this NAS. Check your subscription, then try again."
+	case errors.Is(err, errLoginNeeded):
+		return "This file needs a username and password."
+	case errors.Is(err, errLoginUnusable):
+		return "OpenVPN can't use this username or password. Each has 127 characters at most, on one line."
+	case errors.Is(err, errServerRefusedLogin):
+		return "The VPN server refused your username or password. They may differ from those of your account. Update your password to connect again."
+	case errors.Is(err, errSecondFactor):
+		return "The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one."
+	case errors.Is(err, errServerCompresses):
+		return "This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one."
+	case errors.Is(err, errPublicAddress):
+		return "This VPN server gives your NAS a public address, which App VPN refuses. Ask your provider for another file, then replace this one."
+	case errors.Is(err, errLoginMissing) && cfg.asksOpenVPN():
+		return "The username and password of your OpenVPN file are missing. Enter them again in Settings."
 	case errors.Is(err, errLoginMissing):
 		return "Your " + cfg.providerName() + textLoginMissing
 	case errors.Is(err, errPrivateKeyMissing):
 		return "Your " + cfg.providerName() + " private key is missing. Enter it again in Settings."
 	case errors.Is(err, errPrivateKeyInvalid):
 		return "This is not a WireGuard private key. Check it, or create a new one at " + cfg.providerName() + "."
+	case errors.Is(err, errOwnNetwork) && cfg.asksFile():
+		return "Your home network uses the same addresses as this VPN. App VPN can't connect from this network."
 	case errors.Is(err, errOwnNetwork):
 		return "Your home network uses the same addresses as " + cfg.providerName() + "'s VPN. App VPN can't connect from this network."
 	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
@@ -109,6 +136,8 @@ func userMessage(err error, cfg Config) string {
 		return cfg.providerName() + textTokenRefused
 	case errors.Is(err, ErrRateLimited):
 		return cfg.providerName() + textRateLimited // the window adds the time of the next try
+	case errors.Is(err, errServerNotFound) && cfg.asksOpenVPN():
+		return "Can't find the server of your OpenVPN file. Check the internet connection of your NAS, or replace the file."
 	case errors.Is(err, errServerNotFound):
 		return "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."
 	case errors.Is(err, ErrProviderDown):
@@ -132,6 +161,24 @@ func userMessage(err error, cfg Config) string {
 	return textUnexplainedVPN
 }
 
+// portMessage turns the error of a request for a port into a sentence.
+func portMessage(err error, cfg Config) string {
+	name := cfg.providerName()
+	switch {
+	case errors.Is(err, errPortUnusable):
+		return name + " gave only ports that your NAS can't use. App VPN keeps trying."
+	case errors.Is(err, errSubscription):
+		return userMessage(err, cfg)
+	case errors.Is(err, ErrBadCredentials):
+		return name + " refused your username or password. Update your password."
+	case errors.Is(err, ErrRateLimited):
+		return name + textRateLimited + " App VPN asks for a port again later."
+	case errors.Is(err, ErrProviderDown):
+		return name + " did not answer when asked for a port. App VPN keeps trying."
+	}
+	return name + " refused to give a port. App VPN keeps trying."
+}
+
 // askedConfig is cfg with the provider that the failed request asked, if any.
 func askedConfig(err error, cfg Config) Config {
 	if asked := (*providerError)(nil); errors.As(err, &asked) {
@@ -153,7 +200,8 @@ func actionMessage(err error, cfg Config) string {
 		return "Your change is saved. " + textRulesFailed
 	case errors.Is(err, ErrRulesRemain):
 		return textRulesRemain
-	case errors.Is(err, errPrivateKeyMissing), errors.Is(err, errPrivateKeyInvalid):
+	case errors.Is(err, errPrivateKeyMissing), errors.Is(err, errPrivateKeyInvalid),
+		errors.Is(err, errLoginNeeded), errors.Is(err, errLoginUnusable):
 		return userMessage(err, cfg)
 	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
 		return cfg.providerName() + textLoginNotTaken
@@ -176,6 +224,10 @@ func actionMessage(err error, cfg Config) string {
 		return "This location does not exist. Choose another one."
 	case errors.Is(err, ErrSignInFirst):
 		return "Your settings could not be read. Sign in again first."
+	case errors.Is(err, errAddressForm):
+		return "Enter an address and a port, such as 127.0.0.1:8080."
+	case errors.Is(err, errAddressAway):
+		return "This address is not the one of your NAS. Use 127.0.0.1 with the port of qBittorrent."
 	case errors.Is(err, errNotSaved):
 		return "Your change could not be saved. The storage of your NAS may be full. Check it, then try again."
 	case errors.Is(err, errBadRequest):
