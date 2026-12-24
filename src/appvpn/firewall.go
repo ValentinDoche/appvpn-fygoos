@@ -164,6 +164,8 @@ func unguardAddress() {
 	for _, c := range []firewallChain{sourceChain, destinationChain} {
 		remove(c.cmd, "-t", c.table, "-F", c.name)
 	}
+	// Its error is ignored, as those above: the tunnel is removed all the same, and a
+	// rule that stays opens nothing. The next tunnel or the next apply removes it.
 	updateSourceRule(netip.Addr{})
 }
 
