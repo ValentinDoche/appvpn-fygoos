@@ -3,6 +3,7 @@ package appvpn
 import (
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"net"
@@ -48,6 +49,36 @@ func listenOn(name string, addrs []string) {
 	}
 	fmt.Println("ready")
 	select {}
+}
+
+// sendACK sends one TCP packet that opens no connection and belongs to none.
+func sendACK(from, to string) {
+	src, dst := netip.MustParseAddrPort(from), netip.MustParseAddrPort(to)
+	c, err := net.DialIP("ip4:tcp", &net.IPAddr{IP: src.Addr().AsSlice()}, &net.IPAddr{IP: dst.Addr().AsSlice()})
+	if err != nil {
+		panic(err)
+	}
+	defer c.Close()
+	b := make([]byte, 20)
+	binary.BigEndian.PutUint16(b[0:], src.Port())
+	binary.BigEndian.PutUint16(b[2:], dst.Port())
+	binary.BigEndian.PutUint32(b[4:], 1000)
+	binary.BigEndian.PutUint32(b[8:], 2000)
+	b[12], b[13] = 5<<4, 0x10 // no option, ACK
+	binary.BigEndian.PutUint16(b[14:], 1024)
+	sum := uint32(6 + len(b)) // the pseudo header
+	for _, part := range [][]byte{src.Addr().AsSlice(), dst.Addr().AsSlice(), b} {
+		for i := 0; i < len(part); i += 2 {
+			sum += uint32(binary.BigEndian.Uint16(part[i:]))
+		}
+	}
+	for sum > 0xffff {
+		sum = sum>>16 + sum&0xffff
+	}
+	binary.BigEndian.PutUint16(b[16:], ^uint16(sum))
+	if _, err := c.Write(b); err != nil {
+		panic(err)
+	}
 }
 
 // relay leads a port of this namespace to the test's own server, by a socket file.
@@ -450,5 +481,93 @@ func TestNetnsQBittorrentGetsThePortOnlyWhenItsProgramIsAChosenApp(t *testing.T)
 			t.Errorf("%s: %+v, want %s", c.when, v, c.want)
 		}
 		stop()
+	}
+}
+
+// openLab is a tunnel with the port open, without the manager.
+func openLab(t *testing.T) lab {
+	l := newLab(t)
+	l.tunnelUp()
+	at := fmt.Sprintf("0.0.0.0:%d", labPort)
+	l.program("listen", nil, appUID, "app", "tcp4/"+at, "udp4/"+at)
+	l.program("listen", nil, appUID, "page", "tcp4/0.0.0.0:8080", "udp4/0.0.0.0:8080")
+	l.program("listen", nil, 0, "root", "tcp4/0.0.0.0:5666", "udp4/0.0.0.0:5666")
+	l.applyOpen(true, openPort{port: labPort, tcp: true, udp: true})
+	l.entering("open", "app", "app")
+	return l
+}
+
+// letIn is how many packets APPVPN_IN has let in for the port.
+func (l lab) letIn() int {
+	l.t.Helper()
+	n, _ := strconv.Atoi(strings.TrimSpace(l.sh("iptables -w 5 -nvxL APPVPN_IN | awk '/ctorigdstport/ {n += $1} END {print n + 0}'")))
+	return n
+}
+
+func TestNetnsThePortLeadsToNoOtherOneWhateverTheNATOfAnotherProgram(t *testing.T) {
+	l := openLab(t)
+	home := strings.TrimSpace(l.sh("ip -4 -o addr show home0 | awk '{split($4, a, \"/\"); print a[1]; exit}'"))
+	for _, target := range []string{"REDIRECT --to-ports 5666", "REDIRECT --to-ports 8080", "DNAT --to-destination " + home} {
+		rules := "for p in tcp udp; do iptables -w 5 -t nat %s PREROUTING -p $p --dport 47047 -j " + target + "; done"
+		l.sh(fmt.Sprintf(rules, "-I"))
+		before := l.letIn()
+		l.entering(target, "blocked", "blocked")
+		if n := l.letIn() - before; n != 0 {
+			t.Errorf("%s: %d packets let in", target, n)
+		}
+		l.sh("iptables -w 5 -I APPVPN_IN -i appvpn0 -j RETURN")
+		if got := l.fromTunnel("tcp4", fmt.Sprintf("%s:%d", tunnelIP4, labPort), otherSide); got == "blocked" && !strings.HasSuffix(target, "5666") { // root cannot answer by the tunnel
+			t.Errorf("%s: blocked without the chain too: this proves nothing", target)
+		}
+		l.sh("iptables -w 5 -D APPVPN_IN -i appvpn0 -j RETURN")
+		l.sh(fmt.Sprintf(rules, "-D"))
+	}
+	l.entering("without them", "app", "app")
+}
+
+func TestNetnsOnlyASYNOpensAConnectionToThePort(t *testing.T) {
+	l := openLab(t)
+	send := func(source int) (letIn int) {
+		before := l.letIn()
+		if out, err := helper("ack", []string{"nsenter", "-t", strconv.Itoa(l.provider), "-n"}, 0,
+			fmt.Sprintf("%s:%d", otherSide, source), fmt.Sprintf("%s:%d", tunnelIP4, labPort)).Output(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		time.Sleep(200 * time.Millisecond)
+		return l.letIn() - before
+	}
+	if n := send(6001); n != 0 {
+		t.Errorf("%d packets let in", n)
+	}
+	l.sh("iptables -w 5 -t mangle -D APPVPN_DST -p tcp -m conntrack --ctstate NEW ! --syn -j DROP")
+	if n := send(6002); n == 0 {
+		t.Error("nothing let in without the rule: this proves nothing")
+	}
+}
+
+// Each of the two chains must be enough: another program may remove one.
+func TestNetnsEachChainAloneEndsTheConnectionsOfAClosedPort(t *testing.T) {
+	for name, without := range map[string]string{
+		"APPVPN_IN alone":  "iptables -w 5 -t mangle -F APPVPN_DST",
+		"APPVPN_DST alone": "iptables -w 5 -F APPVPN_IN",
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := openLab(t)
+			flow := func() string {
+				return l.fromTunnel("udp4", fmt.Sprintf("%s:%d", tunnelIP4, labPort), otherSide+":5555")
+			}
+			if got := flow(); got != "app" {
+				t.Fatalf("open: %q", got)
+			}
+			l.applyOpen(true, openPort{})
+			l.sh(without)
+			if got := flow(); got != "blocked" {
+				t.Errorf("closed: %q", got)
+			}
+			l.sh("iptables -w 5 -F APPVPN_IN; iptables -w 5 -t mangle -F APPVPN_DST")
+			if got := flow(); got != "app" {
+				t.Errorf("without both: %q, this proves nothing", got)
+			}
+		})
 	}
 }

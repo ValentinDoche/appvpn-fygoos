@@ -182,8 +182,15 @@ func (fr firewallRules) chainRules() map[string][]string {
 	add("APPVPN_ONLY", "-m mark --mark %s -j RETURN", probeMarkStr)
 	add("APPVPN_IN", "! -i %s -j RETURN", fr.tunnel)
 	add("APPVPN_IN", "%s -j RETURN", answers)
-	for _, match := range fr.incoming() {
-		add("APPVPN_IN", "%s -j RETURN", match)
+	if in := fr.incoming(); len(in) > 0 {
+		// The match below knows the port that was asked: another program's NAT may
+		// lead it to another one.
+		for _, proto := range protocols {
+			add("APPVPN_IN", "-p %s ! --dport %d -j DROP", proto, fr.open.port)
+		}
+		for _, match := range in {
+			add("APPVPN_IN", "%s -j RETURN", match)
+		}
 	}
 	add("APPVPN_IN", "-j DROP")
 	add("APPVPN_FWD", "-i %s -j DROP", fr.tunnel)

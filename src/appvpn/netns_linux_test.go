@@ -57,6 +57,8 @@ func TestMain(m *testing.M) {
 		}
 		fmt.Println("ready")
 		http.Serve(l, &fakeQBittorrent{port: 6881, upnp: true, Server: &httptest.Server{Listener: l}})
+	case "ack":
+		sendACK(os.Args[1], os.Args[2])
 	case "relay":
 		relay(os.Args[1], os.Args[2])
 	case "count":

@@ -40,6 +40,8 @@
 -A APPVPN_ONLY -j REJECT
 -A APPVPN_IN ! -i appvpn0 -j RETURN
 -A APPVPN_IN -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j RETURN
+-A APPVPN_IN -p udp ! --dport 47047 -j DROP
+-A APPVPN_IN -p tcp ! --dport 47047 -j DROP
 -A APPVPN_IN -d 10.5.0.2 -m conntrack --ctstate NEW,ESTABLISHED,RELATED --ctdir ORIGINAL --ctproto udp --ctorigdstport 47047 -j RETURN
 -A APPVPN_IN -d 10.5.0.2 -m conntrack --ctstate NEW,ESTABLISHED,RELATED --ctdir ORIGINAL --ctproto tcp --ctorigdstport 47047 -j RETURN
 -A APPVPN_IN -j DROP
