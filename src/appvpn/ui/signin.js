@@ -3,7 +3,7 @@
 //
 // What is typed is only in its field, and the content of the file is read for
 // the request alone: neither is ever in ui nor in the HTML.
-import { readFile } from "./dialog.js";
+import { readFiles, wrongFiles } from "./dialog.js";
 import {
   FILES, SECRETS, badSecret, brand, esc, fieldError, fileHelp, icon, isPlainFile, loginInputs, logo, notice, readLogin, readSecret, retryButton, secretInput, usernameHelp
 } from "./parts.js";
@@ -22,19 +22,26 @@ const FORMS = {
   },
   file: {
     step: "file", fields: fileField, submit: "Use this file", typed: [], focus: () => "file",
-    read: (my) => my.file ? { body: {} } : { error: FILES.file.empty, at: "file" }
+    read: (my) => missing(my) || { body: {} }
   },
   file_login: {
     step: "file", submit: "Use this file", typed: ["username", "password"],
     fields: (my) => fileField(about(my, true)) + loginFields(about(my, false)),
     focus: (my) => my.at === "file" || !my.error && !my.notice ? "file" : my.at === "username" || !control("username").value ? "username" : "password",
     read(my) {
-      if (!my.file) return { error: FILES.file_login.empty, at: "file" };
+      const wrong = missing(my);
+      if (wrong) return wrong;
       const username = control("username").value, password = control("password").value;
       return isPlainFile(my.provider.id) && !username.trim() && !password ? { body: {} } : readLogin(username, password);
     }
   }
 };
+
+// missing is what is wrong with the files, once the user has finished.
+function missing({ files, provider }) {
+  const error = wrongFiles(files, provider.sign, true);
+  return error && { error, at: "file" };
+}
 
 // about keeps the error for the file, or for the other fields of the same form.
 const about = (my, file) => (my.at === "file") === file ? my : { ...my, error: "", at: "" };
@@ -104,13 +111,23 @@ function loginFields(my) {
 }
 
 function fileField(my) {
-  const over = my.over && !my.checking, help = fileHelp(my.provider.id), { accept, type } = FILES[my.provider.sign];
-  const input = `<input type="file" class="sr" id="file" accept="${accept}" data-action="file" data-key="file" aria-describedby="${my.error ? "file-error " : ""}file-help"${my.error ? ' aria-invalid="true"' : ""}${my.checking ? " disabled" : ""}>`;
+  const over = my.over && !my.checking, help = fileHelp(my.provider.id), { accept, type, others } = FILES[my.provider.sign], { files } = my;
+  const input = `<input type="file" class="sr" id="file" accept="${accept}"${others ? " multiple" : ""} data-action="file" data-key="file" aria-describedby="${my.error ? "file-error " : ""}file-help"${my.error ? ' aria-invalid="true"' : ""}${my.checking ? " disabled" : ""}>`;
   let inside;
-  if (over) inside = icon("file", 24) + "<b>Drop the file to add it</b>";
-  else if (my.file) inside = `${icon("file", 20)}<b class="grow">${esc(my.file.name)}</b>${my.checking ? "" : '<span class="btn">Replace file</span>'}`;
-  else inside = `<span class="muted">Drop a ${type} file here</span><span class="btn">Choose file</span>`;
-  return field("file", `<label class="drop${over ? " over" : my.file ? " chosen" : ""}" data-action="drop" data-region="drop">${input}${inside}</label>`, my.error, help);
+  if (over) inside = icon("file", 24) + `<b>Drop the ${others ? "files to add them" : "file to add it"}</b>`;
+  else if (others && files.length) inside = `<span class="muted grow">${my.checking ? "Files chosen" : "Drop more files here"}</span>${my.checking ? "" : '<span class="btn">Add files</span>'}`;
+  else if (files.length) inside = `${icon("file", 20)}<b class="grow">${esc(files[0].name)}</b>${my.checking ? "" : '<span class="btn">Replace file</span>'}`;
+  else inside = `<span class="muted">Drop a ${type} file here</span><span class="btn">Choose file${others ? "s" : ""}</span>`;
+  return field("file", `<label class="drop${over ? " over" : files.length ? others ? " chosen more" : " chosen" : ""}" data-action="drop" data-region="drop">${input}${inside}</label>` +
+    (others ? `<div data-region="files">${fileList(my)}</div>` : ""), my.error, help);
+}
+
+// fileList has the names alone, never what is in the files: one is a private key.
+function fileList({ files, checking }) {
+  if (!files.length) return "";
+  const rows = files.map(({ name }, i) => `<li>${icon("file", 16)}<span class="grow" title="${esc(name)}">${esc(name)}</span>` +
+    `${checking ? "" : `<button type="button" class="link" data-action="remove-file" data-key="remove-${i}" data-name="${esc(name)}" aria-label="Remove ${esc(name)}">Remove</button>`}</li>`);
+  return `<ul class="files" role="list" aria-label="Files chosen">${rows.join("")}</ul>`;
 }
 
 function credentialStep(my) {
@@ -143,26 +160,35 @@ function fail(ctx, change) {
 function choose(ctx, files) {
   const my = ctx.ui.signin;
   if (my.checking || !files.length) return;
-  if (files.length > 1) return fail(ctx, { file: null, error: "You dropped several files. Drop only one.", at: "file" });
-  const { max, large } = FILES[my.provider.sign], tooLarge = files[0].size > max;
-  Object.assign(my, { file: files[0], notice: "", error: tooLarge ? large : "", at: tooLarge ? "file" : "" });
+  if (FILES[my.provider.sign].others) {
+    // One with the name of another takes its place: the server wants each name once.
+    const same = (a, b) => a.name.toLowerCase() === b.name.toLowerCase();
+    return setFiles(ctx, [...my.files, ...files].filter((f, i, all) => !all.slice(i + 1).some((later) => same(f, later))));
+  }
+  if (files.length > 1) return fail(ctx, { files: [], error: "You dropped several files. Drop only one.", at: "file" });
+  setFiles(ctx, files);
+}
+
+function setFiles(ctx, files) {
+  const my = ctx.ui.signin, error = wrongFiles(files, my.provider.sign);
+  Object.assign(my, { files, notice: "", error, at: error ? "file" : "" });
   ctx.render();
 }
 
 // send signs in. Back aborts it: the server then saves nothing, unless it had
 // already, and the next state tells.
 async function send(ctx) {
-  const my = ctx.ui.signin, { provider: { id, sign }, file } = my;
-  const { body: typed, ...missing } = FORMS[sign].read(my);
-  if (!typed) return fail(ctx, missing);
+  const my = ctx.ui.signin, { provider: { id, sign }, files } = my;
+  const { body: typed, ...wrong } = FORMS[sign].read(my);
+  if (!typed) return fail(ctx, wrong);
   const abort = new AbortController();
   Object.assign(my, { checking: abort, error: "", at: "", notice: "", over: false });
   ctx.render();
 
   const body = { provider: id, ...typed };
-  if (file) {
+  if (files.length) {
     try {
-      Object.assign(body, await readFile(file, sign));
+      Object.assign(body, await readFiles(files, sign));
     } catch (e) {
       if (my.checking === abort) fail(ctx, { error: e.message, at: "file" });
       return;
@@ -181,6 +207,7 @@ async function send(ctx) {
   }
   if (my.checking !== abort) return ctx.refresh();
   clearFields(sign);
+  my.files = [];
   await ctx.refresh();
   if (ctx.state?.signedIn) Object.assign(my, signin.init());
   ctx.go("overview");
@@ -205,10 +232,10 @@ export const signin = {
   title: "Sign in",
   // provider: the one chosen, an entry of state.providers, null in step 1. It is
   // kept: the state no longer has them once signed in, even from another window.
-  // file: the File chosen, not its content. error: under the field. at: which one,
+  // files: each File chosen, not its content. error: under the field. at: which one,
   // "file" or as in loginInputs. notice: above the button. checking: the
   // AbortController of the request in progress.
-  init: () => ({ provider: null, file: null, over: false, error: "", at: "", notice: "", checking: null }),
+  init: () => ({ provider: null, files: [], over: false, error: "", at: "", notice: "", checking: null }),
   // Signed out again, maybe from another window: what was in progress is over.
   enter(ctx) {
     Object.assign(ctx.ui.signin, signin.init());
@@ -235,6 +262,12 @@ export const signin = {
         checking?.abort();
         ctx.render();
         if (provider) focus(ctx, "provider-" + provider.id);
+      },
+      "remove-file"(el, ctx) {
+        const { files, checking } = ctx.ui.signin;
+        if (checking) return;
+        setFiles(ctx, files.filter((f) => f.name !== el.dataset.name));
+        focus(ctx, "file");
       }
     },
     input: { token: typing, key: typing, username: typing, password: typing },

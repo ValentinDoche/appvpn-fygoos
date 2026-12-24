@@ -109,17 +109,19 @@ const FILE_HELP = {
   protonvpn: "Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS.",
   ipvanish: "IPVanish gives you this file. It stays on your NAS.",
   expressvpn: "Where to find it: the setup page of ExpressVPN › Advanced setup › Manual configuration. Each file is for one location. It stays on your NAS.",
-  cyberghost: "CyberGhost gives you this file. It stays on your NAS."
+  cyberghost: "CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.",
+  openvpn: "Your VPN provider gives you this file. If other files came with it, add them all together. They stay on your NAS."
 };
 export function fileHelp(id) { return own(FILE_HELP, id, "Your VPN provider gives you this file. It stays on your NAS."); }
 
 // FILES are the kinds of sign-in with a file. word: what it is called. large:
-// when it has more than max bytes, as in Go. body: how it is sent.
+// when it has more than max bytes, as in Go. body: how it is sent. others: how
+// many files may come with it, the certificates and keys that it names.
 export const FILES = {
-  file: { word: "WireGuard file", type: ".conf", accept: ".conf,text/plain", empty: "Choose a WireGuard file.",
+  file: { word: "WireGuard file", type: ".conf", accept: ".conf,text/plain", others: 0, empty: "Choose a WireGuard file.",
     max: 32 << 10, large: "This file is too large for a WireGuard file. Choose another one.", body: (conf, confName) => ({ conf, confName }) },
-  file_login: { word: "OpenVPN file", type: ".ovpn", accept: ".ovpn", empty: "Choose an OpenVPN file.",
-    max: 64 << 10, large: "This file is too large for an OpenVPN file. Choose another one.", body: (file, fileName) => ({ file, fileName }) }
+  file_login: { word: "OpenVPN file", type: ".ovpn", accept: ".ovpn,.crt,.cer,.pem,.key", others: 4, empty: "Choose an OpenVPN file.",
+    max: 64 << 10, large: "This file is too large for an OpenVPN file. Choose another one.", body: (file, fileName, extra) => ({ file, fileName, ...extra.length && { extra } }) }
 };
 
 // SECRETS are the kinds of sign-in with one secret field, by the name of the
@@ -400,7 +402,8 @@ export const NO_APP = { title: "No app can use the VPN yet",
 
 // fileButton chooses a new file: see fileChosen in dialog.js.
 export function fileButton(state, ui) {
-  return `<label class="btn"><input type="file" class="sr" accept="${FILES[signKind(state)].accept}" data-action="replace-file" data-key="replace-file"${off(ui)}>Replace file</label>`;
+  const { accept, others } = FILES[signKind(state)];
+  return `<label class="btn"><input type="file" class="sr" accept="${accept}"${others ? " multiple" : ""} data-action="replace-file" data-key="replace-file"${off(ui)}>Replace file</label>`;
 }
 
 // notice. tone: "" (red), warn or info. more: HTML after the text, not

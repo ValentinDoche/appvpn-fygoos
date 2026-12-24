@@ -75,8 +75,8 @@ test("six, eight or nine tiles: those of the server, in its order, all usable", 
 test("the form has a file, then a username and a password, with the rules of the other secrets", () => {
   for (const id of ALL) {
     const h = form(id);
-    assert.match(words(h), /Drop a \.ovpn file here\|Choose file\|.*\|Username.*\|Password.*\|Use this file\|$/);
-    assert.match(tag(h, "file"), /accept="\.ovpn".*aria-describedby="file-help"/);
+    assert.match(words(h), /Drop a \.ovpn file here\|Choose files\|.*\|Username.*\|Password.*\|Use this file\|$/);
+    assert.match(tag(h, "file"), /accept="\.ovpn,\.crt,\.cer,\.pem,\.key" multiple .*aria-describedby="file-help"/);
     assert.match(tag(h, "username"), /type="text" autocomplete="off".*aria-describedby="username-help"/);
     assert.match(tag(h, "password"), /type="password" autocomplete="new-password".*aria-describedby="password-help"/);
     assert.doesNotMatch(h, / name=| value=|WireGuard|It also opens/);
@@ -86,14 +86,14 @@ test("the form has a file, then a username and a password, with the rules of the
 
 test("each brand has its own help, and the path only where its own page gives it", () => {
   assert.match(words(form("expressvpn")), /Advanced setup › Manual configuration\. Each file is for one location\..*Not the ones of your ExpressVPN account\./);
-  assert.match(words(form("cyberghost")), /\|CyberGhost gives you this file\. It stays on your NAS\.\|/);
+  assert.match(words(form("cyberghost")), /\|CyberGhost gives you this file\. If its download has several files, add them all together\. They stay on your NAS\.\|/);
   assert.doesNotMatch(form("cyberghost"), /›/);
   assert.match(words(form("openvpn")), /\|Only if your VPN provider gave you a username and password for this file\.\|/);
 });
 
 test("the texts of the form are those of COPY.md", () => {
   for (const id of ALL) {
-    for (const h of [form(id), form(id, { checking: new AbortController(), file: ovpn() }), form(id, { over: true })]) {
+    for (const h of [form(id), form(id, { checking: new AbortController(), files: [ovpn()] }), form(id, { over: true })]) {
       for (const text of words(h).split("|")) {
         if (text && !["App VPN", "CG", "office-nl.ovpn"].includes(text)) assert.ok(COPY.includes(`| ${text} |`), `"${text}" is not in COPY.md`);
       }
@@ -183,7 +183,7 @@ test("a login refused, or needed by the file: under the fields, and the file sta
     await submit();
     assert.deepEqual([ctx.ui.signin.error, ctx.ui.signin.at, focused.at(-1)], ["The sentence.", "both", focus]);
     const h = signin.render(ctx.state, ctx.ui);
-    assert.match(h, /class="drop chosen"/);
+    assert.match(h, /class="drop chosen more".*<li>.*office-nl\.ovpn/);
     assert.doesNotMatch(tag(h, "file"), /aria-invalid/);
     for (const id of ["username", "password"]) assert.match(tag(h, id), /password-error.* aria-invalid="true"/);
     signin.on.input.username({}, ctx);
@@ -205,6 +205,140 @@ test("a file of 64 KB is sent, a larger one is not", async () => {
   await submit();
   assert.equal(sent.length, 1);
   assert.equal(ctx.ui.signin.at, "file");
+});
+
+// ---------- The files that a .ovpn file names ----------
+
+const SECRET = "-----BEGIN PRIVATE KEY-----mock-key";
+const other = (name, size) => new File([size ? "x".repeat(size) : SECRET + name], name);
+const listed = () => [...signin.render(ctx.state, ctx.ui).matchAll(/data-action="remove-file"[^>]* aria-label="Remove ([^"]*)"/g)].map((m) => m[1]);
+const remove = (name) => signin.on.click["remove-file"]({ dataset: { name } }, ctx);
+const error = () => [ctx.ui.signin.error, ctx.ui.signin.at];
+const three = () => [other("ca.crt"), ovpn(), other("client.key")];
+
+test("a .ovpn file and its files are sent together, in any order, and nothing of them is kept", async () => {
+  for (const id of ALL) {
+    sent = [];
+    ctx.ui.signin = signin.init();
+    ctx.shown = "";
+    pick(id);
+    choose(...three());
+    assert.deepEqual(listed(), ["ca.crt", "office-nl.ovpn", "client.key"]);
+    type(...Object.values(LOGIN));
+    const done = submit();
+    assert.deepEqual(listed(), [], "nothing can be removed while checking");
+    await done;
+    assert.deepEqual(sent, [["signin", { provider: id, ...LOGIN, file: CONF, fileName: "office-nl.ovpn",
+      extra: [{ name: "ca.crt", text: SECRET + "ca.crt" }, { name: "client.key", text: SECRET + "client.key" }] }]]);
+    assert.deepEqual(ctx.ui.signin.files, []); // the state still says signed out here
+    assert.ok(!kept() && !/BEGIN/.test(ctx.shown + JSON.stringify(ctx.ui)), id);
+  }
+});
+
+test("files can be dropped, added in several times, replaced by one of the same name, and removed", () => {
+  pick("cyberghost");
+  signin.on.drop.drop({}, ctx, { dataTransfer: { files: [other("ca.crt"), other("client.key")] } });
+  assert.deepEqual(error(), ["", ""]); // the .ovpn file may come next
+  choose(ovpn());
+  const again = other("CA.crt");
+  choose(again);
+  assert.deepEqual(listed(), ["client.key", "office-nl.ovpn", "CA.crt"]);
+  assert.equal(ctx.ui.signin.files.at(-1), again);
+  remove("client.key");
+  assert.deepEqual(listed(), ["office-nl.ovpn", "CA.crt"]);
+  assert.equal(focused.at(-1), "file");
+  ctx.ui.signin.checking = new AbortController();
+  remove("CA.crt");
+  assert.equal(ctx.ui.signin.files.length, 2);
+});
+
+test("exactly one .ovpn file: the error is under the zone, and removing one clears it", async () => {
+  pick("openvpn");
+  choose(other("ca.crt"));
+  await submit();
+  assert.deepEqual(error(), ["Choose the .ovpn file too.", "file"]);
+  choose(ovpn(), new File([CONF], "office-fr.OVPN"));
+  assert.deepEqual(error(), ["Choose only one .ovpn file.", "file"]);
+  await submit();
+  assert.deepEqual(sent, []);
+  assert.match(signin.render(ctx.state, ctx.ui).match(/data-region="file-error">.*?<\/div>/)[0], /Choose only one/);
+  remove("office-fr.OVPN");
+  assert.deepEqual(error(), ["", ""]);
+  await submit();
+  assert.equal(sent[0][1].extra.length, 1);
+});
+
+test("4 other files at most, of 64 KB each", async () => {
+  pick("openvpn");
+  choose(ovpn(), ...["1", "2", "3", "4"].map((n) => other(n + ".pem")));
+  assert.deepEqual(error(), ["", ""]);
+  choose(other("5.pem"));
+  assert.deepEqual(error(), ["Choose 4 files at most with the .ovpn file.", "file"]);
+  await submit();
+  remove("5.pem");
+  remove("4.pem");
+  choose(other("<b>.key", 65537));
+  assert.deepEqual(error(), ["<b>.key is too large. A certificate or key file has 64 KB at most.", "file"]);
+  assert.doesNotMatch(signin.render(ctx.state, ctx.ui), /<b>\.key/);
+  await submit();
+  assert.deepEqual(sent, []);
+  remove("<b>.key");
+  choose(other("ta.key", 65536));
+  await submit();
+  assert.equal(sent.length, 1);
+});
+
+test("a file that can't be read is named, and nothing is sent", async () => {
+  pick("openvpn");
+  choose(ovpn(), { name: "ca.crt", size: 0, text: () => Promise.reject(new Error("no")) });
+  await submit();
+  assert.deepEqual(error(), ["ca.crt could not be read. Choose it again.", "file"]);
+  assert.deepEqual(sent, []);
+});
+
+test("a missing file, said by the server: under the zone, the list stays, and adding it is enough", async () => {
+  pick("cyberghost");
+  choose(ovpn(), other("ca.crt"));
+  type(...Object.values(LOGIN));
+  answer = () => Promise.reject(failure('This file needs "client.key". Choose both files together.', "invalid_file"));
+  await submit();
+  assert.deepEqual(error(), ['This file needs "client.key". Choose both files together.', "file"]);
+  assert.deepEqual(listed(), ["office-nl.ovpn", "ca.crt"]);
+  assert.ok(!/BEGIN|typed/.test(ctx.shown + JSON.stringify(ctx.ui)));
+  choose(other("client.key"));
+  assert.deepEqual(error(), ["", ""]);
+  answer = () => Promise.resolve();
+  await submit();
+  assert.deepEqual(sent[1][1].extra.map((f) => f.name), ["ca.crt", "client.key"]);
+  assert.deepEqual([sent[1][1].username, sent[1][1].password], Object.values(LOGIN));
+});
+
+test("Replace file takes the same files, and says at once when they can't be used", async () => {
+  let run, content;
+  ctx.state = readState("signed-in-openvpn-login");
+  ctx.confirm = (c, act) => { [content, run] = [c, act]; };
+  const input = { files: three(), value: "x" };
+  settings.on.change["replace-file"](input, ctx);
+  assert.equal(input.value, "");
+  assert.match(words(content(ctx.state).body), /with \|office-nl\.ovpn\| and .*\|Files that come with it: \|ca\.crt, client\.key\|/);
+  await run();
+  assert.deepEqual(sent[0][1].extra.map((f) => f.name), ["ca.crt", "client.key"]);
+  assert.equal(sent[0][1].fileName, "office-nl.ovpn");
+
+  for (const [files, why] of [[[other("ca.crt")], "Choose the .ovpn file too."], [[ovpn(), new File([""], "b.ovpn")], "Choose only one .ovpn file."], [[ovpn(65537)], "This file is too large for an OpenVPN file. Choose another one."]]) {
+    settings.on.change["replace-file"]({ files }, ctx);
+    const h = dialogHTML(content(ctx.state));
+    assert.ok(words(h).includes(`|Nothing has changed. Choose the .ovpn file again, with the files that came with it.|${why}|`), why);
+    assert.match(h, /data-key="dialog-ok" disabled/);
+  }
+  assert.equal(sent.length, 1);
+});
+
+test("the texts about the files are those of COPY.md", () => {
+  for (const text of ["Choose the .ovpn file too.", "Choose only one .ovpn file.", "Choose 4 files at most with the .ovpn file.", "{file name} is too large. A certificate or key file has 64 KB at most.",
+    "{file name} could not be read. Choose it again.", "Files chosen", "Nothing has changed. Choose the .ovpn file again, with the files that came with it."]) {
+    assert.ok(COPY.includes(`| ${text} |`), text);
+  }
 });
 
 // ---------- Signed in ----------
@@ -234,7 +368,7 @@ test("no page speaks of WireGuard with an OpenVPN file", () => {
 test("Location is fixed by the file", () => {
   assert.match(words(page("signed-in-openvpn-login", "location")), /\|express-nl\.ovpn\|ExpressVPN\|.*\|Your OpenVPN file sets the location\. To change it, get a file for another location from ExpressVPN, then replace this one\.\|/);
   assert.match(words(page("signed-in-openvpn", "location")), /\|Your OpenVPN file sets the location\. To change it, replace the file\.\|/);
-  assert.match(page("signed-in-openvpn", "location"), /accept="\.ovpn" data-action="replace-file"/);
+  assert.match(page("signed-in-openvpn", "location"), /accept="\.ovpn,[^"]*" multiple data-action="replace-file"/);
 });
 
 test("Settings shows the file and the username, never as accepted by the provider", () => {
@@ -269,15 +403,15 @@ test("Replace file sends the file alone, and says that the username and password
   let run;
   ctx.state = readState("signed-in-openvpn-login");
   ctx.confirm = (content, act) => { run = act; };
-  replaceFile(ctx, ovpn());
+  replaceFile(ctx, [ovpn()]);
   await run();
   assert.deepEqual(sent, [["signin", { provider: "expressvpn", file: CONF, fileName: "office-nl.ovpn" }]]);
-  assert.match(replaceFileDialog(ctx.state, "x").body, /Your username and password stay the same\. If you got new ones with this file, update them in Settings\./);
-  assert.doesNotMatch(replaceFileDialog(readState("signed-in-openvpn"), "x").body, /password/);
+  assert.match(replaceFileDialog(ctx.state, [ovpn()]).body, /Your username and password stay the same\. If you got new ones with this file, update them in Settings\./);
+  assert.doesNotMatch(replaceFileDialog(readState("signed-in-openvpn"), [ovpn()]).body, /password/);
 
   answer = () => Promise.reject(failure("This file needs a username and password.", "login_needed"));
   await assert.rejects(run, /^Error: This file needs a username and password\. Add them with Update password in Settings, then replace the file\.$/);
-  replaceFile(ctx, ovpn(65537));
+  replaceFile(ctx, [ovpn(65537)]);
   await assert.rejects(run, /too large for an OpenVPN file/);
 });
 

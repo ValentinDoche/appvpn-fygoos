@@ -5,7 +5,8 @@
 //     title: "Turn off the kill switch?",
 //     body: "<p>...</p>",     // HTML: use esc
 //     ok: "Turn off",         // the button that acts
-//     danger: true
+//     danger: true,
+//     error: ""              // why it can't be done: ok is disabled then
 //   }), () => ctx.send("options", { killSwitch: false }));
 //
 // The content is made again at each refresh, so it can follow the state; null
@@ -17,7 +18,7 @@
 // The dialogs of App VPN, to give to ctx.confirm as they are:
 //   ctx.confirm(signOutDialog, () => ctx.send("signout"))
 //   ctx.confirm(killSwitchOffDialog, () => ctx.send("options", { killSwitch: false }))
-//   replaceFile(ctx, file)   asks, reads the file and sends it
+//   replaceFile(ctx, files)  asks, reads the files and sends them
 //   fileChosen               the same, for the "change" of a fileButton
 
 import { FILES, count, esc, fileWord, icon, isBrand, isFile, notice, providerName, signKind, signWords } from "./parts.js";
@@ -67,26 +68,32 @@ export function killSwitchOffDialog(state) {
   return { title: "Turn off the kill switch?", body, ok: down ? "Turn off now" : "Turn off", danger: true };
 }
 
-// replaceFileDialog: newName is the name of the file that was just chosen.
-export function replaceFileDialog(state, newName) {
+// replaceFileDialog: files are those just chosen. When they can't be used, it
+// only says why.
+export function replaceFileDialog(state, files) {
   if (!state?.signedIn || !isFile(state)) return null;
+  const kind = signKind(state), error = FILES[kind].others ? wrongFiles(files, kind, true) : "";
+  const title = `Replace ${state.account?.fileName || "your " + fileWord(state)}?`, ok = "Replace file";
+  if (error) return { title, body: "<p>Nothing has changed. Choose the .ovpn file again, with the files that came with it.</p>", ok, error };
+  const main = mainFile(files, kind), others = files.filter((f) => f !== main);
   return {
-    title: `Replace ${state.account?.fileName || "your " + fileWord(state)}?`,
-    body: `<p>The VPN reconnects with <b>${esc(newName)}</b> and the old file is deleted from the NAS. Your choice of apps stays the same.</p>` +
+    title,
+    body: `<p>The VPN reconnects with <b>${esc(main.name)}</b> and the old file is deleted from the NAS. Your choice of apps stays the same.</p>` +
+      (others.length ? `<p>Files that come with it: <b>${esc(others.map((f) => f.name).join(", "))}</b></p>` : "") +
       (state.account?.username ? "<p>Your username and password stay the same. If you got new ones with this file, update them in Settings.</p>" : "") +
       `<p>Your apps ${state.killSwitch ? "have no internet access" : "may use your home connection"} until the VPN is connected.</p>`,
-    ok: "Replace file"
+    ok
   };
 }
 
-// replaceFile resolves as ctx.confirm. What is wrong with the file is said in
+// replaceFile resolves as ctx.confirm. What is wrong with the files is said in
 // the dialog.
-export function replaceFile(ctx, file) {
-  return ctx.confirm((state) => replaceFileDialog(state, file.name),
+export function replaceFile(ctx, files) {
+  return ctx.confirm((state) => replaceFileDialog(state, files),
     async () => {
       const { provider } = ctx.state, kind = signKind(ctx.state);
       try {
-        await ctx.send("signin", { provider, ...await readFile(file, kind) });
+        await ctx.send("signin", { provider, ...await readFiles(files, kind) });
       } catch (e) {
         if (e.code === "login_needed") e.message += " Add them with Update password in Settings, then replace the file.";
         throw e;
@@ -95,36 +102,59 @@ export function replaceFile(ctx, file) {
 }
 
 export function fileChosen(input, ctx) {
-  const file = input.files[0];
-  input.value = ""; // the same file can be chosen again
-  if (file) replaceFile(ctx, file);
+  const files = [...input.files];
+  input.value = ""; // the same files can be chosen again
+  if (files.length) replaceFile(ctx, files);
 }
 
-// ---------- Reading a file ----------
+// ---------- Reading files ----------
 
-// readFile resolves to what to send for a file of this kind (FILES), never kept
-// by the window. It rejects with a sentence, before reading one that is too large.
-export async function readFile(file, kind) {
-  const { max, large, body } = FILES[kind];
-  if (file.size > max) throw new Error(large);
-  try {
-    return body(await file.text(), file.name);
-  } catch {
-    throw new Error("This file could not be read. Choose it again.");
-  }
+// mainFile is the VPN file among files, undefined without one.
+function mainFile(files, kind) { return FILES[kind].others ? files.find(isMain) : files[0]; }
+const isMain = (file) => /\.ovpn$/i.test(file.name);
+
+// wrongFiles is why these files can't be sent, "" when they can. complete: the
+// user has finished choosing.
+export function wrongFiles(files, kind, complete = false) {
+  const { max, large, others: most, empty } = FILES[kind], main = mainFile(files, kind), others = files.filter((f) => f !== main);
+  if (!files.length) return complete ? empty : "";
+  if (others.some(isMain)) return "Choose only one .ovpn file.";
+  if (main?.size > max) return large;
+  const big = others.find((f) => f.size > max);
+  if (big) return `${big.name} is too large. A certificate or key file has 64 KB at most.`;
+  if (complete && !main) return "Choose the .ovpn file too.";
+  return others.length > most ? `Choose ${most} files at most with the .ovpn file.` : "";
+}
+
+// readFiles resolves to what to send for files of this kind (FILES), never kept
+// by the window. It rejects with a sentence, before reading any when one is wrong.
+export async function readFiles(files, kind) {
+  const wrong = wrongFiles(files, kind, true);
+  if (wrong) throw new Error(wrong);
+  const main = mainFile(files, kind);
+  const read = async (file) => {
+    try {
+      return { name: file.name, text: await file.text() };
+    } catch {
+      throw new Error(files.length > 1 ? `${file.name} could not be read. Choose it again.` : "This file could not be read. Choose it again.");
+    }
+  };
+  const { text, name } = await read(main);
+  return FILES[kind].body(text, name, await Promise.all(files.filter((f) => f !== main).map(read)));
 }
 
 // ---------- The <dialog> ----------
 
 // dialogHTML is the inside of the dialog.
 export function dialogHTML(content, { running = false, error = "" } = {}) {
+  error ||= content.error;
   const off = running ? " disabled" : "";
   return `<div class="dlgbox"><h2 id="dialog-title" data-region="title">${esc(content.title)}</h2>` +
     `<div class="dlgtext" id="dialog-text" aria-live="polite" data-region="text">${content.body}</div>` +
     // The live regions of the window are inert behind the dialog: it has its own.
     `<div class="dlgerror" role="alert" data-region="error">${error ? `<div class="notice">${icon("warning", 18)}<p>${esc(error)}</p></div>` : ""}</div>` +
     `<div class="dlgbtns" data-region="buttons"><button type="button" class="btn" data-key="dialog-cancel" autofocus${off}>Cancel</button>` +
-    `<button type="button" class="btn ${content.danger ? "danger" : "primary"}" data-key="dialog-ok"${off}>${running ? '<span class="busy spin" aria-hidden="true"></span>' : ""}${esc(content.ok)}</button></div></div>`;
+    `<button type="button" class="btn ${content.danger ? "danger" : "primary"}" data-key="dialog-ok"${content.error ? " disabled" : off}>${running ? '<span class="busy spin" aria-hidden="true"></span>' : ""}${esc(content.ok)}</button></div></div>`;
 }
 
 // createDialog drives the <dialog> el. closed is called after each one.

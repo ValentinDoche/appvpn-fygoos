@@ -223,17 +223,17 @@ test("wg-empty and wg-error-empty: the input is reachable by keyboard", () => {
 test("wg-drag-over, wg-file-chosen, wg-invalid and wg-checking", () => {
   assert.match(wg({ over: true }), /class="drop over".*<b>Drop the file to add it<\/b><\/label>/);
   const file = confFile();
-  assert.match(wg({ file }), /class="drop chosen".*office-fr\.conf<\/b><span class="btn">Replace file<\/span><\/label>/);
-  const bad = wg({ file, error: "This file has no private key. Download it again from your provider." });
+  assert.match(wg({ files: [file] }), /class="drop chosen".*office-fr\.conf<\/b><span class="btn">Replace file<\/span><\/label>/);
+  const bad = wg({ files: [file], error: "This file has no private key. Download it again from your provider." });
   assert.match(bad, /class="drop chosen".*aria-invalid="true".*This file has no private key\./);
-  const checking = wg({ file, checking: new AbortController() });
+  const checking = wg({ files: [file], checking: new AbortController() });
   assert.match(tag(checking, "file"), / disabled/);
   assert.doesNotMatch(checking, /Replace file/);
   assert.match(words(checking), /\|Checking…\|$/);
 });
 
 test("the name of a file is escaped", () => {
-  assert.doesNotMatch(wg({ file: new File([""], "<img src=x>.conf") }), /<img/);
+  assert.doesNotMatch(wg({ files: [new File([""], "<img src=x>.conf")] }), /<img/);
 });
 
 // ---------- Actions ----------
@@ -498,7 +498,7 @@ test("Back clears both fields of a login and drops the request", async () => {
 test("the file is sent with its name, and its content is not kept", async () => {
   pick("wireguard");
   chooseFiles(confFile());
-  assert.equal(ctx.ui.signin.file.name, "office-fr.conf");
+  assert.equal(ctx.ui.signin.files[0].name, "office-fr.conf");
   refuse("This file has no private key. Download it again from your provider.", "invalid_file");
   await submit();
   assert.deepEqual(sent, [["signin", { provider: "wireguard", conf: CONF, confName: "office-fr.conf" }]]);
@@ -541,10 +541,10 @@ test("only one file is taken, dropped or chosen", () => {
   on.dragleave.drop(zone, ctx, { relatedTarget: null });
   assert.equal(ctx.ui.signin.over, false);
   on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile(), confFile()] } });
-  assert.equal(ctx.ui.signin.file, null);
+  assert.equal(ctx.ui.signin.files.length, 0);
   assert.equal(ctx.ui.signin.error, "You dropped several files. Drop only one.");
   on.drop.drop(zone, ctx, { dataTransfer: { files: [confFile()] } });
-  assert.equal(ctx.ui.signin.file.name, "office-fr.conf");
+  assert.equal(ctx.ui.signin.files[0].name, "office-fr.conf");
   assert.equal(ctx.ui.signin.error, "");
 });
 
