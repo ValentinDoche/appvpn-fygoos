@@ -119,12 +119,20 @@ func providerChoices(working map[string]Provider) []ProviderChoice {
 	return append(res, soon...)
 }
 
+// Classes of the errors of a provider: the ones it returns wrap them.
 var (
-	ErrBadCredentials   = errors.New("the provider refused these credentials")
-	ErrProviderDown     = errors.New("cannot reach the provider")
-	ErrRateLimited      = errors.New("the provider asks to slow down")
-	ErrNoServer         = errors.New("no server available there")
-	ErrUnknownProvider  = errors.New("this provider is not supported yet")
+	// ErrBadCredentials: only the user can change that, the next attempts are rare.
+	ErrBadCredentials = errors.New("the provider refused these credentials")
+	// ErrProviderDown: no answer, or one that can't be used.
+	ErrProviderDown = errors.New("cannot reach the provider")
+	// ErrRateLimited: too many requests. See retryAfter for the delay it asks for.
+	ErrRateLimited = errors.New("the provider asks to slow down")
+	// ErrNoServer: the provider answered, but has no server for this location.
+	ErrNoServer = errors.New("no server available there")
+	// ErrUnknownProvider: this version can't use it. The settings may come from a
+	// newer one.
+	ErrUnknownProvider = errors.New("this provider is not supported yet")
+	// ErrInvalidWireGuard: the WireGuard file of the user can't be used.
 	ErrInvalidWireGuard = errors.New("invalid WireGuard configuration")
 	errBadRequest       = errors.New("bad request") // not something our page sends
 )
@@ -205,7 +213,7 @@ func (tc TunnelConfig) id() string {
 	return tc.Server
 }
 
-// Country and City list where a provider has servers.
+// Country is a country where a provider has servers.
 type Country struct {
 	Code    string `json:"code"`
 	Name    string `json:"name"`
@@ -214,6 +222,7 @@ type Country struct {
 	NoPort  bool   `json:"noPort,omitempty"` // no server there forwards a port
 }
 
+// City is a city of a Country.
 type City struct {
 	Name    string `json:"name"`
 	Servers int    `json:"servers"`
