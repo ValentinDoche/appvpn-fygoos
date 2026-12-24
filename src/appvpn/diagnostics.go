@@ -231,7 +231,7 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 			s.public[a.Unmap()] = ok
 		}
 	}
-	keep(nordDNS, true) // in the rules even when the tunnel is down
+	keep(placeholderDNS, true) // in the rules even when the tunnel is down
 	keep(dns, true)
 	conf, endpoint, _ := parseWireGuard(cfg.Conf) // an error: what was read before it
 	keep(conf.DNS.String(), true)
