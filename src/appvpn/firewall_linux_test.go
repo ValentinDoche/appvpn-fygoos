@@ -84,29 +84,20 @@ func TestAnOldRuleStaysWhenItsReplacementCannotBeAdded(t *testing.T) {
 	}
 }
 
-// expectOrder wants the first call to come before every call of the second kind.
-func expectOrder(t *testing.T, calls, first, then string) {
-	t.Helper()
-	i, j := strings.Index(calls, first), strings.Index(calls, then)
-	if i < 0 || j < 0 || i > j {
-		t.Errorf("want %q before %q:\n%s", first, then, calls)
-	}
-}
-
 func TestTheAddressOfTheTunnelIsGuardedAsLongAsTheInterfaceHasIt(t *testing.T) {
 	scripts := map[string]string{"ip": "", "iptables": "", "iptables-restore": "", "ip6tables": "exit 1"}
 	calls := fakeCommands(t, scripts)
 	if err := configureLink(TunnelConfig{Address: netip.MustParsePrefix("10.5.0.2/32")}); err != nil {
 		t.Fatal(err)
 	}
-	expectOrder(t, calls(), "ip -4 rule add priority 5098 from 10.5.0.2 lookup 5181", "ip addr replace")
-	expectOrder(t, calls(), "iptables-restore", "ip addr replace")
+	expectOrder(t, lines(calls()), "ip -4 rule add priority 5098 from 10.5.0.2 lookup 5181", "ip addr replace")
+	expectOrder(t, lines(calls()), "iptables-restore", "ip addr replace")
 
 	scripts["iptables"] = "exit 1" // no chain
 	calls = fakeCommands(t, scripts)
 	if err := removeRules(); err != nil {
 		t.Fatal(err)
 	}
-	expectOrder(t, calls(), "ip link del appvpn0", "iptables")
-	expectOrder(t, calls(), "ip link del appvpn0", "ip -4 rule")
+	expectOrder(t, lines(calls()), "ip link del appvpn0", "iptables")
+	expectOrder(t, lines(calls()), "ip link del appvpn0", "ip -4 rule")
 }

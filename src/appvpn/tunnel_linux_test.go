@@ -38,24 +38,34 @@ var removeTunnel = []string{
 	"ip route del default dev appvpn0 table 5180",
 	"ip route del default dev appvpn0 table 5181",
 	"ip link del appvpn0",
+	// Then what guards its address.
+	"iptables -w 5 -t mangle -F APPVPN_SRC",
+	"ip -4 rule show",
+}
+
+// ipOnly answers as a machine where only ip matters.
+func ipOnly(script string) map[string]string {
+	return map[string]string{"ip": script, "iptables": "", "iptables-restore": ""}
 }
 
 func TestTheInterfaceGetsASingleAddressWhateverThePrefixOfTheFile(t *testing.T) {
 	for mtu, want := range map[int]string{0: "1420", 1280: "1280"} {
-		calls := fakeCommands(t, map[string]string{"ip": ""})
+		calls := fakeCommands(t, ipOnly(""))
 		tc := fileTunnel()
 		tc.MTU = mtu
 		if err := configureLink(tc); err != nil {
 			t.Fatal(err)
 		}
 		expectCalls(t, "configure", lines(calls()),
+			"iptables-restore -w 5 --noflush", "iptables -w 5 -t mangle -C POSTROUTING -j APPVPN_SRC",
+			"ip -4 rule show", "ip -4 rule add priority 5098 from 192.168.1.50 lookup 5181",
 			"ip addr replace 192.168.1.50/32 dev appvpn0", "ip link set appvpn0 mtu "+want+" up")
 	}
 }
 
 func TestAnInterfaceThatCannotBeConfiguredIsAnError(t *testing.T) {
 	for _, failing := range []string{"addr", "link"} {
-		fakeCommands(t, map[string]string{"ip": `case "$1" in ` + failing + `) echo refused >&2; exit 2;; esac`})
+		fakeCommands(t, ipOnly(`case "$1" in `+failing+`) echo refused >&2; exit 2;; esac`))
 		if err := configureLink(fileTunnel()); err == nil || !strings.Contains(err.Error(), "refused") {
 			t.Errorf("%s: err = %v", failing, err)
 		}
@@ -78,13 +88,13 @@ func TestBothTablesLeadToTheTunnelOrItIsAnError(t *testing.T) {
 }
 
 func TestTheRemovalOfTheTunnelKeepsTheRoutesThatBlock(t *testing.T) {
-	calls := fakeCommands(t, map[string]string{"ip": "exit 2"}) // nothing there: still tries each one
+	calls := fakeCommands(t, ipOnly("exit 2")) // nothing there: still tries each one
 	tunnelDown()
 	expectCalls(t, "tunnel down", lines(calls()), removeTunnel...)
 }
 
 func TestATunnelThatCannotBeCreatedIsNotConfigured(t *testing.T) {
-	calls := fakeCommands(t, map[string]string{"ip": `case "$*" in "link add"*) echo unknown type >&2; exit 2;; esac`})
+	calls := fakeCommands(t, ipOnly(`case "$*" in "link add"*) echo unknown type >&2; exit 2;; esac`))
 	if err := tunnelUp(fileTunnel()); err == nil || !strings.Contains(err.Error(), "unknown type") {
 		t.Errorf("err = %v", err)
 	}
@@ -93,13 +103,13 @@ func TestATunnelThatCannotBeCreatedIsNotConfigured(t *testing.T) {
 
 func TestATunnelWithoutItsKeysIsNeitherStartedNorRouted(t *testing.T) {
 	notRoot(t)
-	calls := fakeCommands(t, map[string]string{"ip": ""})
+	calls := fakeCommands(t, ipOnly(""))
 	if tunnelUp(fileTunnel()) == nil {
 		t.Error("set up without the rights to do it")
 	}
 	expectCalls(t, "tunnel up", lines(calls()), append(slices.Clone(removeTunnel), "ip link add appvpn0 type wireguard")...)
 
-	calls = fakeCommands(t, map[string]string{"ip": ""})
+	calls = fakeCommands(t, ipOnly(""))
 	if repairTunnel(fileTunnel()) == nil {
 		t.Error("repaired without the rights to do it")
 	}

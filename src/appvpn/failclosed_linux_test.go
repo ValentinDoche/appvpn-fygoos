@@ -28,10 +28,14 @@ func expectOrder(t *testing.T, calls []string, texts ...string) {
 	}
 }
 
+// oldRoutes6 removes the routes of a version up to 0.4.0-2. Nothing leads to
+// them once the rules, which refuse by themselves, are in place.
+const oldRoutes6 = "ip -6 route flush table 5182"
+
 func expectNoRemoval(t *testing.T, calls []string) {
 	t.Helper()
 	for _, c := range calls {
-		if slices.Contains(removeTunnel, c) {
+		if slices.Contains(removeTunnel, c) || c == oldRoutes6 {
 			continue
 		}
 		for _, bad := range []string{" -D ", " -F ", " -X ", " del ", " flush "} {
@@ -51,7 +55,8 @@ func TestTheFirewallBlocksBeforeAnyRouteChangesAndEachTableIsCompleteBeforeItsRu
 	expectOrder(t, got, "iptables-restore", "-I OUTPUT -j APPVPN_KILL", "ip route replace",
 		"unreachable default metric 4278198272 table 5180", "unreachable default metric 4278198272 table 5181", "ip -4 rule add")
 	if hasIPv6() {
-		expectOrder(t, got, "ip6tables-restore", "ip route replace", "ip -6 route replace unreachable default", "ip -6 rule add")
+		expectOrder(t, got, "ip6tables-restore", "ip route replace", "ip -6 rule add priority 5102 lookup 5182 nop",
+			"goto 5102", "ip -6 rule add priority 5101 uidrange 1001-1001 lookup 5182 unreachable", oldRoutes6)
 	}
 	expectNoRemoval(t, got)
 }
@@ -72,7 +77,7 @@ func TestAFirewallThatFailsRemovesNothingAndTheRoutesStillBlock(t *testing.T) {
 
 func TestANewUserIsBlockedBeforeTheOldOneIsForgotten(t *testing.T) {
 	calls := fakeCommands(t, map[string]string{"ip": `[ "$*" = "-4 rule show" ] && echo "5100:	from all uidrange 1001-1001 lookup 5180"; exit 0`})
-	if err := updateRules(ipv4, wantedRules([]int{1002})); err != nil {
+	if err := updateRules(ipv4, wantedRules(firewallRules{uids: []int{1002}}), nil); err != nil {
 		t.Fatal(err)
 	}
 	expectOrder(t, lines(calls()), "rule add priority 5100 uidrange 1002-1002", "rule del priority 5100 uidrange 1001-1001")
@@ -80,7 +85,7 @@ func TestANewUserIsBlockedBeforeTheOldOneIsForgotten(t *testing.T) {
 
 func TestNoRuleIsChangedWhenTheOnesInPlaceCannotBeRead(t *testing.T) {
 	calls := fakeCommands(t, map[string]string{"ip": "exit 1"})
-	if updateRules(ipv4, nil) == nil {
+	if updateRules(ipv4, nil, nil) == nil {
 		t.Error("no error")
 	}
 	expectCalls(t, "update", lines(calls()), "ip -4 rule show")
