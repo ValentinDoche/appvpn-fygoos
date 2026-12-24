@@ -157,6 +157,26 @@ test("a WireGuard file shows its name and server address, without a port", () =>
   assert.doesNotMatch(html, /port|Connected to|Search countries/i);
 });
 
+test("the file of a brand sets the location: the help names the brand, and no country is asked for", async () => {
+  for (const [provider, providerName] of [["protonvpn", "Proton VPN"], ["ipvanish", "IPV<b>anish"]]) {
+    const state = { ...readState("signed-in-brand-file"), provider, providerName, country: "FR" }, ctx = newCtx([], state);
+    location.enter(ctx);
+    await countryNames(ctx);
+    assert.deepEqual(ctx.calls, []);
+    const html = view(state, ctx.ui), name = providerName.replace("<b>", "&lt;b&gt;");
+    assert.ok(html.includes(`<b>proton-nl.conf</b><span class="muted">${name}</span>`));
+    assert.ok(html.includes(`Your WireGuard file sets the location. To change it, create a file for another location at ${name}, then replace this one.`));
+    assert.doesNotMatch(html, /Search countries|data-action="connect"/);
+  }
+});
+
+test("a private key has the countries, as a token does", async () => {
+  const ctx = newCtx([COUNTRIES], readState("signed-in-key"));
+  await location.enter(ctx);
+  assert.deepEqual(ctx.calls, ["countries"]);
+  assert.match(connect(view(ctx.state, ctx.ui)), /Connect to France, Paris$/);
+});
+
 test("the server address of a file is hidden while the VPN is down", () => {
   const state = readState("wireguard"), { server } = state.status;
   const html = view({ ...state, account: { provider: "wireguard" }, status: { state: "connecting", server } }, newUI());

@@ -1,22 +1,20 @@
-// Sign in: the provider, then its token, its username and password, or a file.
+// Sign in: the provider, then its token, its private key, its username and
+// password, or a file.
 //
 // What is typed is only in its field, and the content of the file is read for
 // the request alone: neither is ever in ui nor in the HTML.
 import { FILE_TOO_LARGE, MAX_FILE, readFile } from "./dialog.js";
-import { brand, esc, fieldError, icon, loginInputs, logo, notice, readLogin, retryButton, secretInput, tokenHelp, usernameHelp } from "./parts.js";
+import {
+  SECRETS, badSecret, brand, esc, fieldError, fileHelp, icon, loginInputs, logo, notice, readLogin, readSecret, retryButton, secretInput, usernameHelp
+} from "./parts.js";
 import { focusLater } from "./render.js";
 
 // FORMS is step 2, by what the provider asks for (sign). The providers are in
 // the state. typed: the fields to clear. focus: the field to go to. read: what
 // to send, or { error, at } when something is missing.
 const FORMS = {
-  token: {
-    step: "sign in", fields: tokenField, submit: "Sign in", typed: ["token"], focus: () => "token",
-    read() {
-      const token = control("token").value.trim();
-      return token ? { body: { token } } : { error: "Paste your access token." };
-    }
-  },
+  token: secretForm("token"),
+  key: secretForm("key"),
   login: {
     step: "sign in", fields: loginFields, submit: "Sign in", typed: ["username", "password"],
     focus: (my) => my.at === "username" || !my.error && !my.notice ? "username" : "password",
@@ -28,13 +26,22 @@ const FORMS = {
   }
 };
 
+// secretForm is the form of one secret field, a token or a key.
+function secretForm(kind) {
+  return {
+    step: "sign in", fields: (my) => secretField(kind, my), submit: "Sign in", typed: [kind], focus: () => kind,
+    read: () => readSecret(kind, control(kind).value)
+  };
+}
+
 // usable: one that asks for something this window has no form for is shown as
 // the ones to come.
 const usable = (p) => !p.soon && Object.hasOwn(FORMS, p.sign);
 
 // Errors about what was typed or the file itself: shown under the field. The
 // others are not its fault: a notice, and "Try again".
-const FIELD_ERRORS = ["bad_credentials", "invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
+const FILE_ERRORS = ["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
+const ofField = (code) => badSecret(code) || FILE_ERRORS.includes(code);
 
 // tile: only a usable provider is a control. role="list" is for Safari, which
 // drops the list with its bullets.
@@ -65,10 +72,10 @@ function field(id, html, error, help) {
 // The input is a region: an error changes its attributes, not what is typed.
 const region = (id) => ({ id, more: ` data-region="${id}"` });
 
-function tokenField(my) {
-  const help = tokenHelp(my.provider.id);
-  return field("token", '<label for="token">Access token</label>' +
-    secretInput({ ...region("token"), describedBy: [my.error && "token-error", help && "token-help"], invalid: !!my.error, checking: !!my.checking }), my.error, help);
+function secretField(kind, my) {
+  const { label, help: helpOf } = SECRETS[kind], help = helpOf(my.provider.id);
+  return field(kind, `<label for="${kind}">${label}</label>` +
+    secretInput({ ...region(kind), describedBy: [my.error && kind + "-error", help && kind + "-help"], invalid: !!my.error, checking: !!my.checking }), my.error, help);
 }
 
 function loginFields(my) {
@@ -81,7 +88,7 @@ function loginFields(my) {
 }
 
 function fileField(my) {
-  const over = my.over && !my.checking, help = "Your VPN provider gives you this file. It stays on your NAS.";
+  const over = my.over && !my.checking, help = fileHelp(my.provider.id);
   const input = `<input type="file" class="sr" id="file" accept=".conf,text/plain" data-action="file" data-key="file" aria-describedby="${my.error ? "file-error " : ""}file-help"${my.error ? ' aria-invalid="true"' : ""}${my.checking ? " disabled" : ""}>`;
   let inside;
   if (over) inside = icon("file", 24) + "<b>Drop the file to add it</b>";
@@ -149,7 +156,7 @@ async function send(ctx) {
     await ctx.request("signin", body, { abort });
   } catch (e) {
     if (my.checking === abort) {
-      fail(ctx, FIELD_ERRORS.includes(e.code) ? { error: e.message, at: "both" } : { notice: e.message });
+      fail(ctx, ofField(e.code) ? { error: e.message, at: "both" } : { notice: e.message });
     }
     ctx.refresh(); // it may be saved all the same
     return;
@@ -212,7 +219,7 @@ export const signin = {
         if (provider) focus(ctx, "provider-" + provider.id);
       }
     },
-    input: { token: typing, username: typing, password: typing },
+    input: { token: typing, key: typing, username: typing, password: typing },
     change: {
       file(el, ctx) {
         const files = [...el.files];

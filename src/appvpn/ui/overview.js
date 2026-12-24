@@ -1,7 +1,7 @@
 // Overview: the status banner, then connection, speed, apps and leak test.
 // Every text, and when it may be shown: design/COPY.md, 3.3 to 3.5 and 5.
 import { countryNames } from "./location.js";
-import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, header, icon, isFile, off, place, providerName, since, vpnBanner } from "./parts.js";
+import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, header, icon, isBrand, isFile, off, place, providerName, since, vpnBanner } from "./parts.js";
 
 const isOn = (state) => state.status.state === "connected";
 const isConnecting = (state) => state.status.state === "connecting";
@@ -126,7 +126,7 @@ function leakCard(state, ui) {
 // beside the title has the class long, see app.css.
 function provider(state) {
   const name = providerName(state);
-  return `<span class="muted${name.length > 16 ? " long" : ""}">${esc(name)}${isFile(state) ? "" : " · WireGuard"}</span>`;
+  return `<span class="muted${name.length > 16 ? " long" : ""}">${esc(name)}${isFile(state) && !isBrand(state) ? "" : " · WireGuard"}</span>`;
 }
 
 export const overview = {

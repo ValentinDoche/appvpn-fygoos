@@ -21,12 +21,12 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 
 ## Pages and states
 
-- `signin.html`: `provider`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `pia-empty`, `pia-error-username`, `pia-checking`, `pia-rejected`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`
-- `overview.html`: `connected`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`
-- `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`
+- `signin.html`: `provider`, `not-admin`, `nord-empty`, `nord-error-empty`, `nord-checking`, `nord-rejected`, `nord-unreachable`, `pia-empty`, `pia-error-username`, `pia-checking`, `pia-rejected`, `surfshark-empty`, `surfshark-error-empty`, `surfshark-checking`, `surfshark-rejected`, `proton-empty`, `ipvanish-empty`, `wg-empty`, `wg-error-empty`, `wg-drag-over`, `wg-file-chosen`, `wg-invalid`, `wg-checking`
+- `overview.html`: `connected`, `connecting`, `connecting-exposed`, `reconnecting`, `blocked`, `exposed`, `no-app`, `not-responding`, `rules-failed`, `bad-token`, `key-no-answer`, `no-server`, `loading`, `leak-running`, `leak-passed`, `leak-found`, `leak-ipv6-open`, `leak-blocked`, `leak-inconclusive`
+- `location.html`: `default`, `loading`, `failed`, `searching`, `no-result`, `wireguard-file`, `proton-file`
 - `apps.html`: `default`, `down-blocked`, `down-exposed`, `empty`, `with-docker`, `choose-again`
-- `settings.html`: `default`, `wireguard`, `update-token`, `update-token-rejected`, `login`, `update-password`, `update-password-rejected`, `kill-switch-off`, `copied`
-- `dialogs.html`: `sign-out`, `sign-out-login`, `sign-out-file`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
+- `settings.html`: `default`, `wireguard`, `proton`, `update-token`, `update-token-rejected`, `login`, `update-password`, `update-password-rejected`, `key`, `update-key`, `update-key-rejected`, `kill-switch-off`, `copied`
+- `dialogs.html`: `sign-out`, `sign-out-login`, `sign-out-key`, `sign-out-file`, `sign-out-brand`, `kill-switch-off`, `kill-switch-off-while-down`, `replace-file`
 
 `not-admin` replaces the whole window, whatever the page.
 
@@ -87,7 +87,7 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | Apps | Kill switch and IPv6 switches | Moved to Settings | They apply to all apps |
 | Apps | Intro sentence | Removed | Already absent from the shipped app. The full list needs the space |
 | Apps | No Docker group | Docker group, no switch | Docker apps are not supported yet |
-| Sign in | 9 provider tiles, 3x3, with letters | 5 square tiles in one row, with a logo and no help: NordVPN, WireGuard file, then 3 "Soon" | The other 4 need OpenVPN, which is not planned |
+| Sign in | 9 provider tiles, 3x3, with letters | 6 square tiles in two rows, with a logo and no help | The other 3 need OpenVPN, which App VPN does not have yet |
 | Sign in | Protocol selector | Removed | Only WireGuard exists |
 | Sign in | "Connect" | "Sign in", "Use this file" | Says what the button does |
 | Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch and setting row | New in 0.4.0 |

@@ -499,6 +499,55 @@
     </div>
   </div>
 
+  <!-- ==================== State: key-no-answer ==================== -->
+  <div class="vpn" data-state="key-no-answer" data-label="Private key: no answer">
+    <nav class="side" aria-label="App VPN">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
+      <a href="overview.html" aria-label="Overview" title="Overview" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></a>
+      <a href="location.html" aria-label="Location" title="Location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg></a>
+      <a href="apps.html" aria-label="Apps" title="Apps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"></path></svg></a>
+      <a href="settings.html" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.6L10.6 3.1L13.4 3.1L13.6 5.6L15.4 6.3L17.3 4.7L19.3 6.7L17.7 8.6L18.4 10.4L20.9 10.6L20.9 13.4L18.4 13.6L17.7 15.4L19.3 17.3L17.3 19.3L15.4 17.7L13.6 18.4L13.4 20.9L10.6 20.9L10.4 18.4L8.6 17.7L6.7 19.3L4.7 17.3L6.3 15.4L5.6 13.6L3.1 13.4L3.1 10.6L5.6 10.4L6.3 8.6L4.7 6.7L6.7 4.7L8.6 6.3zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"></path></svg></a>
+      <div class="grow"></div>
+      <span class="dot warn" role="img" aria-label="Apps blocked" title="Apps blocked"><span></span></span>
+    </nav>
+    <div class="main">
+      <header class="top"><h1>Overview</h1><div class="grow"></div><span class="muted">Surfshark · WireGuard</span><button type="button" class="btn">Reconnect</button></header>
+      <div class="content fit">
+        <section class="banner warn"><span class="sign"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg></span><p class="say"><span role="status"><b>Apps blocked</b> <span>The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at Surfshark, then update it.</span></span></p><a class="btn primary" href="settings.html#state=update-key">Update key</a></section>
+        <div class="grid2">
+        <section class="card"><div class="row"><h2 class="lbl">Connection</h2><a class="link" href="location.html">Change location</a></div>
+        <p class="place">France, Paris</p>
+        <dl>
+          <dt>VPN IP address</dt><dd class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></dd>
+          <dt>Server</dt><dd><span aria-hidden="true">-</span><span class="sr">Not available</span></dd>
+          <dt>Connected for</dt><dd class="num"><span aria-hidden="true">-</span><span class="sr">Not available</span></dd>
+        </dl>
+        </section>
+        <section class="card"><h2 class="lbl">Speed</h2>
+        <div class="speeds">
+          <div><div class="legend"><i></i>Download</div><div class="v num"><span aria-hidden="true">-</span><span class="sr">Not available</span></div></div>
+          <div><div class="legend"><i class="up"></i>Upload</div><div class="v num"><span aria-hidden="true">-</span><span class="sr">Not available</span></div></div>
+        </div>
+        <svg class="chart" viewBox="0 0 320 96" preserveAspectRatio="none" role="img" aria-label="No traffic: the VPN is not connected"><path class="gl" d="M0 24H320M0 60H320M0 95H320"></path></svg>
+        <p class="muted small">The speed appears here when the VPN is connected.</p>
+        </section>
+        <section class="card"><div class="row"><h2 class="lbl">Apps</h2><a class="link" href="apps.html">Manage apps</a></div><div class="applist">
+          <div><b class="grow">qBittorrent</b><span class="chip warn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>Blocked</span></div>
+          <div><b class="grow">Prowlarr</b><span class="chip warn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"></path></svg>Blocked</span></div>
+          <div><b class="grow">Sonarr</b><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></div>
+          <div><b class="grow">Jellyfin</b><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></div>
+          <div><b class="grow">Navidrome</b><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"></path></svg>Not using VPN</span></div>
+          <div><b class="grow">Syncthing</b><span class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10H7z"></path></svg>Stopped</span></div>
+        </div></section>
+        <section class="card"><div class="row"><h2 class="lbl">Leak test</h2><div class="grow"></div><span class="muted small">Tested with qBittorrent, 12 min ago</span><button type="button" class="link" disabled>Run again</button></div>
+        <p class="verdict muted">No leak at the last test</p>
+        <p class="muted">The VPN was connected then. You can test again when it is back.</p>
+        </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== State: no-server ==================== -->
   <div class="vpn" data-state="no-server" data-label="No server">
     <nav class="side" aria-label="App VPN">

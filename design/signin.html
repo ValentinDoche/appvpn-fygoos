@@ -27,11 +27,12 @@
     <div class="providers">
       <h1 id="providers-title">Choose your VPN provider</h1>
       <ul class="choices" role="list" aria-labelledby="providers-title">
+        <li><button type="button" class="choice" data-action="provider" data-id="protonvpn"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><b>Proton VPN</b></button></li>
+        <li><button type="button" class="choice" data-action="provider" data-id="surfshark"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-surfshark"></use></svg><b>Surfshark</b></button></li>
         <li><button type="button" class="choice" data-action="provider" data-id="nordvpn"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-nordvpn"></use></svg><b>NordVPN</b></button></li>
         <li><button type="button" class="choice" data-action="provider" data-id="pia"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-pia"></use></svg><b>Private Internet Access</b></button></li>
+        <li><button type="button" class="choice" data-action="provider" data-id="ipvanish"><span class="mono" aria-hidden="true">IP</span><b>IPVanish</b></button></li>
         <li><button type="button" class="choice" data-action="provider" data-id="wireguard"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-wireguard"></use></svg><b>WireGuard file</b></button></li>
-        <li><div class="choice soon"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><b>Proton VPN</b><span class="sr">, not available yet</span><span class="when" aria-hidden="true">Soon</span></div></li>
-        <li><div class="choice soon"><svg class="mark" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-surfshark"></use></svg><b>Surfshark</b><span class="sr">, not available yet</span><span class="when" aria-hidden="true">Soon</span></div></li>
       </ul>
     </div>
   </div>
@@ -230,6 +231,114 @@
         <p class="help" id="password-help-rejected">App VPN saves it on your NAS, to connect again by itself. It also opens your Private Internet Access account.</p>
       </div>
       <button type="submit" class="btn primary lg">Sign in</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<!-- ===== Surfshark: empty ===== -->
+<div class="vpn" data-state="surfshark-shark" data-label="Surfshark: empty">
+<div class="main">
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="center">
+    <form class="card signin" data-form="signin" novalidate>
+      <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-surfshark"></use></svg><h1>Surfshark</h1></div>
+      <div class="field">
+        <label for="key-shark">Private key</label>
+        <input class="input" id="key-shark" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-help-shark">
+        <p class="help" id="key-help-shark">Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
+      </div>
+      <button type="submit" class="btn primary lg">Sign in</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<!-- ===== Surfshark: no key ===== -->
+<div class="vpn" data-state="surfshark-error-empty" data-label="Surfshark: no key">
+<div class="main">
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="center">
+    <form class="card signin" data-form="signin" sharknovalidate>
+      <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-surfshark"></use></svg><h1>Surfshark</h1></div>
+      <div class="field">
+        <label for="key-sharknoval">Private key</label>
+        <input class="input" id="key-sharknoval" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-error-sharknoval key-help-sharknoval" aria-invalid="true">
+        <p class="error" id="key-error-sharknoval" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>Paste your private key.</span></p>
+        <p class="help" id="key-help-sharknoval">Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
+      </div>
+      <button type="submit" class="btn primary lg">Sign in</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<!-- ===== Surfshark: checking ===== -->
+<div class="vpn" data-state="surfshark-sharkchecking" data-label="Surfshark: checking">
+<div class="main">
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="center">
+    <form class="card signin" data-form="signin" novalidate>
+      <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-surfshark"></use></svg><h1>Surfshark</h1></div>
+      <div class="field">
+        <label for="key-sharkchecking">Private key</label>
+        <input class="input" id="key-sharkchecking" type="password" autocomplete="off" spellcheck="false" value="mock-private-key-not-a-real-one" aria-describedby="key-help-sharkchecking" readonly>
+        <p class="help" id="key-help-sharkchecking">Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
+      </div>
+      <button type="submit" class="btn primary lg" disabled><span class="busy spin" aria-hidden="true"></span>Checking…</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<!-- ===== Surfshark: rejected ===== -->
+<div class="vpn" data-state="surfshark-sharkrejected" data-label="Surfshark: rejected">
+<div class="main">
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: sign in</p></div>
+  <div class="center">
+    <form class="card signin" data-form="signin" novalidate>
+      <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-surfshark"></use></svg><h1>Surfshark</h1></div>
+      <div class="field">
+        <label for="key-sharkrejected">Private key</label>
+        <input class="input" id="key-sharkrejected" type="password" autocomplete="off" spellcheck="false" value="mock-private-key-not-a-real-one" aria-describedby="key-error-sharkrejected key-help-sharkrejected" aria-invalid="true">
+        <p class="error" id="key-error-sharkrejected" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4zM12 10v4.5M12 17.2v.1"></path></svg><span>This is not a WireGuard private key. Copy it again from Surfshark.</span></p>
+        <p class="help" id="key-help-sharkrejected">Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. Surfshark shows it only once. Paste the private key, not the public one.</p>
+      </div>
+      <button type="submit" class="btn primary lg">Sign in</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<!-- ===== Proton VPN: empty ===== -->
+<div class="vpn" data-state="proton-proton" data-label="Proton VPN: empty">
+<div class="main">
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
+  <div class="center">
+    <form class="card signin" data-form="signin" novalidate>
+      <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><svg class="mark" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#logo-protonvpn"></use></svg><h1>Proton VPN</h1></div>
+      <div class="field">
+        <label class="drop"><input type="file" class="sr" id="file-proton" accept=".conf,text/plain" data-action="file" aria-describedby="file-help-proton"><span class="muted">Drop a .conf file here</span><span class="btn">Choose file</span></label>
+        <p class="help" id="file-help-proton">Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS.</p>
+      </div>
+      <button type="submit" class="btn primary lg">Use this file</button>
+    </form>
+  </div>
+</div>
+</div>
+
+<!-- ===== IPVanish: empty ===== -->
+<div class="vpn" data-state="ipvanish-ipvanish" data-label="IPVanish: empty">
+<div class="main">
+  <div class="top brand"><span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span><span>App VPN</span><div class="grow"></div><p class="muted">Step 2 of 2: file</p></div>
+  <div class="center">
+    <form class="card signin" data-form="signin" novalidate>
+      <div class="head"><button type="button" class="square" data-action="back" aria-label="Back to providers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="mono" aria-hidden="true">IP</span><h1>IPVanish</h1></div>
+      <div class="field">
+        <label class="drop"><input type="file" class="sr" id="file-ipvanish" accept=".conf,text/plain" data-action="file" aria-describedby="file-help-ipvanish"><span class="muted">Drop a .conf file here</span><span class="btn">Choose file</span></label>
+        <p class="help" id="file-help-ipvanish">IPVanish gives you this file. It stays on your NAS.</p>
+      </div>
+      <button type="submit" class="btn primary lg">Use this file</button>
     </form>
   </div>
 </div>

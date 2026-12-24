@@ -62,7 +62,7 @@ test("connecting says where, and never what is not known", () => {
   assert.equal(words(view(readState("reconnecting"))), "Apps blocked Reconnecting. 2 apps have no internet access until the VPN is connected.");
   const start = down({ state: "connecting" }, { protection: "connecting" });
   assert.equal(words(view(start)), "Apps blocked Connecting. 1 app has no internet access until the VPN is connected.");
-  assert.match(words(view({ ...start, provider: "wireguard" })), /Connecting with your WireGuard file\./);
+  assert.match(words(view({ ...start, provider: "wireguard", account: { sign: "file" } })), /Connecting with your WireGuard file\./);
   const open = view({ ...start, killSwitch: false, protection: "exposed", apps: [app("Radarr", { protection: "exposed" })] });
   assert.equal(words(open), "Apps exposed The VPN is connecting and the kill switch is off. 1 app may use your home connection.");
   assert.doesNotMatch(open, />Home connection</);

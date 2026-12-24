@@ -68,6 +68,8 @@ svg { flex-shrink: 0; }
 @media (max-width: 519px) {
   .top:has(> .long) { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
   .top > .long { order: 1; flex-basis: 100%; }
+  .top { gap: var(--g-s); padding: 0 24px; }
+  .top .btn { min-width: 0; }
 }
 /* The place of a button shown elsewhere now. */
 .top > :empty:not(.grow) { display: none; }
@@ -156,6 +158,11 @@ svg { flex-shrink: 0; }
 .banner.slim { min-height: 48px; padding: 5px 12px; }
 .banner.slim .sign { width: 28px; height: 28px; }
 .banner.slim .say b { display: inline; margin-right: var(--g-s); font-size: var(--f-m); }
+/* In a narrow window the button goes under the sentence, which would have a few letters by line beside it. */
+@media (max-width: 519px) {
+  .banner { flex-wrap: wrap; }
+  .banner .say { flex: 1 1 180px; }
+}
 
 /* Overview: the banner, then the 2x2 grid of the canvas (Connection, Speed, Apps, Leak test). */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--g-l); }
@@ -245,9 +252,10 @@ th.group { height: 36px; background: var(--bg); font-size: var(--f-s); font-weig
 /* margin auto, not only the centring of .center: a list taller than the window scrolls from its top. */
 .providers { width: 100%; max-width: 760px; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .providers h1 { font-size: var(--f-2xl); text-align: center; }
-/* Square tiles of 140: five in a row from 828, two at 400. They wrap, they never grow with the window.
+/* Square tiles of 140: five in a row from 828, two at 400, and six in two rows of three. They wrap, they never grow with the window.
    min-height, not height: a name on three lines or a larger text makes its row taller, it is never cut. */
 .choices { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--g-m); }
+.choices:has(> :nth-child(6):last-child) { max-width: 444px; }
 .choices > li { display: flex; }
 .choice { position: relative; width: 140px; min-height: 140px; padding: 20px 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; line-height: 18px; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
 .choice b { margin-top: var(--g-m); max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
