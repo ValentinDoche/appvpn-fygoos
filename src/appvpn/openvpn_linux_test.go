@@ -348,7 +348,6 @@ func TestTheRemovalOfAnOldClientNeverKillsTheProgramsOfAnAccount(t *testing.T) {
 	dir := t.TempDir()
 	cmd := exec.Command("/proc/self/exe")
 	cmd.Env = []string{"APPVPN_HELPER=wait"}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

@@ -25,7 +25,7 @@ import (
 //	GOOS=linux go build -o appvpn .
 //	tests/network.sh <folder of both>
 //
-// which runs APPVPN_NETNS=1 unshare -n ./appvpn.test -test.run Netns -test.v
+// which runs them with APPVPN_NETNS=1 in their own network and process namespaces,
 // and refuses a skipped test. Two more namespaces play the home network and the
 // VPN provider. appvpn0 is a veth here, unless there is a WireGuard server.
 const (
@@ -184,8 +184,10 @@ func helper(mode string, prefix []string, uid int, args ...string) *exec.Cmd {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Env = append(os.Environ(), "APPVPN_HELPER="+mode)
 	cmd.Stderr = os.Stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL,
-		Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(uid)}}
+	// No death signal, here nor for the other programs of these tests: it follows the
+	// thread, and the one that started an OpenVPN client ends with it. The process
+	// namespace of tests/network.sh ends them all.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(uid)}}
 	return cmd
 }
 

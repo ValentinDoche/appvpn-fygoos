@@ -119,7 +119,8 @@ func (r openVPNRunner) start(p openVPNParams) (*openVPNClient, error) {
 		// The death signal follows the thread that started the client, not the
 		// program: this one stays until the client ends. It is not unlocked, so that
 		// it ends with this function: the client takes no_new_privs from it, and
-		// nothing else should.
+		// nothing else should. So no other program that App VPN starts may have a death
+		// signal: its thread could be this one.
 		runtime.LockOSThread()
 		err := noNewPrivileges()
 		if err == nil {

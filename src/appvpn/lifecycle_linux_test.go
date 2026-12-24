@@ -77,7 +77,6 @@ func (d *daemon) command(args ...string) *exec.Cmd {
 	cmd := exec.Command(d.bin, append(args, "-state", d.dir)...)
 	cmd.Env = append(os.Environ(), "PATH="+d.path)
 	cmd.Stdout, cmd.Stderr, cmd.ExtraFiles = log, log, d.files
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	return cmd
 }
 

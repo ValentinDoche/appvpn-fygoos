@@ -118,7 +118,6 @@ func (s *openVPNServer) start() {
 		"username-as-common-name\nscript-security 2\nauth-user-pass-verify " + s.dir + "/check via-file\ntmp-dir " + s.dir + "\nkeepalive 1 5\nverb 3\n" +
 		"push \"topology subnet\"\npush \"redirect-gateway def1\"\npush \"dhcp-option DNS 10.2.0.1\"\n" + s.extra + s.keys)
 	s.cmd.Stdout, s.cmd.Stderr = log, log
-	s.cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	if err := s.cmd.Start(); err != nil {
 		s.t.Fatal(err)
 	}
@@ -253,7 +252,7 @@ func TestNetnsTheOpenVPNClientRunsWithoutAnyRight(t *testing.T) {
 	}
 	// The interface is only for that user.
 	other := exec.Command(newOpenVPNRunner().program, "--dev", tunnelIf, "--dev-type", "tun", "--ifconfig-noexec", "--remote", "127.0.0.1")
-	other.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL, Credential: &syscall.Credential{Uid: otherUID, Gid: otherUID}}
+	other.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: otherUID, Gid: otherUID}}
 	if out, err := other.CombinedOutput(); err == nil || !strings.Contains(string(out), "TUNSETIFF") {
 		t.Errorf("another user opens the interface: %v, %s", err, out)
 	}
