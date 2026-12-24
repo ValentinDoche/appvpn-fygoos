@@ -21,7 +21,7 @@
 //   replaceFile(ctx, files)  asks, reads the files and sends them
 //   fileChosen               the same, for the "change" of a fileButton
 
-import { FILES, count, esc, fileWord, icon, isBrand, isFile, notice, providerName, signKind, signWords } from "./parts.js";
+import { FILES, FILE_ERRORS, count, esc, fileWord, icon, isBrand, isFile, notice, providerName, signKind, signWords } from "./parts.js";
 import { focusLater, patch, settle } from "./render.js";
 
 // ---------- The dialogs (design/COPY.md, 3.9) ----------
@@ -69,12 +69,12 @@ export function killSwitchOffDialog(state) {
 }
 
 // replaceFileDialog: files are those just chosen. When they can't be used, it
-// only says why.
-export function replaceFileDialog(state, files) {
+// only says why. refused: the reason found by sortFiles or by the server.
+export function replaceFileDialog(state, files, refused = "") {
   if (!state?.signedIn || !isFile(state)) return null;
-  const kind = signKind(state), error = FILES[kind].others ? wrongFiles(files, kind, true) : "";
+  const kind = signKind(state), several = FILES[kind].others, error = refused || (several ? wrongFiles(files, kind, true) : "");
   const title = `Replace ${state.account?.fileName || "your " + fileWord(state)}?`, ok = "Replace file";
-  if (error) return { title, body: "<p>Nothing has changed. Choose the .ovpn file again, with the files that came with it.</p>", ok, error };
+  if (error) return { title, body: `<p>Nothing has changed.${several ? " Choose the .ovpn file again, with the files that came with it." : ""}</p>`, ok, error };
   const main = mainFile(files, kind), others = files.filter((f) => f !== main);
   return {
     title,
@@ -88,14 +88,16 @@ export function replaceFileDialog(state, files) {
 
 // replaceFile resolves as ctx.confirm. What is wrong with the files is said in
 // the dialog.
-export function replaceFile(ctx, files) {
-  return ctx.confirm((state) => replaceFileDialog(state, files),
+export async function replaceFile(ctx, files) {
+  let { refused } = await sortFiles(files, signKind(ctx.state));
+  return ctx.confirm((state) => replaceFileDialog(state, files, refused),
     async () => {
       const { provider } = ctx.state, kind = signKind(ctx.state);
       try {
         await ctx.send("signin", { provider, ...await readFiles(files, kind) });
       } catch (e) {
         if (e.code === "login_needed") e.message += " Add them with Update password in Settings, then replace the file.";
+        if (FILE_ERRORS.includes(e.code)) refused = e.message;
         throw e;
       }
     });
@@ -104,7 +106,7 @@ export function replaceFile(ctx, files) {
 export function fileChosen(input, ctx) {
   const files = [...input.files];
   input.value = ""; // the same files can be chosen again
-  if (files.length) replaceFile(ctx, files);
+  return files.length ? replaceFile(ctx, files) : Promise.resolve(false);
 }
 
 // ---------- Reading files ----------
@@ -112,6 +114,31 @@ export function fileChosen(input, ctx) {
 // mainFile is the VPN file among files, undefined without one.
 function mainFile(files, kind) { return FILES[kind].others ? files.find(isMain) : files[0]; }
 const isMain = (file) => /\.ovpn$/i.test(file.name);
+
+// sortFiles keeps the files that can be of use, and says why it refused one
+// (refused, "" when it did not). before: those chosen earlier. Beside a .ovpn
+// file any name is kept: that file may give its certificates and keys any name.
+export async function sortFiles(files, kind, before = []) {
+  const { others, accept } = FILES[kind], zips = await Promise.all(files.map(isZip));
+  const rest = files.filter((f, i) => !zips[i]), main = [...before, ...rest].some(isMain);
+  const known = ({ name }) => accept.split(",").some((end) => name.toLowerCase().endsWith(end));
+  const kept = others ? rest.filter((f) => main ? !/\.conf$/i.test(f.name) : known(f)) : rest;
+  const bad = rest.find((f) => !kept.includes(f));
+  return { files: kept, refused: zips.includes(true) ? "This is a ZIP file. Extract it, then choose the files inside."
+    : bad ? `${bad.name} can't be used here. Choose a .ovpn file, and its .crt, .cer, .pem or .key files if it has some.` : "" };
+}
+
+// isZip also knows a ZIP file with another name, by its first bytes. A file that
+// can't be read is not one: readFiles says it.
+async function isZip(file) {
+  if (/\.zip$/i.test(file.name)) return true;
+  try {
+    const [p, k, a, b] = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    return p === 0x50 && k === 0x4b && (a === 3 && b === 4 || a === 5 && b === 6); // the second: an empty one
+  } catch {
+    return false;
+  }
+}
 
 // wrongFiles is why these files can't be sent, "" when they can. complete: the
 // user has finished choosing.
@@ -195,6 +222,11 @@ export function createDialog(el, store, closed) {
       Object.assign(mine, { running: false, error: e.message });
       if (!el.open) el.showModal(); // a second Escape closes it whatever we say
       update();
+      // The button that acts may stay disabled: it would keep the focus waiting.
+      if (open === mine && el.querySelector('[data-key="dialog-ok"]').disabled) {
+        focusLater("dialog-cancel");
+        settle(el);
+      }
     }
   }
 

@@ -156,6 +156,7 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | signin.step2 | Step 2 of 2: sign in | nord-*, pia-*, surfshark-* | |
 | signin.step2file | Step 2 of 2: file | wg-*, proton-*, ipvanish-*, ovpn-*, express-*, ghost-* | M: "Step 2 of 2: sign in" (nobody signs in to a file) |
 | signin.title | Choose your VPN provider | provider | |
+| signin.other | Another provider? Use its WireGuard or OpenVPN file. | provider, under the title. Only when both tiles of a file are there and usable | New |
 | signin.proton | Proton VPN | tile, form title | "ProtonVPN": the name of the brand has two words |
 | signin.surfshark | Surfshark | tile, form title | |
 | signin.nord | NordVPN | tile, form title | |
@@ -200,6 +201,8 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | file.add | Add files | same, button | New |
 | file.chosen | Files chosen | same, while checking, and the name of the list for screen readers | New |
 | file.remove | Remove | beside each file of the list, "Remove {file name}" for screen readers | New |
+| file.count | {n} file chosen, {n} files chosen | every file zone, for screen readers only: said when a file is added or removed. "1 file chosen" | New |
+| file.none | No file chosen | same, once the last one is removed | New |
 | file.overmany | Drop the files to add them | a file above the zone of ovpn-*, express-*, ghost-* | New |
 | file.choose | Choose file | wg-empty, wg-error-empty | |
 | file.over | Drop the file to add it | wg-drag-over | |
@@ -208,13 +211,15 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | file.help.proton | Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS. | proton-* | New |
 | file.help.ipvanish | IPVanish gives you this file. It stays on your NAS. | ipvanish-*. No path until someone has read the page of IPVanish about it | New |
 | file.help.express | Where to find it: the setup page of ExpressVPN › Advanced setup › Manual configuration. Each file is for one location. It stays on your NAS. | express-* | New |
-| file.help.ghost | CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS. | ghost-*. No path until someone has read the page of CyberGhost about it | New |
+| file.help.ghost | CyberGhost gives you this file. If the download is a ZIP file, extract it first, then add all its files together. They stay on your NAS. | ghost-*. No path until someone has read the page of CyberGhost about it | New |
 | file.help.ovpn | Your VPN provider gives you this file. If other files came with it, add them all together. They stay on your NAS. | ovpn-* | New |
 | file.submit | Use this file | wg-*, ovpn-*, express-*, ghost-* | S: "Connect" |
 | file.empty | Choose a WireGuard file. | wg-error-empty | |
 | file.emptyovpn | Choose an OpenVPN file. | ovpn-*, express-*, ghost-*, no file | New |
 | file.several | You dropped several files. Drop only one. | several files dropped at once: nothing is read, a file already chosen is removed | New |
+| file.zip | This is a ZIP file. Extract it, then choose the files inside. | every file zone, and replace-file. Known by its name or its first bytes. It is not added, the other files are | New |
 | file.missingovpn | Choose the .ovpn file too. | other files are chosen, without a .ovpn file | New |
+| file.unexpected | {file name} can't be used here. Choose a .ovpn file, and its .crt, .cer, .pem or .key files if it has some. | ovpn-*, express-*, ghost-*, and replace-file: a .conf file, or another kind of file while no .ovpn file is chosen. It is not added | New |
 | file.manyovpn | Choose only one .ovpn file. | two .ovpn files are in the list | New |
 | file.manyothers | Choose 4 files at most with the .ovpn file. | ovpn-*, express-*, ghost-* | New |
 | file.otherlarge | {file name} is too large. A certificate or key file has 64 KB at most. | same | New |
@@ -228,7 +233,7 @@ Proton VPN and IPVanish use the form of the WireGuard file, with their name, the
 
 ExpressVPN, CyberGhost and "OpenVPN file" use one form: the file, then a username and a password. Both are needed for the two brands. For "OpenVPN file" they are optional, but one without the other is an error (`login.username.empty`, `login.password.empty`). A missing file is said first. App VPN only reads the file then: a wrong username or password shows later, in the banner.
 
-Their zone takes several files: one .ovpn file, and at most 4 certificate or key files that it names. The list has only their names. A file with the name of one in the list takes its place. When the server says that a file is missing, its sentence is under the zone and the list stays, so that the missing one can be added. No archive is read.
+Their zone takes several files: one .ovpn file, and at most 4 certificate or key files that it names. The list has only their names. A file with the name of one in the list takes its place. When the server says that a file is missing, its sentence is under the zone and the list stays, so that the missing one can be added. No archive is read: a ZIP file gets its own sentence. Beside a .ovpn file, a file of any other kind than .conf is accepted: the .ovpn file may give any name to its certificates and keys.
 
 Removed: `signin.nord.help` ("Sign in with an access token from your Nord Account.") and `signin.wg.help` ("Works with any provider that gives you a WireGuard .conf file."), the sentences under the names of the tiles, "Paste your access token" as a placeholder, the state `provider-view-only`.
 
@@ -522,7 +527,8 @@ Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the
 | dlg.file.titlehidden | Replace your WireGuard file? | old name unknown | New |
 | dlg.file.text | The VPN reconnects with {new file} and the old file is deleted from the NAS. Your choice of apps stays the same. | replace-file | M: "... Your apps stay the same. They may lose internet access for a few seconds." |
 | dlg.file.others | Files that come with it: {file name}, {file name} | replace-file, OpenVPN file with other files | New |
-| dlg.file.wrong | Nothing has changed. Choose the .ovpn file again, with the files that came with it. | replace-file, OpenVPN: the files can't be used. With the error (file.missingovpn, file.manyovpn, file.manyothers, file.otherlarge or the one of section 4), and "Replace file" disabled | New |
+| dlg.file.wrong | Nothing has changed. Choose the .ovpn file again, with the files that came with it. | replace-file, OpenVPN: the files can't be used. With the error (file.zip, file.unexpected, file.missingovpn, file.manyovpn, file.manyothers, file.otherlarge or the one of section 4), and "Replace file" disabled | New |
+| dlg.file.wrongconf | Nothing has changed. | same, WireGuard file. The error is file.zip or the one of section 4 | New |
 | dlg.file.login | Your username and password stay the same. If you got new ones with this file, update them in Settings. | replace-file, OpenVPN file with a username | New |
 | dlg.file.needed | The sentence of `login_needed`, then: Add them with Update password in Settings, then replace the file. | replace-file, the new file needs a login and none is saved | New |
 | dlg.file.on | Your apps have no internet access until the VPN is connected. | kill switch on | same |

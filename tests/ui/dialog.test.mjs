@@ -99,7 +99,7 @@ test("replaceFile reads the file only once confirmed", async () => {
   ctx.state = { ...ctx.state, provider: "openvpn" }; // the provider in use, whatever it is
   await run();
   assert.equal(sent[1][1].provider, "openvpn");
-  replaceFile(ctx, [new File(["x".repeat(32769)], "big.conf")]);
+  await replaceFile(ctx, [new File(["x".repeat(32769)], "big.conf")]);
   await assert.rejects(run, /^Error: This file is too large for a WireGuard file\. Choose another one\.$/);
 });
 

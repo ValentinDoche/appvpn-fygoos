@@ -115,7 +115,9 @@ svg { flex-shrink: 0; }
 .switch[aria-checked="true"]::after { left: 23px; background: var(--on-accent); }
 .switch:disabled { opacity: 0.55; cursor: default; }
 .switch[aria-checked="true"]:disabled { opacity: 0.7; }
-.field { display: flex; flex-direction: column; gap: var(--g-s); }
+.field { position: relative; display: flex; flex-direction: column; gap: var(--g-s); }
+/* A region with nothing to say: no gap for it. */
+.field > div:empty { display: none; }
 .field label { font-weight: 600; }
 .input { height: 40px; padding: 0 12px; border: 1px solid var(--control); border-radius: var(--r-s); background: var(--bg); color: var(--text); width: 100%; min-width: 0; }
 .input::placeholder, .search input::placeholder { color: var(--muted); opacity: 1; }
@@ -254,7 +256,9 @@ th.group { height: 36px; background: var(--bg); font-size: var(--f-s); font-weig
 .center { flex-grow: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 40px 56px; }
 /* margin auto, not only the centring of .center: a list taller than the window scrolls from its top. */
 .providers { width: 100%; max-width: 760px; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 24px; }
-.providers h1 { font-size: var(--f-2xl); text-align: center; }
+.providers .title { text-align: center; }
+.providers h1 { font-size: var(--f-2xl); }
+.providers .title p { margin-top: 4px; text-wrap: balance; }
 /* Square tiles of 140: five in a row from 828, two at 400, six in two rows of three, seven and eight in two rows of four at most. They wrap, they never grow with the window.
    min-height, not height: a name on three lines or a larger text makes its row taller, it is never cut. */
 .choices { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--g-m); }
@@ -271,12 +275,14 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 /* Not a control. No opacity: --muted keeps its contrast. */
 .choice.soon { border-color: var(--line); background: transparent; color: var(--muted); }
 .choice.soon .mark { filter: grayscale(1); }
+/* Its white plate would be the brightest thing of the page. */
+:root.dark .choice.soon :is(.mark, .mono) { filter: grayscale(1) brightness(0.6); }
 .choice .when { margin-top: auto; font-size: var(--f-xs); line-height: 16px; }
 /* margin auto, as .providers: a form taller than the window scrolls from its top. */
 .signin { width: 520px; max-width: 100%; margin: auto; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
 /* A file with a username and a password: tighter, so that it fits in the normal window. */
-.center:has(.drop):has([type="password"]) { padding-top: 12px; padding-bottom: 12px; }
-.signin:has(.drop):has([type="password"]) { gap: var(--g-m); }
+.center:has(.drop):has([type="password"]) { padding-top: 6px; padding-bottom: 6px; }
+.signin:has(.drop):has([type="password"]) { gap: var(--g-m); padding-top: 12px; padding-bottom: 12px; }
 .signin .head { display: flex; align-items: center; gap: var(--g-m); }
 .square { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--control); border-radius: var(--r-s); background: var(--card); }
 .square:hover { border-color: var(--muted); }
@@ -289,9 +295,11 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .field > .drop.chosen { height: 64px; flex-direction: row; justify-content: flex-start; padding: 0 12px 0 16px; border: 1px solid var(--control); }
 .drop.chosen b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The files chosen with a .ovpn file, under a zone that takes more. */
-.field > .drop.more { height: 52px; }
-.files { margin: 0; padding: 0; list-style: none; }
-.files li { display: flex; align-items: center; gap: var(--g-s); min-height: 28px; }
+.field > .drop.more { height: 44px; padding-right: 4px; }
+.signin:has([type="password"]) .drop:not(.more) { height: 84px; }
+/* Two columns where names have the room, one in a narrow window. */
+.files { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); column-gap: var(--g-l); }
+.files li { min-width: 0; display: flex; align-items: center; gap: var(--g-s); min-height: 24px; }
 .files svg { flex-shrink: 0; color: var(--muted); }
 .files span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field > .drop:not(.over):has([aria-invalid="true"]) { border-color: var(--bad); }

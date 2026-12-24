@@ -189,14 +189,14 @@ test("Replace file asks first, then sends the file", async () => {
   let dialog;
   const ctx = { state, confirm(content, run) { dialog = { content: content(state), run }; }, async send(...args) { sent.push(args); } };
   const input = { files: [{ name: "office-nl.conf", size: 20, text: async () => "[Interface]" }], value: "x" };
-  location.on.change["replace-file"](input, ctx);
+  await location.on.change["replace-file"](input, ctx);
   assert.equal(input.value, "");
   assert.match(dialog.content.body, /office-nl\.conf/);
   assert.deepEqual(sent, []);
   await dialog.run();
   assert.deepEqual(sent, [["signin", { provider: "wireguard", conf: "[Interface]", confName: "office-nl.conf" }]]);
   dialog = null;
-  location.on.change["replace-file"]({ files: [], value: "" }, ctx); // the file window was cancelled
+  await location.on.change["replace-file"]({ files: [], value: "" }, ctx); // the file window was cancelled
   assert.equal(dialog, null);
 });
 

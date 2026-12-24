@@ -109,7 +109,7 @@ const FILE_HELP = {
   protonvpn: "Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS.",
   ipvanish: "IPVanish gives you this file. It stays on your NAS.",
   expressvpn: "Where to find it: the setup page of ExpressVPN › Advanced setup › Manual configuration. Each file is for one location. It stays on your NAS.",
-  cyberghost: "CyberGhost gives you this file. If its download has several files, add them all together. They stay on your NAS.",
+  cyberghost: "CyberGhost gives you this file. If the download is a ZIP file, extract it first, then add all its files together. They stay on your NAS.",
   openvpn: "Your VPN provider gives you this file. If other files came with it, add them all together. They stay on your NAS."
 };
 export function fileHelp(id) { return own(FILE_HELP, id, "Your VPN provider gives you this file. It stays on your NAS."); }
@@ -136,6 +136,9 @@ export function readSecret(kind, typed) {
   const value = typed.trim();
   return value ? { body: { [kind]: value } } : { error: SECRETS[kind].empty };
 }
+
+// FILE_ERRORS are the codes about the file itself: only another file helps.
+export const FILE_ERRORS = ["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
 
 // badSecret: the error is about what the user signed in with, or typed.
 export function badSecret(code) { return code === "bad_credentials" || code === "invalid_key"; }
@@ -337,7 +340,7 @@ function whyDown(state, ui) {
   if (code === "no_server" && state.country) {
     return { text: where ? `No server is available in ${where}. Choose another location.` : error, action: bannerLink("location", "Change location") };
   }
-  if (["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"].includes(code)) {
+  if (FILE_ERRORS.includes(code)) {
     return { text: error, action: bannerLink("settings", "Replace file") };
   }
   return { text: error || "", usual: !error || code === "no_handshake" && !isFile(state), action: bannerButton("reconnect", "Reconnect", ui) };

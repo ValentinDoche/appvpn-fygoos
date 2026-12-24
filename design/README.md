@@ -55,7 +55,7 @@ Everything comes from the tokens at the top of `base.css`. No colour, radius, ga
 - Icon strokes follow the size: 12 is 2.6, 16 and 18 are 2, 20 is 1.8, 22 is 2.2, 24 is 1.8, 26 is 2, 32 is 1.6. The warning triangle has one drawing: 12 in a chip, 16 in a field error or a row, 18 in a notice, 20 in a verdict, 22 in the banner.
 - Provider logos have two sizes: 40 in a tile, 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colours of their brands, on a white plate (`--plate`) in dark, and are hidden from screen readers. The CyberGhost logo is its own trademarked logo, redrawn from an image supplied by the owner, without any license claim; the others are from Simple Icons. Letters, when there is no logo, have the same sizes, on a neutral plate.
 - Under the pointer, the edge of a button or an option becomes `--muted`. The two large zones of the sign-in, the provider tile and the file zone, take `--accent`.
-- "Soon" is not a disabled control: `--muted` text and a `--line` edge, no opacity. A real disabled control keeps its colours, with an opacity.
+- "Soon" is not a disabled control: `--muted` text and a `--line` edge, no opacity. Its logo is grey, and in dark its white plate is dimmed. A real disabled control keeps its colours, with an opacity.
 - One icon per meaning: lock is "blocked", in the leak card too (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row. A verdict about an old test, or no test, has no icon.
 - The edge of a button, input, option or usable provider tile is `--control`. `--line` is only for the edges of cards and "Soon" tiles, and the lines between rows, which carry no information.
 - The button of a banner is always the main style, "Reconnect" too. On the red banner it is white.
@@ -87,8 +87,8 @@ Everything not listed here follows the canvas. Where the canvas and `app.css` ha
 | Apps | Kill switch and IPv6 switches | Moved to Settings | They apply to all apps |
 | Apps | Intro sentence | Removed | Already absent from the shipped app. The full list needs the space |
 | Apps | No Docker group | Docker group, no switch | Docker apps are not supported yet |
-| Sign in | 9 provider tiles, 3x3, with letters | 6 square tiles in two rows, with a logo and no help | The other 3 need OpenVPN, which App VPN does not have yet |
-| Sign in | Protocol selector | Removed | Only WireGuard exists |
+| Sign in | 9 provider tiles, 3x3, with letters | 9 square tiles, 5 and 4, with a logo and no help, and one sentence under the title | Two rows fit in the window. The sentence says that a file works with any other provider |
+| Sign in | Protocol selector | Removed | The provider decides: OpenVPN for ExpressVPN, CyberGhost and an OpenVPN file, WireGuard for the others |
 | Sign in | "Connect" | "Sign in", "Use this file" | Says what the button does |
 | Settings, Dialogs | Not in the canvas | Built with its card, label, button, switch and setting row | New in 0.4.0 |
 
