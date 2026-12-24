@@ -2,14 +2,14 @@
 // its events to it. How to write a page: parts.js.
 import { createStore } from "./core.js";
 import { createDialog } from "./dialog.js";
-import { PAGES, frameHTML, mainHTML, pageID } from "./frame.js";
+import { PAGES, frameHTML, mainHTML, pageID, visit } from "./frame.js";
 import { patch, settle, speak, tick } from "./render.js";
 import { followTheme } from "./theme.js";
 
 const app = document.getElementById("app");
 const store = createStore({ fetch: (...args) => fetch(...args), changed: draw });
 const dialog = createDialog(document.getElementById("dialog"), store, store.show);
-let page = null; // shown now
+let page = null, visited = null; // shown now
 
 const ctx = {
   get state() { return store.state; },
@@ -22,10 +22,11 @@ for (const id of Object.keys(PAGES)) store.ui[id] = PAGES[id].init();
 
 // draw makes all the HTML first: when that fails, the window is not half new.
 function draw() {
-  const id = pageID(store.state, location.hash), opens = id !== page;
+  const id = pageID(store.state, location.hash), now = visit(store.state, id), opens = now !== visited;
   if (opens) store.ui.error = store.ui.errorCode = "";
   const frame = frameHTML(store.state, store.ui, id), html = mainHTML(store.state, store.ui, id);
   page = id;
+  visited = now;
   patch(app, frame);
   const main = document.getElementById("main");
   patch(main, html);

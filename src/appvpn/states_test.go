@@ -5,8 +5,10 @@ package appvpn
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -32,6 +34,17 @@ func TestTheSampleStatesHaveTheShapeOfTheAPI(t *testing.T) {
 			again, err := json.MarshalIndent(v, "", "  ")
 			if err != nil || string(again)+"\n" != string(data) {
 				t.Errorf("the API would send (err %v):\n%s", err, again)
+			}
+
+			var name string
+			var choices []ProviderChoice
+			if v.SignedIn {
+				name = findProvider(v.Provider).name
+			} else {
+				choices = providerChoices(newProviders(http.DefaultClient))
+			}
+			if v.ProviderName != name || !slices.Equal(v.Providers, choices) {
+				t.Errorf("provider %q, choices %+v, the code says %q and %+v", v.ProviderName, v.Providers, name, choices)
 			}
 
 			f := protectionFacts{state: v.Status.State, killSwitch: v.KillSwitch, rules: !v.RulesFailed,

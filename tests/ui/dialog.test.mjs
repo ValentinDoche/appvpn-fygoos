@@ -17,6 +17,12 @@ test("sign-out counts every chosen app, stopped or to choose again", () => {
   assert.equal(show(signOutDialog(withApps("connected"))), "Sign out of NordVPN? Your token is deleted from the NAS. [Sign out]");
 });
 
+test("sign-out names the provider in use, escaped", () => {
+  const dialog = signOutDialog({ ...readState("connected"), provider: "surfshark", providerName: "Surf<b>shark" });
+  assert.equal(dialog.title, "Sign out of Surf<b>shark?");
+  assert.match(dialogHTML(dialog), /Sign out of Surf&lt;b&gt;shark\?/);
+});
+
 test("sign-out-file", () => {
   assert.equal(show(signOutDialog(readState("wireguard"))),
     "Remove your WireGuard file? You are signed out, the file is deleted from the NAS and 3 apps will use your home connection. [Sign out]");
@@ -60,12 +66,15 @@ test("replace-file", () => {
 
 test("replaceFile reads the file only once confirmed", async () => {
   let run, content;
-  const sent = [], ctx = { confirm: (c, r) => { [content, run] = [c, r]; return Promise.resolve(true); }, send: async (...a) => { sent.push(a); } };
+  const sent = [], ctx = { state: readState("wireguard"), confirm: (c, r) => { [content, run] = [c, r]; return Promise.resolve(true); }, send: async (...a) => { sent.push(a); } };
   await replaceFile(ctx, new File(["[Interface]"], "new.conf"));
   assert.match(content(readState("wireguard")).body, /new\.conf/);
   assert.deepEqual(sent, []);
   await run();
   assert.deepEqual(sent, [["signin", { provider: "wireguard", conf: "[Interface]", confName: "new.conf" }]]);
+  ctx.state = { ...ctx.state, provider: "openvpn" }; // the provider in use, whatever it is
+  await run();
+  assert.equal(sent[1][1].provider, "openvpn");
   replaceFile(ctx, new File(["x".repeat(32769)], "big.conf"));
   await assert.rejects(run, /^Error: This file is too large for a WireGuard file\. Choose another one\.$/);
 });

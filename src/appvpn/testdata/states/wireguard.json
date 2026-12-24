@@ -8,6 +8,7 @@
   "protection": "protected",
   "last": {},
   "provider": "wireguard",
+  "providerName": "WireGuard file",
   "status": {
     "state": "connected",
     "reconnecting": false,

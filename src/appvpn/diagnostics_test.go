@@ -162,6 +162,53 @@ func TestOnlyTheServersOfNordVPNAreShown(t *testing.T) {
 	}
 }
 
+func TestTheServerOfAFileThatIsNowRefusedIsHidden(t *testing.T) {
+	cfg := canaryConfig()
+	cfg.Conf += "[Peer]\n"
+	if got := scrubbed(cfg, "", "", "at "+canaryHost); got != "at <vpn-server>" {
+		t.Errorf("got %s", got)
+	}
+}
+
+// brokenTexts are not valid UTF-8, or look like a regular expression.
+var brokenTexts = []string{"\xff", "\xff\xfe.example", "vpn\xc3.example", "\xed\xa0\x80h", "a\x00b", "(", "+*", `\`, `\Q\E`, "a{1001}", "(?", "\ufffd"}
+
+func TestTextThatIsNotUTF8IsHiddenToo(t *testing.T) {
+	for _, bad := range brokenTexts {
+		fromFile, fromTunnel, token := defaultConfig(), canaryTunnel(), defaultConfig()
+		fromFile.Conf = "[Interface]\n[Peer]\nEndpoint=" + bad + ":1\n"
+		fromTunnel.Server = bad
+		token.Token = bad
+		for name, s := range map[string]*scrubber{
+			"file":   newScrubber(fromFile, TunnelConfig{}, "", "", nil),
+			"tunnel": newScrubber(defaultConfig(), fromTunnel, "", "", nil),
+			"token":  newScrubber(token, TunnelConfig{}, "", "", nil),
+			"log":    newScrubber(defaultConfig(), TunnelConfig{}, "", "", []string{"no answer from " + bad + " after the repair"}),
+		} {
+			want := "at <vpn-server> now"
+			if name == "token" {
+				want = "at <secret> now"
+			}
+			if got := s.scrub("at " + bad + " now"); got != want {
+				t.Errorf("%s, %q: %q", name, bad, got)
+			}
+		}
+	}
+}
+
+func FuzzNewScrubber(f *testing.F) {
+	for _, bad := range brokenTexts {
+		f.Add(bad, bad, "connected to "+bad+" ("+bad+")")
+	}
+	f.Add(canaryToken, canaryHost+":51820", canaryLog())
+	f.Fuzz(func(t *testing.T, token, endpoint, line string) {
+		cfg, tunnel := defaultConfig(), canaryTunnel()
+		cfg.Token, tunnel.Server = token, endpoint
+		cfg.Conf = "[Interface]\nPrivateKey=" + token + "\n[Peer]\nEndpoint=" + endpoint
+		newScrubber(cfg, tunnel, endpoint, token, strings.Split(line, "\n")).scrub(line)
+	})
+}
+
 func TestTheDiagnosticsShowTheAgeOfTheLastHandshake(t *testing.T) {
 	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 	for want, at := range map[string]time.Time{
@@ -238,4 +285,16 @@ func TestTheServerOfAFileIsHiddenEvenWhenItIsAlsoItsDNS(t *testing.T) {
 			t.Errorf("%s: %s", name, got)
 		}
 	}
+}
+
+// A new field of Credentials is hidden by secrets, or listed here with the reason.
+func TestEveryCredentialIsHiddenInTheDiagnostics(t *testing.T) {
+	notSecret := map[string]string{"ConfName": "only a name, never written to the log"}
+	eachCredential(t, func(name string) {
+		cfg, canary := defaultConfig(), "canary of "+name
+		credentialField(&cfg.Credentials, name).SetString(canary)
+		if got := scrubbed(cfg, "", "", "log: "+canary); notSecret[name] == "" && got != "log: <secret>" {
+			t.Errorf("%s is shown: add it to Credentials.secrets: %s", name, got)
+		}
+	})
 }

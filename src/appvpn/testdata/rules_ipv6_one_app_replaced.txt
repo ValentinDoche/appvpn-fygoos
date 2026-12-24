@@ -1,2 +1,16 @@
-ip -6 rule add priority 5100 uidrange 1002-1002 lookup 5182
-ip -6 rule del priority 5100 uidrange 1001-1001 lookup 5182
+ip -6 rule add priority 5100 to fe80::/10 uidrange 1002-1002 lookup 5182 goto 5102
+ip -6 rule add priority 5100 to fc00::/7 uidrange 1002-1002 lookup 5182 goto 5102
+ip -6 rule add priority 5100 to 2001:db8:1::/64 uidrange 1002-1002 lookup 5182 goto 5102
+ip -6 rule add priority 5099 uidrange 1002-1002 ipproto udp dport 53 lookup 5182 unreachable
+ip -6 rule add priority 5099 uidrange 1002-1002 ipproto udp dport 853 lookup 5182 unreachable
+ip -6 rule add priority 5099 uidrange 1002-1002 ipproto tcp dport 53 lookup 5182 unreachable
+ip -6 rule add priority 5099 uidrange 1002-1002 ipproto tcp dport 853 lookup 5182 unreachable
+ip -6 rule add priority 5101 uidrange 1002-1002 lookup 5182 unreachable
+ip -6 rule del priority 5099 uidrange 1001-1001 ipproto udp dport 53 lookup 5182 unreachable
+ip -6 rule del priority 5099 uidrange 1001-1001 ipproto udp dport 853 lookup 5182 unreachable
+ip -6 rule del priority 5099 uidrange 1001-1001 ipproto tcp dport 53 lookup 5182 unreachable
+ip -6 rule del priority 5099 uidrange 1001-1001 ipproto tcp dport 853 lookup 5182 unreachable
+ip -6 rule del priority 5100 to fe80::/10 uidrange 1001-1001 lookup 5182 goto 5102
+ip -6 rule del priority 5100 to fc00::/7 uidrange 1001-1001 lookup 5182 goto 5102
+ip -6 rule del priority 5100 to 2001:db8:1::/64 uidrange 1001-1001 lookup 5182 goto 5102
+ip -6 rule del priority 5101 uidrange 1001-1001 lookup 5182 unreachable

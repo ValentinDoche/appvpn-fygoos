@@ -162,7 +162,7 @@ func readLogLines(path string) ([]string, error) {
 // scrubber replaces what must not leave the NAS by placeholders. The same
 // address always gets the same one, so the text can still be followed.
 type scrubber struct {
-	secrets []*regexp.Regexp // of the current settings
+	secrets []string         // of the current settings
 	hosts   []*regexp.Regexp // servers of the user's WireGuard files
 	homeIP  netip.Addr
 	public  map[netip.Addr]bool // of the VPN provider: kept
@@ -187,8 +187,8 @@ var (
 	ipv4PortPattern = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3}){3}:\d+:$`)
 
 	// Our log messages that name a server: "connected to H (IP:port)", "no
-	// handshake from H for", "endpoint H: error" (a host, quoted with its port
-	// or not), and those of a repair.
+	// handshake from H for", those of a repair, and "endpoint H: error" (a
+	// host, quoted with its port or not) of the versions up to 0.4.0.
 	connectedPattern = regexp.MustCompile(`connected to (\S+) \((\S+)\)`)
 	serverPatterns   = []*regexp.Regexp{
 		regexp.MustCompile(`(?:connected to|no handshake from|no answer from|repaired, waiting for) (\S+)`),
@@ -205,7 +205,9 @@ const nordDomain = ".nordvpn.com"
 // homeIP the NAS's public address, "" when not known.
 func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines []string) *scrubber {
 	s := &scrubber{public: map[netip.Addr]bool{}, labels: map[string]string{}, count: map[string]int{}}
-	s.addSecret(cfg.Token)
+	for _, secret := range cfg.secrets() {
+		s.addSecret(secret)
+	}
 	keep := func(text string, ok bool) {
 		if a, err := netip.ParseAddr(text); err == nil {
 			s.public[a.Unmap()] = ok
@@ -251,9 +253,16 @@ func (s *scrubber) addKeys(tc TunnelConfig) {
 	}
 }
 
+// literalPattern matches this text. A pattern must be valid UTF-8,
+// the text of a file or of the log may not be: each wrong byte is replaced by
+// U+FFFD, which matches any wrong byte.
+func literalPattern(flags, text string) *regexp.Regexp {
+	return regexp.MustCompile(flags + regexp.QuoteMeta(string([]rune(text))))
+}
+
 func (s *scrubber) addSecret(text string) {
 	if text != "" {
-		s.secrets = append(s.secrets, regexp.MustCompile(regexp.QuoteMeta(text)))
+		s.secrets = append(s.secrets, text)
 	}
 }
 
@@ -265,14 +274,14 @@ func (s *scrubber) addHost(endpoint string) string {
 		host = h
 	}
 	if _, err := netip.ParseAddr(host); err != nil && host != "" {
-		s.hosts = append(s.hosts, regexp.MustCompile(`(?i)`+regexp.QuoteMeta(host)))
+		s.hosts = append(s.hosts, literalPattern(`(?i)`, host))
 	}
 	return host
 }
 
 func (s *scrubber) scrub(text string) string {
-	for _, re := range s.secrets {
-		text = re.ReplaceAllLiteralString(text, "<secret>")
+	for _, secret := range s.secrets {
+		text = strings.ReplaceAll(text, secret, "<secret>")
 	}
 	text = keyPattern.ReplaceAllLiteralString(text, "<key>")
 	text = tokenPattern.ReplaceAllLiteralString(text, "<secret>")

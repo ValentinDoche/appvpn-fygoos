@@ -28,7 +28,7 @@ protection() {
   reaches_home "$APP_UID" || route=yes
   echo "chains=$(chain_count) rules=$(rule_count) firewall=$fw routing=$route"
 }
-BLOCKED="chains=9 rules=4 firewall=yes routing=yes" OPEN="chains=0 rules=0 firewall=no routing=no"
+BLOCKED="chains=10 rules=12 firewall=yes routing=yes" OPEN="chains=0 rules=0 firewall=no routing=no"
 script() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
 settings() { # kill switch
   printf '{"version":1,"provider":"nordvpn","token":"test","apps":["mine"],"appUids":{"mine":%s},"killSwitch":%s,"blockIPv6":true}' "$APP_UID" "$1" > "$TRIM_PKGVAR/config.json"

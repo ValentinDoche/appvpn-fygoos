@@ -108,13 +108,17 @@ jobs:
       - name: Integration test
         run: bash tests/integration.sh "$TEST_FPK"
 
+  network:
+    needs: test
+    uses: ./.github/workflows/network-test.yml
+
   # Install, upgrade and open it on a real FygoOS, in a throwaway VM.
   test-fygoos:
     needs: test
     uses: ValentinDoche/ci-fygoos/.github/workflows/fygoos-test.yml@d91c8a0674a25df4daa9d42d2a52786f6cef63c2 # main, 2026-12-23
 
   release:
-    needs: [test, test-arm64, test-fygoos]
+    needs: [test, test-arm64, network, test-fygoos]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -208,7 +212,7 @@ jobs:
             --body "Open the pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASE...$branch?expand=1"
 
   failed:
-    needs: [test, test-arm64, test-fygoos, release, screenshots]
+    needs: [test, test-arm64, network, test-fygoos, release, screenshots]
     if: failure()
     runs-on: ubuntu-latest
     permissions:

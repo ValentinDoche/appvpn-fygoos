@@ -6,26 +6,37 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
 // applyRules sets the firewall, then the routing. The firewall first: it
 // blocks what the routing does not send to the tunnel.
 func applyRules(fr firewallRules) error {
-	if !hasIPv6() {
-		return errors.Join(applyFirewall(fr), applyRouting(fr.uids, fr.killSwitch))
-	}
-	var err error
-	fr.prefixes6, err = localPrefixes6()
-	return errors.Join(err, applyFirewall(fr), applyRouting(fr.uids, fr.killSwitch),
-		applyRouting6(fr.uids, fr.killSwitch, fr.prefixes6))
+	source, err := tunnelSource()
+	return applyRulesFor(fr, source, err)
 }
 
-// removeRules deletes all that applyRules sets.
+// applyRulesFor is applyRules once the tunnel's address was read. On a failure
+// (err), what guards it stays as it is: the tunnel may be up.
+func applyRulesFor(fr firewallRules, source netip.Addr, err error) error {
+	fr.source, fr.keepSource = source, err != nil
+	var err6 error
+	if !hasIPv6() {
+		return errors.Join(err, applyFirewall(fr), applyRouting(fr))
+	}
+	fr.prefixes6, err6 = localPrefixes6()
+	return errors.Join(err, err6, applyFirewall(fr), applyRouting(fr), applyRouting6(fr))
+}
+
+// removeRules deletes all that applyRules sets, and the tunnel first: without
+// the rules, what bears its address would leave by the home connection.
 func removeRules() error {
+	tunnelDown()
 	err := errors.Join(removeFirewall(), removeRouting())
 	if hasIPv6() {
 		err = errors.Join(err, removeRouting6())
@@ -39,29 +50,30 @@ func removeRules() error {
 func applyFirewall(fr firewallRules) error {
 	fr.tunnel, fr.encryptedMark = tunnelIf, encryptedMarkStr
 	var b batch
-	if err := loadRules("iptables", fr); err != nil {
+	chains4 := chainsOf("iptables")
+	if fr.keepSource {
+		chains4 = slices.DeleteFunc(chains4, func(c firewallChain) bool { return c == sourceChain })
+	}
+	if err := loadRules(chains4, fr); err != nil {
 		b.add(err)
 	} else {
 		b.add(allowLoopbackDNS())
 	}
 	if hasIPv6() {
-		b.add(loadRules("ip6tables", fr))
+		b.add(loadRules(chainsOf("ip6tables"), fr))
 	}
 	return b.err()
 }
 
-// loadRules fills our chains, then makes sure that each is called once from
-// its parent chain. The jumps are never removed by an update. When a table
-// fails, the ones before it are loaded: their jumps are still needed, the kill
-// switch (filter table) first.
-func loadRules(cmd string, fr firewallRules) error {
+// loadRules fills the given chains, all of the same command, then makes sure
+// that each is called once from its parent chain. The jumps are never removed
+// by an update. When a table fails, the ones before it are loaded: their jumps
+// are still needed, the kill switch (filter table) first.
+func loadRules(chains []firewallChain, fr firewallRules) error {
 	var b batch
-	_, err := output(fr.ruleset(cmd), cmd+"-restore", "--noflush")
+	_, err := output(fr.ruleset(chains), chains[0].cmd+"-restore", "--noflush")
 	b.add(err)
 	for _, c := range chains {
-		if c.cmd != cmd {
-			continue
-		}
 		found, err := exists(c.cmd, "-t", c.table, "-C", c.parent, "-j", c.name)
 		b.add(err)
 		if err == nil && !found {
@@ -69,6 +81,75 @@ func loadRules(cmd string, fr firewallRules) error {
 		}
 	}
 	return b.err()
+}
+
+// guardSource makes the packets that bear the tunnel's address leave by the
+// tunnel or not at all. It comes before the interface gets the address.
+func guardSource(addr netip.Addr) error {
+	addr, err := ownSource(addr)
+	if err != nil {
+		return err
+	}
+	return errors.Join(loadRules([]firewallChain{sourceChain}, firewallRules{tunnel: tunnelIf, source: addr}), updateSourceRule(addr))
+}
+
+// unguardSource follows the removal of the interface: the kernel sends nothing
+// from an address that it does not have, and the address may be the one of a
+// container. As long as the interface is there, nothing changes.
+func unguardSource() {
+	if st, err := readLink(); err != nil || st.exists {
+		return
+	}
+	remove("iptables", "-t", sourceChain.table, "-F", sourceChain.name)
+	updateSourceRule(netip.Addr{})
+}
+
+// tunnelSource returns the address to guard, invalid when there is no tunnel.
+func tunnelSource() (netip.Addr, error) {
+	link, err := net.InterfaceByName(tunnelIf)
+	if err != nil {
+		if st, err := readLink(); err != nil || st.exists {
+			return netip.Addr{}, errors.Join(err, errors.New("cannot read the tunnel's address"))
+		}
+		return netip.Addr{}, nil
+	}
+	addrs, err := addresses(*link)
+	if err != nil || len(addrs) == 0 {
+		return netip.Addr{}, err
+	}
+	return ownSource(addrs[0])
+}
+
+// ownSource returns addr, or an invalid one when the NAS already has it on
+// another interface (a VPN file may give any address): the rules would send the
+// NAS's own traffic to the tunnel.
+func ownSource(addr netip.Addr) (netip.Addr, error) {
+	links, err := net.Interfaces()
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	for _, link := range links {
+		if link.Name == tunnelIf {
+			continue
+		}
+		// An interface that has just gone has no address left.
+		if addrs, _ := addresses(link); slices.Contains(addrs, addr) {
+			return netip.Addr{}, nil
+		}
+	}
+	return addr, nil
+}
+
+// addresses returns the IPv4 addresses of an interface.
+func addresses(link net.Interface) ([]netip.Addr, error) {
+	list, err := link.Addrs()
+	var res []netip.Addr
+	for _, a := range list {
+		if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() {
+			res = append(res, p.Addr())
+		}
+	}
+	return res, err
 }
 
 // allowLoopbackDNS lets the DNS that APPVPN_DNS takes from a loopback stub
@@ -146,7 +227,5 @@ func localPrefixes6() ([]string, error) {
 
 // Cleanup removes the tunnel, the routing rules and the firewall chains.
 func Cleanup() error {
-	err := removeRules()
-	tunnelDown()
-	return err
+	return removeRules()
 }

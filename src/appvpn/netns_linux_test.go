@@ -3,6 +3,7 @@ package appvpn
 import (
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -19,10 +20,12 @@ import (
 // These tests load the real rules in an empty network namespace, as root:
 //
 //	GOOS=linux go test -c -o appvpn.test ./appvpn
-//	APPVPN_NETNS=1 unshare -n ./appvpn.test -test.run Netns -test.v
+//	GOOS=linux go build -o appvpn .
+//	tests/network.sh <folder of both>
 //
-// Two more namespaces play the home network and the VPN provider. appvpn0 is
-// a veth here, except in the last test: a WireGuard server on the loopback.
+// which runs APPVPN_NETNS=1 unshare -n ./appvpn.test -test.run Netns -test.v
+// and refuses a skipped test. Two more namespaces play the home network and the
+// VPN provider. appvpn0 is a veth here, unless there is a WireGuard server.
 const (
 	appUID   = 21001
 	otherUID = 21002
@@ -33,38 +36,24 @@ func TestMain(m *testing.M) {
 	case "serve":
 		serveName(os.Args[1])
 	case "ask":
-		fmt.Print(ask(os.Args[1], os.Args[2]))
-	case "flood":
-		// Send for the given time; count the answers from home.
-		d, _ := time.ParseDuration(os.Args[2])
-		conn, err := net.ListenPacket("udp4", ":0")
-		if err != nil {
-			panic(err)
+		fmt.Print(ask(os.Args[1], os.Args[2], ""))
+	case "askfrom":
+		fmt.Print(ask(os.Args[1], os.Args[2], os.Args[3]))
+	case "count":
+		countPackets()
+	case "traffic":
+		tag, _ := strconv.Atoi(os.Args[1])
+		sendTraffic(tag)
+	case "close":
+		closeConnections(os.Args[1], os.Args[2], os.Args[3])
+	case "wgserver":
+		port, _ := strconv.ParseUint(os.Args[1], 10, 16)
+		private, _ := hex.DecodeString(os.Args[2])
+		client, _ := hex.DecodeString(os.Args[3])
+		if err := wireGuardDevice(uint16(port), private, client); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
 		}
-		counted := make(chan int)
-		go func() {
-			answers := 0
-			for buf := make([]byte, 16); ; {
-				n, _, err := conn.ReadFrom(buf)
-				var ne net.Error
-				if errors.As(err, &ne) && ne.Timeout() {
-					counted <- answers
-					return
-				}
-				if err == nil && string(buf[:n]) == "home" {
-					answers++
-				}
-			}
-		}()
-		dst, _ := net.ResolveUDPAddr("udp4", os.Args[1])
-		sent := 0
-		for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(200 * time.Microsecond) {
-			conn.WriteTo([]byte("x"), dst)
-			sent++
-		}
-		conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-		answers := <-counted
-		fmt.Print(sent > 100, answers)
 	default:
 		os.Exit(m.Run())
 	}
@@ -74,6 +63,7 @@ func TestMain(m *testing.M) {
 // address of the namespace. One socket per address: a UDP answer must come
 // from the address asked.
 func serveName(name string) {
+	go serveStream()
 	fmt.Println("ready")
 	for served := map[string]bool{}; ; time.Sleep(20 * time.Millisecond) {
 		addrs, _ := net.InterfaceAddrs()
@@ -116,9 +106,14 @@ func serveAddr(name, addr string) {
 	}()
 }
 
-// ask returns the name of the server reached, or "blocked".
-func ask(network, addr string) string {
-	conn, err := net.DialTimeout(network, addr, 700*time.Millisecond)
+// ask returns the name of the server reached, or "blocked". from: the address
+// of the socket, empty to let the kernel choose.
+func ask(network, addr, from string) string {
+	d := net.Dialer{Timeout: 700 * time.Millisecond}
+	if from != "" {
+		d.LocalAddr = &net.TCPAddr{IP: net.ParseIP(from)}
+	}
+	conn, err := d.Dial(network, addr)
 	if err != nil {
 		return "blocked"
 	}
@@ -150,17 +145,10 @@ func helper(mode string, prefix []string, uid int, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// flood sends packets as uid in the background; its result is "true 0" when
-// enough were sent and the home network answered none.
-func flood(uid int, addr, duration string) chan string {
-	cmd, done := helper("flood", nil, uid, addr, duration), make(chan string, 1)
-	go func() { out, _ := cmd.Output(); done <- string(out) }()
-	return done
-}
-
 type lab struct {
 	t        *testing.T
-	provider int // pid in the provider's namespace
+	home     int // pid in the home network's namespace
+	provider int // pid in the provider's
 }
 
 func (l lab) sh(command string) string {
@@ -225,10 +213,11 @@ func (l lab) expect(when string, uid int, network, addr, want string) {
 	}
 }
 
-// route6 checks whether the routing alone lets uid reach an IPv6 address.
+// route6 checks whether the routing alone lets uid reach an IPv6 address, which
+// may be followed by other options of "ip route get".
 func (l lab) route6(when string, uid int, addr string, want bool) {
 	l.t.Helper()
-	out, err := exec.Command("ip", "-6", "route", "get", addr, "uid", strconv.Itoa(uid)).CombinedOutput()
+	out, err := exec.Command("ip", append(strings.Fields("-6 route get "+addr), "uid", strconv.Itoa(uid))...).CombinedOutput()
 	if (err == nil) != want {
 		l.t.Errorf("%s: uid %d, route to %s: %v, %s", when, uid, addr, err, out)
 	}
@@ -248,16 +237,48 @@ func newLab(t *testing.T) lab {
 		}
 	}
 	l := lab{t: t}
-	l.sh("ip link set lo up")
-	home := l.namespace("home", "home0")
+	// IPv6 addresses are ready at once: one that comes later is not a change
+	// made by App VPN.
+	l.sh("echo 0 > /proc/sys/net/ipv6/conf/default/accept_dad; ip link set lo up")
+	l.home = l.namespace("home", "home0")
 	l.sh("ip addr add 192.168.1.2/24 dev home0")
-	l.sh(fmt.Sprintf("nsenter -t %d -n sh -ec 'ip addr add 192.168.1.1/24 dev peer0; ip addr add 1.1.1.1/32 dev lo; ip addr add 10.2.0.1/32 dev lo; ip addr add 103.86.96.100/32 dev lo'", home))
+	l.sh(fmt.Sprintf("nsenter -t %d -n sh -ec 'ip addr add 192.168.1.1/24 dev peer0; ip addr add 1.1.1.1/32 dev lo; ip addr add 10.2.0.1/32 dev lo; ip addr add 103.86.96.100/32 dev lo; ip addr add %s/32 dev lo; "+
+		"ip -6 addr add %s/64 dev peer0 nodad; ip -6 addr add %s/128 dev lo nodad'", l.home, vpnServer, router6, webIP6))
+	// As a real router, which does not answer for the addresses of the internet.
+	l.sh(fmt.Sprintf("nsenter -t %d -n sh -ec 'echo 1 > /proc/sys/net/ipv4/conf/all/arp_ignore'", l.home))
 	l.sh("ip route add default via 192.168.1.1")
 	l.sh("ip -6 addr add 2001:db8:1::2/64 dev home0 nodad; ip -6 route add default via 2001:db8:1::1")
 	l.provider = l.namespace("tunnel", "setup0")
 	l.sh("ip link del setup0")
-	t.Cleanup(func() { Cleanup(); l.sh("ip link del home0") })
+	t.Cleanup(func() { Cleanup(); l.sh("ip link del home0"); l.endClosedConnections() })
 	return l
+}
+
+// endClosedConnections waits until the kernel gives up the connections that
+// their process has closed. Without the network they would last minutes, and
+// send their last packets during the next test.
+func (l lab) endClosedConnections() {
+	l.t.Helper()
+	const retries = "/proc/sys/net/ipv4/tcp_orphan_retries"
+	l.sh("echo 1 > " + retries)
+	defer l.sh("echo 0 > " + retries) // the kernel's default
+	left := 0
+	for end := time.Now().Add(60 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		left = 0
+		for _, file := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
+			data, _ := os.ReadFile(file)
+			for _, line := range strings.Split(string(data), "\n") {
+				// The state (FIN_WAIT1, LAST_ACK or CLOSING), and no inode.
+				if f := strings.Fields(line); len(f) > 9 && f[9] == "0" && (f[3] == "04" || f[3] == "09" || f[3] == "0B") {
+					left++
+				}
+			}
+		}
+		if left == 0 {
+			return
+		}
+	}
+	l.t.Errorf("%d closed connections are still there", left)
 }
 
 func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
@@ -301,7 +322,7 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	}
 
 	const show = "iptables-save | grep APPVPN; ip6tables-save | grep APPVPN; ip rule; ip -6 rule; " +
-		"ip route show table 5180; ip route show table 5181; ip -6 route show table 5182"
+		"ip route show table 5180; ip route show table 5181"
 	before := stripCounters(l.sh(show))
 	l.apply(true, "10.2.0.1", appUID)
 	if after := stripCounters(l.sh(show)); after != before {
@@ -323,28 +344,20 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	blocked("tunnel gone, rules applied again")
 
 	// While the rules are replaced again and again, nothing gets out. The
-	// unreachable routes are removed to test the firewall alone.
-	removeBarrier(appsTable)
-	removeBarrier(dnsTable)
-	app, other := flood(appUID, "1.1.1.1:80", "8s"), flood(otherUID, "1.1.1.1:80", "8s")
-	applied := 0
-	for out := ""; out == ""; {
-		select {
-		case out = <-app:
-			if out != "true 0" {
-				t.Errorf("enough packets sent, answers from home: %s", out)
-			}
-		default:
+	// routing part is removed to test the firewall alone.
+	if err := errors.Join(removeRouting(), removeRouting6()); err != nil {
+		t.Fatal(err)
+	}
+	w, applied := l.watchLeaks(), 0
+	w.expectNone("rules replaced under load", w.during(func() {
+		for end := time.Now().Add(8 * time.Second); time.Now().Before(end); applied++ {
 			fr := firewallRules{uids: []int{appUID}, killSwitch: true, blockIPv6: true}
 			if err := applyFirewall(fr); err != nil {
 				t.Fatal(err)
 			}
-			applied++
 		}
-	}
-	if out := <-other; !strings.HasPrefix(out, "true ") || out == "true 0" {
-		t.Errorf("an app without the VPN gets no answer either: %s", out)
-	}
+	}))
+	w.stop()
 	t.Logf("rules replaced %d times under load", applied)
 	l.apply(true, "", appUID)
 
@@ -372,7 +385,7 @@ func TestNetnsAppsNeverLeaveByTheHomeConnection(t *testing.T) {
 	if err := Cleanup(); err != nil {
 		t.Error(err)
 	}
-	if left := l.sh("iptables-save; ip6tables-save; ip rule; ip -6 rule; ip route show table all; ip -6 route show table all"); strings.Contains(left, "APPVPN") || strings.Contains(left, "518") {
+	if left := stripCounters(l.sh("iptables-save; ip6tables-save; ip rule; ip -6 rule; ip route show table all; ip -6 route show table all")); strings.Contains(left, "APPVPN") || strings.Contains(left, "518") {
 		t.Errorf("left after the cleanup:\n%s", left)
 	}
 	if !strings.Contains(l.sh("ip rule"), "5099:\tfrom all fwmark 0x1/0xff lookup 100") {
@@ -430,55 +443,78 @@ func TestNetnsTheAppsStayBlockedUntilALostRouteIsPutBack(t *testing.T) {
 	routed("no tunnel, no kill switch", false)
 }
 
-// wireGuardServer starts a server on 127.0.0.1:port whose clients come out in
-// the provider's namespace, and returns the client's settings.
-func (l lab) wireGuardServer(port uint16) TunnelConfig {
+// wireGuardKeys are those of a server and its client.
+type wireGuardKeys struct{ server, serverPub, client, clientPub []byte }
+
+func (l lab) wireGuardKeys() wireGuardKeys {
 	l.t.Helper()
-	keys := func() (private, public []byte) {
+	pair := func() (private, public []byte) {
 		k, err := ecdh.X25519().GenerateKey(rand.Reader)
 		if err != nil {
 			l.t.Fatal(err)
 		}
 		return k.Bytes(), k.PublicKey().Bytes()
 	}
-	serverKey, serverPub := keys()
-	clientKey, clientPub := keys()
+	var k wireGuardKeys
+	k.server, k.serverPub = pair()
+	k.client, k.clientPub = pair()
+	return k
+}
 
-	const name = "wgserver"
-	if out, err := exec.Command("ip", "link", "add", name, "type", "wireguard").CombinedOutput(); err != nil {
-		l.t.Skipf("no WireGuard in this kernel: %s", out)
+const wgServerIf = "wgserver"
+
+// wireGuardServer starts a server on 127.0.0.1:port whose clients come out in
+// the provider's namespace, and returns the client's settings. A kernel without
+// WireGuard is a failure: the most important tests would not run.
+func (l lab) wireGuardServer(port uint16) TunnelConfig {
+	l.t.Helper()
+	k := l.wireGuardKeys()
+	if err := wireGuardDevice(port, k.server, k.clientPub); err != nil {
+		l.t.Fatal(err)
+	}
+	return l.serveBehindWireGuard(k, "", netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), port))
+}
+
+// wireGuardDevice creates the server's interface in the current namespace.
+func wireGuardDevice(port uint16, private, client []byte) error {
+	if out, err := exec.Command("ip", "link", "add", wgServerIf, "type", "wireguard").CombinedOutput(); err != nil {
+		return fmt.Errorf("no WireGuard in this kernel (modprobe wireguard): %s", out)
 	}
 	c, err := dialGenl()
 	if err != nil {
-		l.t.Fatal(err)
+		return err
 	}
 	defer c.close()
 	family, err := c.wgFamily()
 	if err != nil {
-		l.t.Fatal(err)
+		return err
 	}
 	var ip, allowed, peer, peers, d attrs
 	ip.u16(wgallowedFamily, syscall.AF_INET)
 	ip.add(wgallowedAddr, []byte{0, 0, 0, 0})
 	ip.add(wgallowedCidr, []byte{0})
 	allowed.nested(0, ip)
-	peer.add(wgpeerPublicKey, clientPub)
+	peer.add(wgpeerPublicKey, client)
 	peer.nested(wgpeerAllowedIPs, allowed)
 	peers.nested(0, peer)
-	d.str(wgdeviceIfname, name)
-	d.add(wgdevicePrivateKey, serverKey)
+	d.str(wgdeviceIfname, wgServerIf)
+	d.add(wgdevicePrivateKey, private)
 	d.u16(6, port) // WGDEVICE_A_LISTEN_PORT
 	d.nested(wgdevicePeers, peers)
-	if _, err := c.request(family, syscall.NLM_F_ACK, wgCmdSetDevice, d); err != nil {
-		l.t.Fatal(err)
-	}
-	// Its UDP socket stays in our namespace.
-	l.sh(fmt.Sprintf("ip link set %s netns %d", name, l.provider))
-	l.sh(fmt.Sprintf("nsenter -t %d -n sh -ec 'ip link set lo up; ip link set %s up; ip addr add 10.2.0.1/32 dev %s; ip addr add 1.1.1.1/32 dev %s; ip route add 10.5.0.2 dev %s'",
-		l.provider, name, name, name, name))
-	return TunnelConfig{PrivateKey: clientKey, PeerKey: serverPub, Server: "test",
-		Endpoint: netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), port),
-		Address:  netip.MustParsePrefix("10.5.0.2/32"), DNS: netip.MustParseAddr("10.2.0.1")}
+	_, err = c.request(family, syscall.NLM_F_ACK, wgCmdSetDevice, d)
+	return err
+}
+
+// serveBehindWireGuard moves the server's interface to the provider's
+// namespace; its UDP socket stays in the one where it was created, which "in"
+// enters (empty: ours).
+func (l lab) serveBehindWireGuard(k wireGuardKeys, in string, endpoint netip.AddrPort) TunnelConfig {
+	l.t.Helper()
+	l.sh(fmt.Sprintf("%s ip link set %s netns %d", in, wgServerIf, l.provider))
+	l.sh(fmt.Sprintf("nsenter -t %[1]d -n sh -ec 'ip link set lo up; ip link set %[2]s up; ip addr add 10.2.0.1/32 dev %[2]s; ip addr add 1.1.1.1/32 dev %[2]s; ip route add 10.5.0.2 dev %[2]s'",
+		l.provider, wgServerIf))
+	return TunnelConfig{PrivateKey: k.client, PeerKey: k.serverPub, Server: "test", Endpoint: endpoint,
+		Address: netip.MustParsePrefix(tunnelIP4 + "/32"), DNS: netip.MustParseAddr("10.2.0.1")}
 }
 
 // stripCounters removes the packet counters of iptables-save's chain lines.
@@ -608,40 +644,46 @@ func TestNetnsNoPacketLeavesByTheHomeConnectionWhateverHappensToTheTunnel(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	web, dns := flood(appUID, "1.1.1.1:80", "12s"), flood(appUID, "192.168.1.1:53", "12s")
-	other := flood(otherUID, "1.1.1.1:80", "12s")
-	m.connect()
-	connecting("silent server")
-	l.sh("ip link set appvpn0 down; ip link set appvpn0 up")
-	connecting("interface down and up during the wait")
-	m.Reconnect()
-	connecting("reconnection during the wait")
-	answer(good)
-	if err := m.SetLocation(Location{Country: "CH"}); err != nil {
-		t.Fatal(err)
-	}
-	m.wg.Wait()
-	expectState(t, "good server", m, StateConnected)
-	l.expect("good server", appUID, "tcp4", "1.1.1.1:80", "tunnel")
-	l.sh("ip link set appvpn0 down")
-	m.tick(time.Now(), true) // repaired
-	time.Sleep(200 * time.Millisecond)
-	m.tick(time.Now(), true)
-	expectState(t, "repaired", m, StateConnected)
-	l.sh("ip link del appvpn0")
-	if !m.tick(time.Now().Add(stableAfter), false) {
-		t.Error("the lost interface is not replaced")
-	}
-	answer(silent)
-	m.connect()
-	connecting("silent server after a good one")
-	m.Stop()
-	for name, c := range map[string]chan string{"web": web, "DNS": dns} {
-		if out := <-c; out != "true 0" {
-			t.Errorf("%s: enough packets sent, answers from home: %s", name, out)
+	w := l.watchLeaks()
+	step := func(when string, do func()) { t.Helper(); w.expectNone(when, w.during(do)) }
+	step("silent server", func() {
+		m.connect()
+		connecting("silent server")
+	})
+	step("interface down and up during the wait", func() {
+		l.sh("ip link set appvpn0 down; ip link set appvpn0 up")
+		connecting("interface down and up during the wait")
+	})
+	step("reconnection during the wait", func() {
+		m.Reconnect()
+		connecting("reconnection during the wait")
+	})
+	step("good server", func() {
+		answer(good)
+		if err := m.SetLocation(Location{Country: "CH"}); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if out := <-other; !strings.HasPrefix(out, "true ") || out == "true 0" {
-		t.Errorf("an app without the VPN gets no answer either: %s", out)
-	}
+		m.wg.Wait()
+		expectState(t, "good server", m, StateConnected)
+		l.expect("good server", appUID, "tcp4", "1.1.1.1:80", "tunnel")
+	})
+	step("interface down, then repaired", func() {
+		l.sh("ip link set appvpn0 down")
+		m.tick(time.Now(), true) // repaired
+		time.Sleep(200 * time.Millisecond)
+		m.tick(time.Now(), true)
+		expectState(t, "repaired", m, StateConnected)
+	})
+	step("interface lost", func() {
+		l.sh("ip link del appvpn0")
+		if !m.tick(time.Now().Add(stableAfter), false) {
+			t.Error("the lost interface is not replaced")
+		}
+	})
+	step("silent server after a good one", func() {
+		answer(silent)
+		m.connect()
+		connecting("silent server after a good one")
+	})
+	step("stopped", m.Stop)
 }

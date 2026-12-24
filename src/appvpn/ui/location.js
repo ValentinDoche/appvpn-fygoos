@@ -1,6 +1,6 @@
 // Location: country and city. Choosing changes nothing until Connect.
 import { fileChosen } from "./dialog.js";
-import { NONE, changeError, count, esc, fileButton, header, icon, isFile, off, place } from "./parts.js";
+import { NONE, changeError, count, esc, fileButton, header, icon, isFile, logo, off, place, providerName } from "./parts.js";
 
 const ANY = { country: "", city: "" }; // the provider chooses: a real choice, not a missing one
 const isOn = (state) => state.status.state === "connected";
@@ -21,20 +21,30 @@ function isCurrent(state, choice) {
     choice.name === st.country && (!choice.city || choice.city === st.city);
 }
 
+// ofProvider drops what is known of the countries when it is about another
+// provider. A list still on its way is then ignored.
+function ofProvider(ctx) {
+  const u = ctx.ui.location, { provider } = ctx.state;
+  if (u.provider !== provider) Object.assign(u, { provider, countries: null, loading: null, error: "", noAnswer: false });
+  return u;
+}
+
 // load asks for the countries once. After a failure only the user asks again.
 async function load(ctx) {
-  const u = ctx.ui.location;
+  const u = ofProvider(ctx);
   if (u.loading) return;
-  Object.assign(u, { loading: true, error: "" });
+  const mine = u.loading = {}, end = { loading: null };
+  Object.assign(u, { error: "", noAnswer: false });
   ctx.render();
   try {
     const list = await ctx.request("countries");
-    if (list.length) u.countries = list;
-    else Object.assign(u, { error: "NordVPN did not send the list.", noAnswer: true });
+    if (list.length) end.countries = list;
+    else end.noAnswer = true;
   } catch (e) {
-    Object.assign(u, { error: e.message, noAnswer: e.status === 502 }); // else App VPN itself did not answer
+    Object.assign(end, { error: e.message, noAnswer: e.status === 502 }); // else App VPN itself did not answer
   }
-  u.loading = false;
+  if (u.loading !== mine) return;
+  Object.assign(u, end);
   ctx.render();
   reveal();
 }
@@ -42,11 +52,11 @@ async function load(ctx) {
 // countryNames loads the list for the pages that name a place. Without it they
 // name none: a failure is only shown here.
 export async function countryNames(ctx) {
-  const u = ctx.ui.location;
+  const u = ofProvider(ctx), { provider } = u;
   if (u.countries || isFile(ctx.state) || !ctx.state.country) return;
   try {
     const list = await ctx.request("countries");
-    if (!list.length) return;
+    if (!list.length || u.provider !== provider) return;
     u.countries = list;
     ctx.render();
   } catch { /* asked again when a page opens */ }
@@ -64,8 +74,8 @@ const cols = (...cards) => `<div class="cols">${cards.join("")}</div>`;
 
 function fileCard(state, ui) {
   const name = state.account?.fileName, on = isOn(state);
-  return `<section class="card filecard" data-region="file"><div class="head"><span class="mono" aria-hidden="true">WG</span>` +
-    `<div class="grow"><b>${esc(name || "WireGuard file")}</b>${name ? '<span class="muted">WireGuard file</span>' : ""}</div>` +
+  return `<section class="card filecard" data-region="file"><div class="head">${logo(state.provider, providerName(state), 32)}` +
+    `<div class="grow"><b>${esc(name || providerName(state))}</b>${name ? `<span class="muted">${esc(providerName(state))}</span>` : ""}</div>` +
     `${fileButton(ui)}</div>` +
     `<dl><dt>Server address</dt><dd class="num">${on && state.status.server ? esc(state.status.server) : NONE}</dd>` +
     `<dt>VPN IP address</dt><dd class="num">${on && state.status.publicIP ? esc(state.status.publicIP) : NONE}</dd></dl>` +
@@ -73,7 +83,7 @@ function fileCard(state, ui) {
 }
 
 function failed(state, u) {
-  const text = !u.noAnswer ? u.error : "NordVPN did not send the list. " +
+  const text = !u.noAnswer ? u.error : providerName(state) + " did not send the list. " +
     (isOn(state) ? "Your current connection is not affected." : "Check the internet connection of your NAS, or try again later.");
   return `<section class="card empty" data-region="failed">${icon("warning", 32)}<b data-live="assertive">Can't load the countries</b>` +
     `<p class="muted" data-live="assertive">${esc(text)}</p><button type="button" class="btn primary" data-action="reload" data-key="reload">Try again</button></section>`;
@@ -137,10 +147,11 @@ function setSearch(ctx, text) {
 
 export const location = {
   title: "Location",
+  // provider: whose countries these are. loading: the request in progress.
   // country null: no choice in progress. "" is any country.
-  init: () => ({ countries: null, loading: false, error: "", noAnswer: false, search: "", country: null, city: "" }),
+  init: () => ({ provider: null, countries: null, loading: null, error: "", noAnswer: false, search: "", country: null, city: "" }),
   enter(ctx) {
-    const u = ctx.ui.location;
+    const u = ofProvider(ctx);
     Object.assign(u, { search: "", country: null, city: "" });
     if (isFile(ctx.state)) return;
     if (!u.countries) return load(ctx);
@@ -149,9 +160,9 @@ export const location = {
   },
   render(state, ui) {
     const u = ui.location, where = isOn(state) && !ui.stale ? place(state.status) : "";
-    const top = header("Location", `<span class="muted" data-region="current">${isFile(state) ? "WireGuard file" : where ? "Connected to " + esc(where) : ""}</span>`);
+    const top = header("Location", `<span class="muted" data-region="current">${isFile(state) ? esc(providerName(state)) : where ? "Connected to " + esc(where) : ""}</span>`);
     if (isFile(state)) return top + `<div class="content">${fileCard(state, ui)}</div>`;
-    if (!u.countries) return top + `<div class="content fit">${u.error ? failed(state, u) : loading()}</div>`;
+    if (!u.countries) return top + `<div class="content fit">${u.error || u.noAnswer ? failed(state, u) : loading()}</div>`;
     return top + `<div class="content fit"><div class="alerts in" data-region="problem">${changeError(ui)}</div>` +
       cols(card("Country", countryList(state, ui)), card("City", cityList(state, ui), ' data-region="city"')) + "</div>";
   },

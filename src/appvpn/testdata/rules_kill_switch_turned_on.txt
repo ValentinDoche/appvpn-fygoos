@@ -1,0 +1,2 @@
+ip -4 rule add priority 5101 uidrange 1001-1001 ipproto udp dport 853 lookup 5180 unreachable
+ip -4 rule add priority 5101 uidrange 1001-1001 ipproto tcp dport 853 lookup 5180 unreachable

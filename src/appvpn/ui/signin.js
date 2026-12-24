@@ -3,67 +3,83 @@
 // The token is only in its field, and the content of the file is read for the
 // request alone: neither is ever in ui nor in the HTML.
 import { FILE_TOO_LARGE, MAX_FILE, readFile } from "./dialog.js";
-import { brand, esc, fieldError, icon, notice } from "./parts.js";
+import { brand, esc, fieldError, icon, logo, notice, retryButton, tokenHelp } from "./parts.js";
 import { focusLater } from "./render.js";
 
-const PROVIDERS = {
-  nordvpn: {
-    name: "NordVPN", mono: "N", about: "Sign in with an access token from your Nord Account.",
-    step: "sign in", field: tokenField, key: "token", submit: "Sign in", empty: "Paste your access token."
-  },
-  wireguard: {
-    name: "WireGuard file", mono: "WG", about: "Works with any provider that gives you a WireGuard .conf file.",
-    step: "file", field: fileField, key: "file", submit: "Use this file", empty: "Choose a WireGuard file."
-  }
+// FORMS is step 2, by what the provider asks for (sign). The providers are in
+// the state.
+const FORMS = {
+  token: { step: "sign in", field: tokenField, key: "token", submit: "Sign in", empty: "Paste your access token." },
+  file: { step: "file", field: fileField, key: "file", submit: "Use this file", empty: "Choose a WireGuard file." }
 };
+
+// usable: one that asks for something this window has no form for is shown as
+// the ones to come.
+const usable = (p) => !p.soon && Object.hasOwn(FORMS, p.sign);
 
 // Errors about the token or the file itself: shown under the field. The others
 // are not its fault: a notice, and "Try again".
 const FIELD_ERRORS = ["bad_credentials", "invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
 
-function providerStep() {
-  return '<div class="providers"><h1>Choose your VPN provider</h1><div class="choices">' + Object.entries(PROVIDERS).map(([id, p]) =>
-    `<button type="button" class="choice" data-action="provider" data-id="${id}" data-key="provider-${id}">` +
-    `<span class="mono" aria-hidden="true">${p.mono}</span><b>${p.name}</b><span class="muted">${p.about}</span></button>`).join("") + "</div></div>";
+// tile: only a usable provider is a control. role="list" is for Safari, which
+// drops the list with its bullets.
+function tile(p) {
+  const face = `${logo(p.id, p.name, 40)}<b>${esc(p.name)}</b>`;
+  return usable(p)
+    ? `<li><button type="button" class="choice" data-action="provider" data-id="${esc(p.id)}" data-key="provider-${esc(p.id)}">${face}</button></li>`
+    : `<li><div class="choice soon">${face}<span class="sr">, not available yet</span><span class="when" aria-hidden="true">Soon</span></div></li>`;
 }
 
-// describe links a field to its help and its error.
-function describe(id, my) {
-  return `aria-describedby="${my.error ? id + "-error " : ""}${id}-help"${my.error ? ' aria-invalid="true"' : ""}`;
+// choices is empty when the server has another version than this window.
+const choices = (state) => Array.isArray(state.providers) ? state.providers : [];
+
+function providerStep(state, ui) {
+  const tiles = choices(state).map(tile).join("");
+  return '<div class="providers"><h1 id="providers-title">Choose your VPN provider</h1>' +
+    (tiles ? `<ul class="choices" role="list" aria-labelledby="providers-title">${tiles}</ul></div>`
+      // The notice of a server that does not answer has the button already.
+      : notice("App VPN did not understand this request. Reload the window, then try again.", { action: ui.stale ? "" : retryButton }) + "</div>");
+}
+
+// describe links a field to its help, if any, and its error.
+function describe(id, my, help) {
+  const ids = [my.error && id + "-error", help && id + "-help"].filter(Boolean).join(" ");
+  return (ids ? `aria-describedby="${ids}"` : "") + (my.error ? ' aria-invalid="true"' : "");
 }
 
 function under(id, my, help) {
-  return `<div class="alerts in" data-region="error">${fieldError(id + "-error", my.error)}</div><p class="help" id="${id}-help">${help}</p>`;
+  return `<div class="alerts in" data-region="error">${fieldError(id + "-error", my.error)}</div>${help ? `<p class="help" id="${id}-help">${help}</p>` : ""}`;
 }
 
 // The input is a region: an error changes its attributes, not what is typed.
 function tokenField(my) {
+  const help = tokenHelp(my.provider.id);
   return '<label for="token">Access token</label>' +
     '<input class="input" id="token" type="password" autocomplete="off" spellcheck="false" data-action="token" data-key="token" data-region="token" ' +
-    `${describe("token", my)}${my.checking ? " readonly" : ""}>` +
-    under("token", my, "Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token.");
+    `${describe("token", my, help)}${my.checking ? " readonly" : ""}>` +
+    under("token", my, help);
 }
 
 function fileField(my) {
-  const over = my.over && !my.checking;
-  const input = `<input type="file" class="sr" id="file" accept=".conf,text/plain" data-action="file" data-key="file" ${describe("file", my)}${my.checking ? " disabled" : ""}>`;
+  const over = my.over && !my.checking, help = "Your VPN provider gives you this file. It stays on your NAS.";
+  const input = `<input type="file" class="sr" id="file" accept=".conf,text/plain" data-action="file" data-key="file" ${describe("file", my, help)}${my.checking ? " disabled" : ""}>`;
   let inside;
   if (over) inside = icon("file", 24) + "<b>Drop the file to add it</b>";
   else if (my.file) inside = `${icon("file", 20)}<b class="grow">${esc(my.file.name)}</b>${my.checking ? "" : '<span class="btn">Replace file</span>'}`;
   else inside = '<span class="muted">Drop a .conf file here</span><span class="btn">Choose file</span>';
   return `<label class="drop${over ? " over" : my.file ? " chosen" : ""}" data-action="drop" data-region="drop">${input}${inside}</label>` +
-    under("file", my, "Your VPN provider gives you this file. It stays on your NAS.");
+    under("file", my, help);
 }
 
 function credentialStep(my) {
-  const p = PROVIDERS[my.provider];
+  const { id, name, sign } = my.provider, form = FORMS[sign];
   return '<form class="card signin" data-action="signin" novalidate>' +
     `<div class="head"><button type="button" class="square" data-action="back" data-key="back" aria-label="Back to providers">${icon("back", 16)}</button>` +
-    `<span class="mono" aria-hidden="true">${p.mono}</span><h1>${p.name}</h1></div>` +
-    `<div class="field">${p.field(my)}</div>` +
+    `${logo(id, name, 32)}<h1>${esc(name)}</h1></div>` +
+    `<div class="field">${form.field(my)}</div>` +
     `<div class="alerts in" data-region="notice">${my.notice ? notice(my.notice) : ""}</div>` +
     `<button type="submit" class="btn primary lg" data-region="submit" data-key="submit"${my.checking ? " disabled" : ""}>` +
-    `${my.checking ? '<span class="busy spin" aria-hidden="true"></span><span data-live="polite">Checking…</span>' : my.notice ? "Try again" : p.submit}</button></form>`;
+    `${my.checking ? '<span class="busy spin" aria-hidden="true"></span><span data-live="polite">Checking…</span>' : my.notice ? "Try again" : form.submit}</button></form>`;
 }
 
 const control = (key) => document.querySelector(`#app [data-key="${key}"]`);
@@ -79,7 +95,7 @@ function focus(ctx, key) {
 function fail(ctx, change) {
   const my = Object.assign(ctx.ui.signin, { checking: null, error: "", notice: "" }, change);
   ctx.render();
-  focus(ctx, PROVIDERS[my.provider].key);
+  focus(ctx, FORMS[my.provider.sign].key);
 }
 
 function choose(ctx, files) {
@@ -93,14 +109,14 @@ function choose(ctx, files) {
 // send signs in. Back aborts it: the server then saves nothing, unless it had
 // already, and the next state tells.
 async function send(ctx) {
-  const my = ctx.ui.signin, { provider, file } = my, p = PROVIDERS[provider];
-  const token = provider === "nordvpn" ? control("token").value.trim() : "";
-  if (!token && !file) return fail(ctx, { error: p.empty });
+  const my = ctx.ui.signin, { provider: { id, sign }, file } = my;
+  const token = sign === "token" ? control("token").value.trim() : "";
+  if (!token && !file) return fail(ctx, { error: FORMS[sign].empty });
   const abort = new AbortController();
   Object.assign(my, { checking: abort, error: "", notice: "", over: false });
   ctx.render();
 
-  const body = { provider };
+  const body = { provider: id };
   if (file) {
     try {
       Object.assign(body, { conf: await readFile(file), confName: file.name });
@@ -135,22 +151,29 @@ function clearToken() {
 
 export const signin = {
   title: "Sign in",
+  // provider: the one chosen, an entry of state.providers, null in step 1. It is
+  // kept: the state no longer has them once signed in, even from another window.
   // file: the File chosen, not its content. error: under the field. notice: above
   // the button. checking: the AbortController of the request in progress.
-  init: () => ({ provider: "", file: null, over: false, error: "", notice: "", checking: null }),
-  enter(ctx) { Object.assign(ctx.ui.signin, signin.init()); },
+  init: () => ({ provider: null, file: null, over: false, error: "", notice: "", checking: null }),
+  // Signed out again, maybe from another window: what was in progress is over.
+  enter(ctx) {
+    Object.assign(ctx.ui.signin, signin.init());
+    ctx.render();
+  },
   render(state, ui) {
-    const my = ui.signin, p = PROVIDERS[my.provider];
-    return brand(`<p class="muted">${p ? "Step 2 of 2: " + p.step : "Step 1 of 2: provider"}</p>`) +
-      `<div class="center">${p ? credentialStep(my) : providerStep()}</div>`;
+    const my = ui.signin, p = my.provider;
+    return brand(`<p class="muted">${p ? "Step 2 of 2: " + FORMS[p.sign].step : "Step 1 of 2: provider"}</p>`) +
+      `<div class="center">${p ? credentialStep(my) : providerStep(state, ui)}</div>`;
   },
   on: {
     click: {
       provider(el, ctx) {
-        const provider = el.dataset.id;
+        const provider = choices(ctx.state).find((p) => p.id === el.dataset.id && usable(p));
+        if (!provider) return;
         Object.assign(ctx.ui.signin, signin.init(), { provider });
         ctx.render();
-        focus(ctx, PROVIDERS[provider].key);
+        focus(ctx, FORMS[provider.sign].key);
       },
       back(el, ctx) {
         const { provider, checking } = ctx.ui.signin;
@@ -158,7 +181,7 @@ export const signin = {
         Object.assign(ctx.ui.signin, signin.init());
         checking?.abort();
         ctx.render();
-        focus(ctx, "provider-" + provider);
+        if (provider) focus(ctx, "provider-" + provider.id);
       }
     },
     input: {
@@ -190,7 +213,7 @@ export const signin = {
       }
     },
     submit: {
-      signin(form, ctx) { if (!ctx.ui.signin.checking) return send(ctx); }
+      signin(form, ctx) { if (ctx.ui.signin.provider && !ctx.ui.signin.checking) return send(ctx); }
     }
   }
 };

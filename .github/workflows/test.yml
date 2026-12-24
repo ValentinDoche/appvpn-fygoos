@@ -32,6 +32,21 @@ jobs:
       - name: Window tests
         run: node --test "tests/ui/*.test.mjs"
 
+      - name: Fuzz the WireGuard file parser
+        working-directory: src
+        run: go test ./appvpn -run='^$' -fuzz='^FuzzParseWireGuard$' -fuzztime=30s -fuzzminimizetime=20x
+
+      - name: Keep the input that failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fuzz-failure
+          path: src/appvpn/testdata/fuzz/
+          if-no-files-found: ignore
+
       - name: Known vulnerabilities
         working-directory: src
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  network:
+    uses: ./.github/workflows/network-test.yml

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createStore } from "../../src/appvpn/ui/core.js";
-import { dialogHTML } from "../../src/appvpn/ui/dialog.js";
-import { PAGES, frameHTML, mainHTML, pageID } from "../../src/appvpn/ui/frame.js";
+import { dialogHTML, signOutDialog } from "../../src/appvpn/ui/dialog.js";
+import { PAGES, frameHTML, mainHTML, pageID, visit } from "../../src/appvpn/ui/frame.js";
 import { age, ago, appChip, banner, bytes, count, duration, esc, notice, status, until } from "../../src/appvpn/ui/parts.js";
 import { readState, stateNames } from "./states.mjs";
 
@@ -47,6 +47,31 @@ for (const name of stateNames) {
     }
   });
 }
+
+test("every page takes the name of the provider from the state", () => {
+  for (const name of ["connected", "connecting", "no-app", "rules-failed"]) {
+    const state = { ...readState(name), provider: "surfshark", providerName: "Surf<i>shark" };
+    for (const change of [{}, { countries: null, error: "No.", noAnswer: true }, { editing: true }]) {
+      const ui = newUI();
+      Object.assign(ui.location, change);
+      Object.assign(ui.settings, change);
+      const all = Object.fromEntries(["overview", "location", "apps", "settings"].map((id) => [id, mainHTML(state, ui, id)]));
+      all.dialog = dialogHTML(signOutDialog(state));
+      for (const [id, html] of Object.entries(all)) {
+        assert.doesNotMatch(html, /NordVPN|Nord Account|<i>shark/, `${name}, ${id}`);
+        if (id === "overview" || id === "dialog" || (id === "location" && change.noAnswer) || (id === "settings" && !change.editing)) {
+          assert.match(html, /Surf&lt;i&gt;shark/, `${name}, ${id}`);
+        }
+      }
+    }
+  }
+  const file = { ...readState("wireguard"), providerName: "Another file", account: { provider: "wireguard" } };
+  for (const id of ["overview", "location", "settings"]) {
+    const html = mainHTML(file, newUI(), id);
+    assert.match(html.split("</header>")[1], />Another file</, id); // the header is not enough
+    assert.doesNotMatch(html, />WireGuard file</, id);
+  }
+});
 
 test("before the first state the window shows a skeleton", () => {
   const ui = newUI();
@@ -135,4 +160,26 @@ test("values are written as in COPY.md", () => {
   assert.deepEqual([count(1, "app"), count(2, "app"), count(2, "city", "cities")], ["1 app", "2 apps", "2 cities"]);
   assert.deepEqual([ago(6), ago(12), age(6)], ["just now", "12 s ago", "6 s ago"]);
   assert.deepEqual([until(0), until(29.2)], ["Trying again…", "Next try in 30 s."]);
+});
+
+test("without the name of the provider, its id is shown, never undefined nor nothing", () => {
+  for (const [name, id] of [["connected", "nordvpn"], ["wireguard", "wireguard"]]) {
+    for (const providerName of [undefined, null, ""]) {
+      const state = { ...readState(name), providerName, account: undefined }, ui = newUI();
+      for (const page of ["overview", "location", "apps", "settings"]) checkHTML(mainHTML(state, ui, page), name + ", " + page);
+      assert.match(mainHTML(state, ui, "overview"), new RegExp(`<span class="muted">${id}[< ]`));
+      assert.match(mainHTML(state, ui, "settings"), new RegExp(`<b[^>]*>${id}</b>`));
+      Object.assign(ui.location, { countries: null, noAnswer: true });
+      assert.match(mainHTML(state, ui, "location"), new RegExp(id === "wireguard" ? "<b>wireguard</b>" : ">nordvpn did not send the list"));
+      assert.match(dialogHTML(signOutDialog(state)), id === "wireguard" ? /Remove your WireGuard file\?/ : /Sign out of nordvpn\?/);
+    }
+  }
+});
+
+test("a page opens again when the provider changes, not at each refresh", () => {
+  const state = readState("connected"), now = visit(state, "location");
+  assert.equal(visit({ ...state, country: "DE" }, "location"), now);
+  assert.notEqual(visit({ ...state, provider: "surfshark" }, "location"), now);
+  assert.notEqual(visit(state, "apps"), now);
+  assert.equal(visit(null, null), null);
 });

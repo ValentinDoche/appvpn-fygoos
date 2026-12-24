@@ -20,6 +20,10 @@ export function pageID(state, hash) {
   return LINKS.includes(id) ? id : "overview";
 }
 
+// visit changes when the page opens: also when the provider does, since what a
+// page has loaded is about the one before.
+export function visit(state, id) { return id && id + " " + state.provider; }
+
 // frameHTML is the window without its page, which goes in #main.
 export function frameHTML(state, ui, id) {
   // Focused when the control that had the focus is gone.

@@ -123,6 +123,18 @@ func dialGenl() (*nlConn, error) {
 
 func (c *nlConn) close() { syscall.Close(c.fd) }
 
+// replyError reads the code that starts an NLMSG_ERROR or NLMSG_DONE, 0
+// for a success. A message without its code never counts as a success.
+func replyError(data []byte) error {
+	if len(data) < 4 {
+		return fmt.Errorf("netlink reply cut short: %d bytes", len(data))
+	}
+	if code := int32(ne.Uint32(data)); code != 0 {
+		return syscall.Errno(-code)
+	}
+	return nil
+}
+
 // request sends one generic netlink message and returns the payloads
 // (after the genl header) of the replies.
 func (c *nlConn) request(family, flags uint16, cmd uint8, payload attrs) ([][]byte, error) {
@@ -154,12 +166,10 @@ func (c *nlConn) request(family, flags uint16, cmd uint8, payload attrs) ([][]by
 				continue
 			}
 			switch m.Header.Type {
-			case syscall.NLMSG_ERROR:
-				if code := int32(ne.Uint32(m.Data[0:4])); code != 0 {
-					return nil, syscall.Errno(-code)
+			case syscall.NLMSG_ERROR, syscall.NLMSG_DONE: // DONE: the end of a dump, or its failure
+				if err := replyError(m.Data); err != nil {
+					return nil, err
 				}
-				return out, nil
-			case syscall.NLMSG_DONE:
 				return out, nil
 			default:
 				if len(m.Data) >= 4 {
@@ -208,6 +218,11 @@ func wgSet(ifname string, priv, peerPub, psk []byte, ep netip.AddrPort, fwmark u
 		return err
 	}
 	defer c.close()
+	return c.setDevice(ifname, priv, peerPub, psk, ep, fwmark)
+}
+
+// setDevice is wgSet on an open socket.
+func (c *nlConn) setDevice(ifname string, priv, peerPub, psk []byte, ep netip.AddrPort, fwmark uint32) error {
 	fam, err := c.wgFamily()
 	if err != nil {
 		return err
@@ -255,6 +270,11 @@ func wgStatus(ifname string) ([]peerStatus, error) {
 		return nil, err
 	}
 	defer c.close()
+	return c.peers(ifname)
+}
+
+// peers is wgStatus on an open socket.
+func (c *nlConn) peers(ifname string) ([]peerStatus, error) {
 	fam, err := c.wgFamily()
 	if err != nil {
 		return nil, err

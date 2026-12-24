@@ -16,7 +16,7 @@ Send the internet traffic of the apps you choose, such as qBittorrent or Prowlar
 ## Features
 
 - **Per-app VPN**: pick the apps in a list; only their traffic goes through the tunnel. Local access (FygoOS window, other apps, your home network, Tailscale) keeps working.
-- **Providers**: NordVPN (access token, NordLynx) and any WireGuard `.conf` file. More to come.
+- **Providers**: NordVPN (access token, NordLynx) and any WireGuard `.conf` file. Proton VPN, Surfshark and Private Internet Access are shown as coming soon.
 - **Location**: country and city, or the least busy server (NordVPN).
 - **Kill switch**: if the VPN drops, the apps are cut off from the internet instead of using your home connection.
 - **No DNS or IPv6 leaks**: the apps' DNS goes through the tunnel to the provider's resolver; their IPv6 is blocked.
@@ -79,7 +79,7 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 - A WireGuard interface (`appvpn0`) is set up through netlink.
 - Each selected app's user gets an `ip rule uidrange` to a routing table whose default route is the tunnel; local networks are sent back to the normal tables.
 - The apps' DNS (port 53) is routed into the tunnel and rewritten to the provider's resolver.
-- iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. With the kill switch on, the routing alone also stops the apps' IPv4 and IPv6. Every 30 seconds, App VPN puts back what another program removed.
+- iptables chains `APPVPN_*` hold the kill switch, the IPv6 block and the rule that reserves the tunnel to the selected apps. With the kill switch on, the routing rules also block the apps, as a second barrier. Every 30 seconds, App VPN puts back what another program removed.
 - **When App VPN is stopped, updated or crashes, the chosen apps stay cut off from the internet** as long as the kill switch is on; local access still works. To give them their normal connection back, start App VPN, then turn off the kill switch or the app in **Apps**, or disconnect. Uninstalling App VPN also removes every rule. With the kill switch off, stopping App VPN removes everything.
 - **The rules do not survive a restart of the NAS.** The apps are protected again once App VPN has started: an app that FygoOS starts before it uses the normal connection until then. If App VPN is stopped and the NAS restarts, the apps use the normal connection until you start App VPN.
 - Updating from 0.2.0-1 or older opens the apps for about a second: the uninstall script of the old version, which FygoOS runs during an update, removes the rules. Updating from 0.1.0-8 opens them for longer, from the moment that version stops. Stop the apps during this update if that matters. Later updates keep them blocked.
@@ -92,4 +92,4 @@ Output: `dist/appvpn.fpk`. `tests/integration.sh` installs and runs the x86 pack
 
 - [WireGuard](https://www.wireguard.com) (kernel module, configured through its netlink API).
 - Inspired by [gluetun](https://github.com/qdm12/gluetun).
-- NordVPN is a trademark of Nord Security. This package is not affiliated with any VPN provider.
+- Provider logos from [Simple Icons](https://simpleicons.org). The names and logos are trademarks of their owners. This package is not affiliated with any VPN provider.

@@ -106,7 +106,7 @@ func (a api) countries(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	list, err := a.m.Countries(ctx)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, err, a.m.countriesMessage())
+		writeError(w, http.StatusBadGateway, err, a.m.countriesMessage(err))
 		return
 	}
 	if list == nil {
