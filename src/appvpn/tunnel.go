@@ -21,6 +21,14 @@ const (
 	encryptedMarkStr = "0x5c1/0xfff"
 )
 
+// linked is tc with what the server of an OpenVPN tunnel gave.
+func (tc TunnelConfig) linked(link tunnelLink) TunnelConfig {
+	if tc.OpenVPN != nil {
+		tc.Address, tc.DNS, tc.MTU = netip.PrefixFrom(link.address, 32), link.dns, link.mtu
+	}
+	return tc
+}
+
 // tunnelUp creates the WireGuard interface and configures it. The server is
 // asked for a handshake at once, but nothing is routed to the tunnel yet.
 func tunnelUp(tc TunnelConfig) error {
@@ -109,10 +117,14 @@ func tunnelDown() {
 	unguardSource()
 }
 
-// tunnelState is what the kernel says of the tunnel.
+// tunnelState is what the kernel says of the tunnel, and the client for OpenVPN.
 type tunnelState struct {
 	exists, up bool
-	handshake  time.Time // the last one, zero when there was none
+	// handshake is the last one, zero when there was none. For OpenVPN: when the
+	// tunnel last showed that it works, see health.
+	handshake time.Time
+	link      tunnelLink // OpenVPN only, once there is a handshake
+	ended     error      // OpenVPN only: why the client has ended
 }
 
 // readTunnel reads the tunnel's interface and its last handshake.

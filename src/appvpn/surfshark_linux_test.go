@@ -29,7 +29,7 @@ func TestNetnsSurfsharkConnectsWithTheKeyAndBlocksTheAppsWhenItIsNotKnown(t *tes
 	cfg := oneApp()
 	cfg.Provider, cfg.Token, cfg.Key = ProviderSurfshark, "", b64(tc.PrivateKey)
 	m, _ := fakeManager(t, cfg)
-	m.net = kernel{}
+	m.net = newKernel()
 	m.providers[ProviderSurfshark] = s
 	expect := func(when, web string) {
 		t.Helper()

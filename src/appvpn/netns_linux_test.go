@@ -54,6 +54,8 @@ func TestMain(m *testing.M) {
 			fmt.Println(err)
 			os.Exit(1)
 		}
+	case "openvpn":
+		playOpenVPN()
 	default:
 		os.Exit(m.Run())
 	}
@@ -530,7 +532,7 @@ func TestNetnsTheManagerRepairsAWireGuardTunnel(t *testing.T) {
 	l := newLab(t)
 	tc := l.wireGuardServer(51999)
 	m, net := fakeManager(t, oneApp()) // appUID
-	m.net = kernel{}
+	m.net = newKernel()
 	net.servers = []TunnelConfig{tc}
 	m.connect()
 	m.wg.Wait()
@@ -578,7 +580,7 @@ func lostDuringAReconnection(t *testing.T, port uint16, lose string) {
 	l := newLab(t)
 	tc := l.wireGuardServer(port)
 	m, net := fakeManager(t, oneApp())
-	m.net = kernel{}
+	m.net = newKernel()
 	net.servers = []TunnelConfig{tc}
 	m.connect()
 	m.wg.Wait()
@@ -628,7 +630,7 @@ func TestNetnsNoPacketLeavesByTheHomeConnectionWhateverHappensToTheTunnel(t *tes
 	silent := good
 	silent.Server, silent.Endpoint = "silent", netip.MustParseAddrPort("127.0.0.1:9")
 	m, net := fakeManager(t, oneApp())
-	m.net = kernel{}
+	m.net = newKernel()
 	net.servers = []TunnelConfig{silent}
 	connecting := func(when string) {
 		t.Helper()

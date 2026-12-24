@@ -105,7 +105,7 @@ func (m *Manager) watchKeptTunnelLocked() {
 	if m.status.State != StateConnected {
 		return
 	}
-	if st, err := m.net.tunnelState(); err != nil || st.exists && st.up && !m.routesLost() {
+	if st, err := m.net.tunnelState(); err != nil || st.ended == nil && st.exists && st.up && !m.routesLost() {
 		return
 	}
 	log.Printf("tunnel: %s or its routes were lost during a reconnection", tunnelIf)
@@ -126,6 +126,11 @@ func (m *Manager) routesLost() bool {
 func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 	t := m.tunnel
 	st, err := m.net.tunnelState()
+	if err == nil && st.ended != nil {
+		log.Printf("tunnel: %v: reconnecting", st.ended)
+		m.serverFailedLocked(t.TunnelConfig)
+		return st.ended
+	}
 	if err == nil && !st.exists {
 		log.Printf("tunnel: %s is gone: reconnecting", tunnelIf)
 		return errTunnelLost

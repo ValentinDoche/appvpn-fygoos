@@ -64,7 +64,8 @@ func (f *fakeNetwork) tunnelUp(tc TunnelConfig) error {
 	}
 	return f.upErr
 }
-func (f *fakeNetwork) routeTunnel() error {
+func (f *fakeNetwork) close() {}
+func (f *fakeNetwork) routeTunnel(TunnelConfig) error {
 	f.record("route")
 	f.mu.Lock()
 	defer f.mu.Unlock()

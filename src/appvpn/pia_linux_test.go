@@ -54,7 +54,7 @@ func TestNetnsPIAConnectsWithAKeyOfItsOwnAndRegistersAnotherOneWhenTheTunnelIsLo
 	cfg.Provider, cfg.Token = ProviderPIA, ""
 	cfg.Username, cfg.Password = piaUser.Username, piaUser.Password
 	m, _ := fakeManager(t, cfg)
-	m.net = kernel{}
+	m.net = newKernel()
 	m.providers[ProviderPIA] = p
 	expect := func(when, web string) {
 		t.Helper()
@@ -151,7 +151,7 @@ func TestNetnsPIATakesNoAddressNorDNSOfTheHomeNetwork(t *testing.T) {
 	cfg.Provider, cfg.Token = ProviderPIA, ""
 	cfg.Username, cfg.Password = piaUser.Username, piaUser.Password
 	m, _ := fakeManager(t, cfg)
-	m.net = kernel{}
+	m.net = newKernel()
 	m.providers[ProviderPIA] = p
 	m.connect()
 	m.wg.Wait()

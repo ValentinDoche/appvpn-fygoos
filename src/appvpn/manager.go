@@ -108,7 +108,7 @@ func New(opts Options) (*Manager, error) {
 		opts:      opts,
 		version:   unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
 		providers: newProviders(&http.Client{Timeout: 20 * time.Second}),
-		net:       kernel{},
+		net:       newKernel(),
 		publicIP:  tunnelIP,
 		leakSlot:  make(chan struct{}, 1),
 		status:    Status{State: StateDisconnected},
@@ -166,13 +166,14 @@ func (m *Manager) Stop() {
 	if err := takeDown(m.net, cfg, lost); err != nil {
 		log.Printf("stop: %v", err)
 	}
+	m.net.close()
 }
 
 // Down does what Stop does for a server that is not running any more (killed
 // or crashed), from its saved config.
 func Down(stateDir string) error {
 	cfg, err := loadConfig(stateDir)
-	return errors.Join(err, takeDown(kernel{}, cfg, err != nil))
+	return errors.Join(err, takeDown(newKernel(), cfg, err != nil))
 }
 
 // takeDown removes the tunnel. When the apps must stay blocked, the rules are

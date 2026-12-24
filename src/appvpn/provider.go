@@ -159,8 +159,11 @@ type Location struct {
 	City    string
 }
 
-// TunnelConfig is everything needed to bring a WireGuard tunnel up.
+// TunnelConfig is everything needed to bring a tunnel up.
 type TunnelConfig struct {
+	// OpenVPN is nil for WireGuard. The keys are then empty, and Address, DNS and
+	// MTU too until the server gave them, once connected.
+	OpenVPN                           *openVPNParams
 	PrivateKey, PeerKey, PresharedKey []byte
 	Endpoint                          netip.AddrPort
 	Address                           netip.Prefix

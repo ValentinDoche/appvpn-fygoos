@@ -46,6 +46,8 @@ var (
 	errClientEnded = errors.New("the OpenVPN client ended")
 	// errClientBroken: the client itself does not work here.
 	errClientBroken = errors.New("the OpenVPN client cannot work")
+	// errServerCompresses: its packets can't be read, however long we wait.
+	errServerCompresses = clientEnded("the server uses compression")
 	// errSecondFactor: the server wants a code besides the password.
 	errSecondFactor = errors.New("the server asks for a second factor")
 	// errServerRefusedLogin is not errLoginRefused, which waits an hour: a server
@@ -57,6 +59,10 @@ var (
 
 func clientEnded(reason string) error  { return fmt.Errorf("%w: %s", errClientEnded, reason) }
 func clientBroken(reason string) error { return fmt.Errorf("%w: %s", errClientBroken, reason) }
+
+// compressedPacket starts the line that the client prints for each packet that
+// the server compressed. It drops them, and stays connected.
+const compressedPacket = "Bad compression stub"
 
 // clientFailures finds a cause in what the client says, in this order.
 var clientFailures = []struct {
@@ -71,8 +77,8 @@ var clientFailures = []struct {
 	{"VERIFY KU ERROR", clientEnded("the certificate of the server is not accepted")},
 	{"VERIFY EKU ERROR", clientEnded("the certificate of the server is not accepted")},
 	{"VERIFY X509NAME ERROR", clientEnded("the certificate of the server has another name")},
-	{"Bad compression stub", clientEnded("the server uses compression")},
-	{"Pushed option rejected by filter", clientEnded("the server asks for compression")},
+	{compressedPacket, errServerCompresses},
+	{"Pushed option rejected by filter", errServerCompresses},
 	{"Connection refused", clientEnded("the server refused the connection")},
 	{"connection-reset", clientEnded("the server closed the connection")},
 	{"ping-restart", clientEnded("the server stopped answering")},
@@ -434,6 +440,14 @@ func (m *management) send(commands []string) error {
 		return errClientEnded // the error itself has the path of the socket
 	}
 	return nil
+}
+
+// end ends the session for a cause that the socket does not tell. The caller
+// stops the client.
+func (m *management) end(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.s.end(err)
 }
 
 func (m *management) state() managementState {

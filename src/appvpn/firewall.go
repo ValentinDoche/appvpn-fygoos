@@ -215,5 +215,5 @@ func localPrefixes6() ([]string, error) {
 
 // Cleanup removes the tunnel, the routing rules and the firewall chains.
 func Cleanup() error {
-	return removeRules()
+	return newKernel().removeRules()
 }
