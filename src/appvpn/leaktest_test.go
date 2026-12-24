@@ -6,6 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"sync"
@@ -518,5 +521,49 @@ func TestATestMadeWhileBlockedIsNotShownOnceConnected(t *testing.T) {
 	m.wg.Wait()
 	if v := m.View(); v.LeakRunning || v.Leak == nil {
 		t.Errorf("after the test: leak %+v, running %v", v.Leak, v.LeakRunning)
+	}
+}
+
+func TestThePublicIPCheckLeavesNoConnectionOpen(t *testing.T) {
+	var mu sync.Mutex
+	opened, open := 0, map[net.Conn]bool{}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"ip":"198.51.100.1"}`))
+	}))
+	srv.Config.ConnState = func(c net.Conn, state http.ConnState) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch state {
+		case http.StateNew:
+			opened++
+			open[c] = true
+		case http.StateClosed:
+			delete(open, c)
+		}
+	}
+	srv.Start()
+	t.Cleanup(srv.Close)
+	for range 3 {
+		resp, err := publicIPClient(new(net.Dialer)).Get(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ins struct{ IP string }
+		if err := json.NewDecoder(resp.Body).Decode(&ins); err != nil || ins.IP != testVPN {
+			t.Fatalf("answer %+v, %v", ins, err)
+		}
+		resp.Body.Close()
+	}
+	// The server sees the end of a connection a little after the client.
+	left := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(open)
+	}
+	for end := time.Now().Add(3 * time.Second); left() > 0 && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := left(); n != 0 || opened != 3 {
+		t.Errorf("%d connections opened, %d still open", opened, n)
 	}
 }
