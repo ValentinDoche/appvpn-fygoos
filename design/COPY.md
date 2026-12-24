@@ -28,10 +28,11 @@ In the tables, "M" is a mockup, "S" is the shipped `app.js`, "Go" is the Go code
 | username, password | What a provider such as Private Internet Access asks for to sign in | login, user name, user ID, credentials |
 | sign-in details | A token, a private key, or a username and password, whatever the provider | credentials |
 | WireGuard file | The .conf file | configuration, config, conf |
+| OpenVPN file | The .ovpn file | profile, configuration, config |
 | Sign in, Sign out | To add or remove the account or the file | Log in, Connect, Disconnect |
 | Reconnect | To connect again, now | Restart, Retry the VPN |
 | Connect to {place} | To change location | Apply, Save |
-| Replace file | To use another WireGuard file | Replace, Change file |
+| Replace file | To use another WireGuard or OpenVPN file | Replace, Change file |
 | Update token | To use another token | Change token, Renew |
 | Update key | To use another private key | Change key, Renew |
 | Update password | To use another password, or another username | Change password (the one of the provider does not change) |
@@ -45,7 +46,7 @@ In the tables, "M" is a mockup, "S" is the shipped `app.js`, "Go" is the Go code
 
 ### Capitals
 
-Sentence case everywhere: "Leak test", "Sign out", "Kill switch". Names are written as their owner writes them: App VPN, NordVPN, Proton VPN (two words), Surfshark, Private Internet Access, IPVanish, Nord Account, WireGuard, FygoOS, App Center, Docker, IPv6, DNS. The small capitals of card titles are made by the CSS: write "Leak test", not "LEAK TEST".
+Sentence case everywhere: "Leak test", "Sign out", "Kill switch". Names are written as their owner writes them: App VPN, NordVPN, Proton VPN (two words), Surfshark, Private Internet Access, ExpressVPN, CyberGhost, IPVanish, Nord Account, WireGuard, OpenVPN, FygoOS, App Center, Docker, IPv6, DNS. The small capitals of card titles are made by the CSS: write "Leak test", not "LEAK TEST".
 
 ### Punctuation
 
@@ -70,7 +71,7 @@ No exclamation mark, no "please", no "sorry", no "oops". Never a dash as punctua
 - Location: country, then city: "France, Paris". Country alone when no city is chosen.
 - Country: its English name as the provider gives it. Never the code alone.
 - Server: its full name, "fr842.nordvpn.com". Only on the Server row, never in a banner or an event.
-- A WireGuard file: its file name. Never its server address in a banner or an event.
+- A WireGuard or OpenVPN file: its file name. Never its server address in a banner or an event.
 - App: its title from the App Center. More than 3: "qBittorrent, Prowlarr, Sonarr and 2 more".
 
 ## 2. Status vocabulary
@@ -153,14 +154,17 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | --- | --- | --- | --- |
 | signin.step1 | Step 1 of 2: provider | provider | |
 | signin.step2 | Step 2 of 2: sign in | nord-*, pia-*, surfshark-* | |
-| signin.step2file | Step 2 of 2: file | wg-*, proton-*, ipvanish-* | M: "Step 2 of 2: sign in" (nobody signs in to a file) |
+| signin.step2file | Step 2 of 2: file | wg-*, proton-*, ipvanish-*, ovpn-*, express-*, ghost-* | M: "Step 2 of 2: sign in" (nobody signs in to a file) |
 | signin.title | Choose your VPN provider | provider | |
 | signin.proton | Proton VPN | tile, form title | "ProtonVPN": the name of the brand has two words |
 | signin.surfshark | Surfshark | tile, form title | |
 | signin.nord | NordVPN | tile, form title | |
 | signin.pia | Private Internet Access | tile, form title. In full, never "PIA" nor cut: it wraps between words, on two lines, three if the font is wide | |
 | signin.ipvanish | IPVanish | tile, form title | New |
+| signin.express | ExpressVPN | tile, form title | New |
+| signin.ghost | CyberGhost | tile, form title | New |
 | signin.wg | WireGuard file | tile, form title | |
+| signin.ovpn | OpenVPN file | tile, form title | New |
 | signin.soon | Soon | "Soon" tile, under the name. No provider of this version has one: kept for a server that sends one. Hidden from screen readers, which get `signin.soon.sr` | S: "Coming soon" |
 | signin.soon.sr | {name}, not available yet | "Soon" tile, for screen readers: "ExpressVPN, not available yet" | New |
 | signin.back | Back to providers | back button, for screen readers | |
@@ -174,9 +178,15 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | key.refused | see 4, `invalid_key` | surfshark-rejected, Settings | New |
 | login.username | Username | pia-*, Settings | New |
 | login.username.help | It looks like p1234567, not your email address. Where to find it: the welcome email from Private Internet Access. | pia-*. A provider without this sentence has none | New |
-| login.username.empty | Enter your username. | pia-error-username, Settings. Also when both are empty | New |
+| login.username.empty | Enter your username. | pia-error-username, a file of ExpressVPN or CyberGhost, Settings. Also when both are empty | New |
 | login.password | Password | pia-*, Settings | New |
 | login.password.help | App VPN saves it on your NAS, to connect again by itself. It also opens your {provider} account. | pia-* | New |
+| login.usernameopt | Username (optional) | ovpn-* | New |
+| login.passwordopt | Password (optional) | ovpn-* | New |
+| login.username.help.ovpn | Only if your VPN provider gave you a username and password for this file. | ovpn-* | New |
+| login.username.help.express | Not the ones of your ExpressVPN account. They are on the same page as the file. | express-* | New |
+| login.username.help.ghost | Enter the username and password that CyberGhost gives for this file. | ghost-*. No path until someone has read the page of CyberGhost about it | New |
+| login.password.help.file | App VPN saves it on your NAS, to connect again by itself. | ovpn-*, express-*, ghost-*: with a file, it is not the password of the account | New |
 | login.password.empty | Enter your password. | under the password, Settings | New |
 | signin.checking | Checking… | nord-checking, pia-checking, surfshark-checking, wg-checking, Settings | S: "Connecting…" |
 | token.refused | see 4, `bad_credentials` | nord-rejected | |
@@ -184,31 +194,40 @@ The rule: the card shows 4 rows or a sentence, never both, because it can't hold
 | token.unreachable | see 4, `provider_down` | nord-unreachable | |
 | token.trynow | Try again | nord-unreachable, submit button. Nothing is retried by itself | M: "Trying again in a minute." |
 | file.drop | Drop a .conf file here | wg-empty, wg-error-empty | S: "Choose a .conf file" |
-| file.choose | Choose file | wg-empty, wg-error-empty | |
+| file.dropovpn | Drop a .ovpn file here | ovpn-empty, express-empty, ghost-empty | New |
+| file.choose | Choose file | wg-empty, wg-error-empty, ovpn-empty | |
 | file.over | Drop the file to add it | wg-drag-over | |
 | file.replace | Replace file | wg-file-chosen, wg-invalid | M: "Replace" |
 | file.help | Your VPN provider gives you this file. It stays on your NAS. | wg-*, and a provider without its own sentence | |
 | file.help.proton | Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS. | proton-* | New |
 | file.help.ipvanish | IPVanish gives you this file. It stays on your NAS. | ipvanish-*. No path until someone has read the page of IPVanish about it | New |
-| file.submit | Use this file | wg-* | S: "Connect" |
+| file.help.express | Where to find it: the setup page of ExpressVPN › Advanced setup › Manual configuration. Each file is for one location. It stays on your NAS. | express-* | New |
+| file.help.ghost | CyberGhost gives you this file. It stays on your NAS. | ghost-*. No path until someone has read the page of CyberGhost about it | New |
+| file.submit | Use this file | wg-*, ovpn-*, express-*, ghost-* | S: "Connect" |
 | file.empty | Choose a WireGuard file. | wg-error-empty | |
+| file.emptyovpn | Choose an OpenVPN file. | ovpn-*, express-*, ghost-*, no file | New |
 | file.several | You dropped several files. Drop only one. | several files dropped at once: nothing is read, a file already chosen is removed | New |
-| file.invalid | see 4, WireGuard file | wg-invalid | |
+| file.invalid | see 4, the files | wg-invalid, ghost-invalid: under the file. What is typed below stays | |
+| file.login | see 4, `login_needed` and `bad_credentials` | under the password, both fields are marked | New |
 
-A tile has a logo and a name, and nothing else, except "Soon" on a provider that can't be used yet. Order: Proton VPN, Surfshark, NordVPN, Private Internet Access, IPVanish, WireGuard file. The server gives it. ExpressVPN, CyberGhost and OpenVPN are not shown.
+A tile has a logo and a name, and nothing else, except "Soon" on a provider that can't be used yet. Order: Proton VPN, Surfshark, NordVPN, Private Internet Access, ExpressVPN, CyberGhost, IPVanish, WireGuard file, OpenVPN file. The server gives it, and only the ones it can use: the window shows what it gets. Rows at the normal size: six are 3 and 3, eight are 4 and 4, nine are 5 and 4.
 
 Proton VPN and IPVanish use the form of the WireGuard file, with their name, their logo (the letters "IP" for IPVanish, which has none) and their help. The other file.* texts are the same.
+
+ExpressVPN, CyberGhost and "OpenVPN file" use one form: the file, then a username and a password. Both are needed for the two brands. For "OpenVPN file" they are optional, but one without the other is an error (`login.username.empty`, `login.password.empty`). A missing file is said first. App VPN only reads the file then: a wrong username or password shows later, in the banner.
 
 Removed: `signin.nord.help` ("Sign in with an access token from your Nord Account.") and `signin.wg.help` ("Works with any provider that gives you a WireGuard .conf file."), the sentences under the names of the tiles, "Paste your access token" as a placeholder, the state `provider-view-only`.
 
 ### 3.3 Overview: header and banner
 
+In 3.3 to 3.9, "WireGuard file" in a text or a state is "OpenVPN file" with an OpenVPN file (`account.sign` is `file_login`), "an OpenVPN file" after an article. The rows that differ more are written.
+
 In 3.3 to 3.9, {provider} is the name of the provider in use, as the server gives it (`providerName`). The window never writes one itself. The sentences about a token are for a provider that asks for one, those about a username and a password for a login, those about a private key for a key: `account.sign` says which. "WireGuard file" as a state is any provider that gives a file, unless the row says otherwise. For a kind that the window does not know, it shows the name and "Sign out", nothing to update.
 
 | Key | Final text | State | Replaces |
 | --- | --- | --- | --- |
-| header.provider | {provider} · WireGuard | all but loading, the file of Proton VPN or IPVanish too | |
-| header.providerfile | WireGuard file | with the provider "WireGuard file" | S: "WireGuard file · WireGuard" |
+| header.provider | {provider} · {protocol} | all but loading, the file of a brand too. {protocol} is `status.protocol`: WireGuard or OpenVPN, WireGuard when the server does not send it | "{provider} · WireGuard" |
+| header.providerfile | WireGuard file, OpenVPN file | with the provider of that name | S: "WireGuard file · WireGuard" |
 | header.reconnect | Reconnect | all, unless the banner has the button | S: "Disconnect" in the header |
 | banner.ok | **Protected** {n} apps use the VPN in {place}. | connected, leak-* | |
 | banner.okfile | **Protected** {n} apps use the VPN. | connected, WireGuard file | New |
@@ -369,6 +388,7 @@ In 3.3 to 3.9, {provider} is the name of the provider in use, as the server give
 | loc.file.ip | VPN IP address | wireguard-file | |
 | loc.file.help | Your WireGuard file sets the location. To change it, replace the file. | wireguard-file | M: "Your file sets the location. To use another one, replace the file."; S: "... Disconnect and choose another file to change it." |
 | loc.file.helpbrand | Your WireGuard file sets the location. To change it, create a file for another location at {provider}, then replace this one. | wireguard-file, of Proton VPN or IPVanish: instead of loc.file.help | New |
+| loc.file.helpovpnbrand | Your OpenVPN file sets the location. To change it, get a file for another location from {provider}, then replace this one. | file of ExpressVPN or CyberGhost: instead of loc.file.help | New |
 | loc.file.replace | Replace file | wireguard-file | |
 
 ### 3.7 Apps
@@ -405,8 +425,10 @@ Removed: the state `view-only` ("View only", "Only admins can make changes. Open
 | set.key | Signed in with a private key | key | New |
 | set.file | {file name} | wireguard, proton | |
 | set.filehidden | File saved | signed in before the name was stored | New |
+| set.fileuser | Username: {username} | openvpn, under the file name. Never "Signed in as": the provider is not asked when it is saved | New |
+| set.filenouser | Username and password missing | file of ExpressVPN or CyberGhost without its username. With "OpenVPN file", nothing: it may need none | New |
 | set.update | Update token | default | |
-| set.updatelogin | Update password | login | New |
+| set.updatelogin | Update password | login, openvpn (beside Replace file) | New |
 | set.updatekey | Update key | key | New |
 | set.replace | Replace file | wireguard, proton | |
 | set.signout | Sign out | default | S: "Disconnect" |
@@ -465,9 +487,11 @@ Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the
 | dlg.outkey.text | Your private key is deleted from the NAS and {n} apps will use your home connection. | sign-out-key | New |
 | dlg.outkey.textnone | Your private key is deleted from the NAS. | same, no chosen app | New |
 | dlg.outany.text | You are signed out and {n} apps will use your home connection. With no chosen app: "You are signed out." | a kind of sign-in that this window does not know | New |
-| dlg.outfile.title | Remove your WireGuard file? With the file of Proton VPN or IPVanish: `dlg.out.title`, "Sign out of Proton VPN?" | sign-out-file, sign-out-brand | M: "Sign out?" |
+| dlg.outfile.title | Remove your WireGuard file? With the file of a brand: `dlg.out.title`, "Sign out of Proton VPN?" | sign-out-file, sign-out-brand | M: "Sign out?" |
 | dlg.outfile.text | You are signed out, the file is deleted from the NAS and {n} apps will use your home connection. | sign-out-file | M: "Your WireGuard file is deleted from the NAS and 2 apps will use your home connection." |
 | dlg.outfile.textnone | You are signed out and the file is deleted from the NAS. | no chosen app | New |
+| dlg.outovpn.text | Your file, username and password are deleted from the NAS and {n} apps will use your home connection. | sign-out-openvpn, with a username. Without one: dlg.outfile.text | New |
+| dlg.outovpn.textnone | Your file, username and password are deleted from the NAS. | same, no chosen app | New |
 | dlg.out.ok | Sign out | both | |
 | dlg.kill.title | Turn off the kill switch? | kill-switch-off* | |
 | dlg.kill.text | If the VPN drops, these apps will use your home connection: | kill-switch-off, 2 apps or more | |
@@ -483,6 +507,8 @@ Removed: the state `view-only` ("View only", "Signed in", "Open App VPN from the
 | dlg.file.title | Replace {old file}? | replace-file | |
 | dlg.file.titlehidden | Replace your WireGuard file? | old name unknown | New |
 | dlg.file.text | The VPN reconnects with {new file} and the old file is deleted from the NAS. Your choice of apps stays the same. | replace-file | M: "... Your apps stay the same. They may lose internet access for a few seconds." |
+| dlg.file.login | Your username and password stay the same. If you got new ones with this file, update them in Settings. | replace-file, OpenVPN file with a username | New |
+| dlg.file.needed | The sentence of `login_needed`, then: Add them with Update password in Settings, then replace the file. | replace-file, the new file needs a login and none is saved | New |
 | dlg.file.on | Your apps have no internet access until the VPN is connected. | kill switch on | same |
 | dlg.file.off | Your apps may use your home connection until the VPN is connected. | kill switch off | New |
 | dlg.file.ok | Replace file | replace-file | |
@@ -605,10 +631,11 @@ A file saved by an older version can still fail after the sign-in: the banner sh
 | Your current connection is kept | The answer is `tunnel_kept` |
 | Token ending in {last4} | `account.tokenEnd` is there: the token has 32 characters or more |
 | Signed in as {username} | `account.sign` is `login` and `account.username` is there. The provider accepted it when it was saved |
+| Username: {username} | `account.sign` is `file_login` and `account.username` is there. Nothing proves that it is right before the VPN is connected |
 | Signed in with a private key | `account.sign` is `key`. It names the kind of sign-in, true even when the key is missing |
 | A private key | Only its form is checked, then a server answers or not. Never write that Surfshark accepted or refused it |
 | Surfshark shows it only once | Its help page says that the key can't be seen again later |
-| Proton VPN, IPVanish | The user chose this name. Nothing proves that the file comes from there: never write that the provider accepted it |
+| Proton VPN, IPVanish, ExpressVPN, CyberGhost | The user chose this name. Nothing proves that the file comes from there: never write that the provider accepted it |
 | App VPN saves it on your NAS, to connect again by itself | The password is in `config.json`. If only a token of the provider is kept one day, change this sentence |
 | File names | `account.fileName` is there. A sign-in from before 0.4.0 has none |
 | Server address of a file | `status.server`, only while connected. The API never sends the port. Never shown as a server of the provider, in a banner or in "Trying" |
@@ -618,6 +645,7 @@ A file saved by an older version can still fail after the sign-in: the banner sh
 | Home IP address removed from the report | Always: other public addresses are replaced too, but the ones of the VPN provider stay |
 | Your token is deleted from the NAS | After a sign-out. The token stays valid in the Nord Account: never write "revoked" |
 | Your private key is deleted from the NAS | After a sign-out. The key stays valid at Surfshark: never write "revoked" |
+| Your file, username and password are deleted from the NAS | The same, for an OpenVPN file with a username |
 | Your username and password are deleted from the NAS | After a sign-out. The account itself stays: never write "account deleted" |
 | "will use your home connection", sign-out | The sign-out worked. With the code `rules_remain`, show its sentence instead |
 | It stays on your NAS | True for the file. Never say it of a token nor of a password: they are sent to their provider |

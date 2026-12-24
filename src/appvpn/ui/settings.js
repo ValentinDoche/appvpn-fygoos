@@ -1,7 +1,7 @@
 // Settings: the account, the options, the diagnostics and the version. The
 // texts are those of design/COPY.md, 3.8.
 import {
-  SECRETS, badSecret, changeError, esc, fieldError, fileButton, header, icon, isFile, loginInputs, logo, notice, off, providerName, readLogin,
+  SECRETS, badSecret, changeError, esc, fieldError, fileButton, hasLogin, header, icon, isBrand, isFile, loginInputs, logo, notice, off, providerName, readLogin,
   readSecret, secretInput, signKind, signWords
 } from "./parts.js";
 import { fileChosen, killSwitchOffDialog, signOutDialog } from "./dialog.js";
@@ -13,7 +13,6 @@ const NOT_DOWNLOADED = "The diagnostics could not be downloaded. Try again.";
 
 // refused: what is saved can't be used any more, or is missing.
 const refused = (state) => badSecret(state.status.code) && !!signWords(state);
-const isLogin = (state) => signKind(state) === "login";
 
 // ---------- Cards ----------
 
@@ -27,16 +26,19 @@ const cut = (tag, attrs, text) => `<${tag}${attrs} title="${esc(text)}">${esc(te
 
 function accountCard(state, ui) {
   const words = signWords(state), account = state.account || {};
-  if (ui.settings.editing && words) return card("account", "Account", (isLogin(state) ? loginForm : secretForm)(state, ui, words));
-  let saved = "", change = ""; // of a kind this window does not know: only the name and "Sign out"
+  if (ui.settings.editing && words) return card("account", "Account", (hasLogin(state) ? loginForm : secretForm)(state, ui, words));
+  const saved = [], muted = ' class="muted small"';
+  let change = ""; // of a kind this window does not know: only the name and "Sign out"
   if (isFile(state)) {
-    [saved, change] = [account.fileName || "File saved", fileButton(ui)];
-  } else if (words) {
-    saved = words.saved(account);
-    change = `<button type="button" class="btn" data-action="update-credentials" data-key="update-credentials"${off(ui)}>${words.update}</button>`;
+    saved.push(account.fileName || "File saved");
+    change = fileButton(state, ui);
+  }
+  if (words) {
+    saved.push(words.saved(account, isBrand(state)));
+    change += `<button type="button" class="btn" data-action="update-credentials" data-key="update-credentials"${off(ui)}>${words.update}</button>`;
   }
   return card("account", "Account", `<div class="line">${logo(state.provider, providerName(state), 32)}` +
-    `<div class="grow who">${cut("b", "", providerName(state))}${saved ? cut("span", ' class="muted small"', saved) : ""}</div><div class="acts">${change}` +
+    `<div class="grow who">${cut("b", "", providerName(state))}${saved.filter(Boolean).map((text) => cut("span", muted, text)).join("")}</div><div class="acts">${change}` +
     `<button type="button" class="btn danger-text" data-action="signout" data-key="signout"${off(ui)}>Sign out</button></div></div>`);
 }
 
@@ -53,7 +55,7 @@ function secretForm(state, ui, words) {
 // account needs no sign-out, which would remove the kill switch meanwhile.
 function loginForm(state, ui, words) {
   const { saving, signError, at } = ui.settings, alone = at === "username";
-  const [username, password] = loginInputs({ username: { id: "new-username", value: state.account.username }, password: { id: "new-password", grow: true },
+  const [username, password] = loginInputs({ username: { id: "new-username", value: state.account?.username }, password: { id: "new-password", grow: true },
     error: signError, at, checking: saving, passwordHelp: SAME });
   return '<form class="login" data-action="save-credentials" novalidate>' +
     `<div class="field"><label for="new-username">Username</label>${username}${fieldError("new-username-error", alone ? signError : "")}</div>` +
@@ -124,13 +126,13 @@ function focusBack(key, from = []) {
 // fieldKey is the field to go to. The username is usually right already.
 function fieldKey(ctx) {
   const { signError, at } = ctx.ui.settings;
-  if (!isLogin(ctx.state)) return "new-" + signKind(ctx.state);
-  return at === "username" || !signError && !ctx.state.account.username ? "new-username" : "new-password";
+  if (!hasLogin(ctx.state)) return "new-" + signKind(ctx.state);
+  return at === "username" || !signError && !ctx.state.account?.username ? "new-username" : "new-password";
 }
 
 // readNew is what to send, or { error, at } when something is missing.
 function readNew(state) {
-  if (isLogin(state)) return readLogin(control("new-username").value, control("new-password").value);
+  if (hasLogin(state)) return readLogin(control("new-username").value, control("new-password").value);
   const kind = signKind(state);
   return readSecret(kind, control("new-" + kind).value);
 }

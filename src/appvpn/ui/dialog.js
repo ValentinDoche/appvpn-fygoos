@@ -20,7 +20,7 @@
 //   replaceFile(ctx, file)   asks, reads the file and sends it
 //   fileChosen               the same, for the "change" of a fileButton
 
-import { count, esc, icon, isBrand, isFile, notice, providerName, signWords } from "./parts.js";
+import { FILES, count, esc, fileWord, icon, isBrand, isFile, notice, providerName, signKind, signWords } from "./parts.js";
 import { focusLater, patch, settle } from "./render.js";
 
 // ---------- The dialogs (design/COPY.md, 3.9) ----------
@@ -38,8 +38,8 @@ function names(apps) {
 export function signOutDialog(state) {
   if (!state?.signedIn) return null;
   const n = chosen(state).length, home = `${count(n, "app")} will use your home connection.`;
-  const title = isFile(state) && !isBrand(state) ? "Remove your WireGuard file?" : `Sign out of ${providerName(state)}?`;
-  const text = isFile(state)
+  const title = isFile(state) && !isBrand(state) ? `Remove your ${fileWord(state)}?` : `Sign out of ${providerName(state)}?`;
+  const text = isFile(state) && !state.account?.username
     ? n ? `You are signed out, the file is deleted from the NAS and ${home}` : "You are signed out and the file is deleted from the NAS."
     : `${signWords(state)?.deleted || "You are signed out"}${n ? " and " + home : "."}`;
   return { title, body: `<p>${text}</p>`, ok: "Sign out", danger: true };
@@ -71,8 +71,9 @@ export function killSwitchOffDialog(state) {
 export function replaceFileDialog(state, newName) {
   if (!state?.signedIn || !isFile(state)) return null;
   return {
-    title: `Replace ${state.account?.fileName || "your WireGuard file"}?`,
+    title: `Replace ${state.account?.fileName || "your " + fileWord(state)}?`,
     body: `<p>The VPN reconnects with <b>${esc(newName)}</b> and the old file is deleted from the NAS. Your choice of apps stays the same.</p>` +
+      (state.account?.username ? "<p>Your username and password stay the same. If you got new ones with this file, update them in Settings.</p>" : "") +
       `<p>Your apps ${state.killSwitch ? "have no internet access" : "may use your home connection"} until the VPN is connected.</p>`,
     ok: "Replace file"
   };
@@ -82,7 +83,15 @@ export function replaceFileDialog(state, newName) {
 // the dialog.
 export function replaceFile(ctx, file) {
   return ctx.confirm((state) => replaceFileDialog(state, file.name),
-    async () => ctx.send("signin", { provider: ctx.state.provider, conf: await readFile(file), confName: file.name }));
+    async () => {
+      const { provider } = ctx.state, kind = signKind(ctx.state);
+      try {
+        await ctx.send("signin", { provider, ...await readFile(file, kind) });
+      } catch (e) {
+        if (e.code === "login_needed") e.message += " Add them with Update password in Settings, then replace the file.";
+        throw e;
+      }
+    });
 }
 
 export function fileChosen(input, ctx) {
@@ -91,17 +100,15 @@ export function fileChosen(input, ctx) {
   if (file) replaceFile(ctx, file);
 }
 
-// ---------- WireGuard file ----------
+// ---------- Reading a file ----------
 
-export const MAX_FILE = 32 << 10; // maxConf in Go
-export const FILE_TOO_LARGE = "This file is too large for a WireGuard file. Choose another one.";
-
-// readFile resolves to the text of a file, never kept by the window. It rejects
-// with a sentence, before reading a file that is too large.
-export async function readFile(file) {
-  if (file.size > MAX_FILE) throw new Error(FILE_TOO_LARGE);
+// readFile resolves to what to send for a file of this kind (FILES), never kept
+// by the window. It rejects with a sentence, before reading one that is too large.
+export async function readFile(file, kind) {
+  const { max, large, body } = FILES[kind];
+  if (file.size > max) throw new Error(large);
   try {
-    return await file.text();
+    return body(await file.text(), file.name);
   } catch {
     throw new Error("This file could not be read. Choose it again.");
   }

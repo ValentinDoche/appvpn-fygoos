@@ -1,11 +1,11 @@
 // Sign in: the provider, then its token, its private key, its username and
-// password, or a file.
+// password, or a file, with a username and password or not.
 //
 // What is typed is only in its field, and the content of the file is read for
 // the request alone: neither is ever in ui nor in the HTML.
-import { FILE_TOO_LARGE, MAX_FILE, readFile } from "./dialog.js";
+import { readFile } from "./dialog.js";
 import {
-  SECRETS, badSecret, brand, esc, fieldError, fileHelp, icon, loginInputs, logo, notice, readLogin, readSecret, retryButton, secretInput, usernameHelp
+  FILES, SECRETS, badSecret, brand, esc, fieldError, fileHelp, icon, isPlainFile, loginInputs, logo, notice, readLogin, readSecret, retryButton, secretInput, usernameHelp
 } from "./parts.js";
 import { focusLater } from "./render.js";
 
@@ -22,9 +22,22 @@ const FORMS = {
   },
   file: {
     step: "file", fields: fileField, submit: "Use this file", typed: [], focus: () => "file",
-    read: (my) => my.file ? { body: {} } : { error: "Choose a WireGuard file." }
+    read: (my) => my.file ? { body: {} } : { error: FILES.file.empty, at: "file" }
+  },
+  file_login: {
+    step: "file", submit: "Use this file", typed: ["username", "password"],
+    fields: (my) => fileField(about(my, true)) + loginFields(about(my, false)),
+    focus: (my) => my.at === "file" || !my.error && !my.notice ? "file" : my.at === "username" || !control("username").value ? "username" : "password",
+    read(my) {
+      if (!my.file) return { error: FILES.file_login.empty, at: "file" };
+      const username = control("username").value, password = control("password").value;
+      return isPlainFile(my.provider.id) && !username.trim() && !password ? { body: {} } : readLogin(username, password);
+    }
   }
 };
+
+// about keeps the error for the file, or for the other fields of the same form.
+const about = (my, file) => (my.at === "file") === file ? my : { ...my, error: "", at: "" };
 
 // secretForm is the form of one secret field, a token or a key.
 function secretForm(kind) {
@@ -41,7 +54,8 @@ const usable = (p) => !p.soon && Object.hasOwn(FORMS, p.sign);
 // Errors about what was typed or the file itself: shown under the field. The
 // others are not its fault: a notice, and "Try again".
 const FILE_ERRORS = ["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
-const ofField = (code) => badSecret(code) || FILE_ERRORS.includes(code);
+// fieldOf is what an error is about (at), "" for the others.
+const fieldOf = (code) => FILE_ERRORS.includes(code) ? "file" : badSecret(code) || code === "login_needed" ? "both" : "";
 
 // tile: only a usable provider is a control. role="list" is for Safari, which
 // drops the list with its bullets.
@@ -79,21 +93,23 @@ function secretField(kind, my) {
 }
 
 function loginFields(my) {
-  const { id, name } = my.provider, { error, at } = my, alone = at === "username", help = usernameHelp(id);
-  const passwordHelp = `App VPN saves it on your NAS, to connect again by itself. It also opens your ${esc(name)} account.`;
+  const { id, name, sign } = my.provider, { error, at } = my, alone = at === "username", help = usernameHelp(id);
+  const optional = sign === "file_login" && isPlainFile(id) ? " (optional)" : "";
+  // With a file, the username and password are not those of the account.
+  const passwordHelp = "App VPN saves it on your NAS, to connect again by itself." + (sign === "login" ? ` It also opens your ${esc(name)} account.` : "");
   const [username, password] = loginInputs({ username: region("username"), password: region("password"),
     error, at, checking: !!my.checking, usernameHelp: help, passwordHelp });
-  return field("username", '<label for="username">Username</label>' + username, alone ? error : "", help) +
-    field("password", '<label for="password">Password</label>' + password, alone ? "" : error, passwordHelp);
+  return field("username", `<label for="username">Username${optional}</label>` + username, alone ? error : "", help) +
+    field("password", `<label for="password">Password${optional}</label>` + password, alone ? "" : error, passwordHelp);
 }
 
 function fileField(my) {
-  const over = my.over && !my.checking, help = fileHelp(my.provider.id);
-  const input = `<input type="file" class="sr" id="file" accept=".conf,text/plain" data-action="file" data-key="file" aria-describedby="${my.error ? "file-error " : ""}file-help"${my.error ? ' aria-invalid="true"' : ""}${my.checking ? " disabled" : ""}>`;
+  const over = my.over && !my.checking, help = fileHelp(my.provider.id), { accept, type } = FILES[my.provider.sign];
+  const input = `<input type="file" class="sr" id="file" accept="${accept}" data-action="file" data-key="file" aria-describedby="${my.error ? "file-error " : ""}file-help"${my.error ? ' aria-invalid="true"' : ""}${my.checking ? " disabled" : ""}>`;
   let inside;
   if (over) inside = icon("file", 24) + "<b>Drop the file to add it</b>";
   else if (my.file) inside = `${icon("file", 20)}<b class="grow">${esc(my.file.name)}</b>${my.checking ? "" : '<span class="btn">Replace file</span>'}`;
-  else inside = '<span class="muted">Drop a .conf file here</span><span class="btn">Choose file</span>';
+  else inside = `<span class="muted">Drop a ${type} file here</span><span class="btn">Choose file</span>`;
   return field("file", `<label class="drop${over ? " over" : my.file ? " chosen" : ""}" data-action="drop" data-region="drop">${input}${inside}</label>`, my.error, help);
 }
 
@@ -127,8 +143,9 @@ function fail(ctx, change) {
 function choose(ctx, files) {
   const my = ctx.ui.signin;
   if (my.checking || !files.length) return;
-  if (files.length > 1) return fail(ctx, { file: null, error: "You dropped several files. Drop only one." });
-  Object.assign(my, { file: files[0], notice: "", error: files[0].size > MAX_FILE ? FILE_TOO_LARGE : "" });
+  if (files.length > 1) return fail(ctx, { file: null, error: "You dropped several files. Drop only one.", at: "file" });
+  const { max, large } = FILES[my.provider.sign], tooLarge = files[0].size > max;
+  Object.assign(my, { file: files[0], notice: "", error: tooLarge ? large : "", at: tooLarge ? "file" : "" });
   ctx.render();
 }
 
@@ -145,9 +162,9 @@ async function send(ctx) {
   const body = { provider: id, ...typed };
   if (file) {
     try {
-      Object.assign(body, { conf: await readFile(file), confName: file.name });
+      Object.assign(body, await readFile(file, sign));
     } catch (e) {
-      if (my.checking === abort) fail(ctx, { error: e.message });
+      if (my.checking === abort) fail(ctx, { error: e.message, at: "file" });
       return;
     }
     if (my.checking !== abort) return;
@@ -156,7 +173,8 @@ async function send(ctx) {
     await ctx.request("signin", body, { abort });
   } catch (e) {
     if (my.checking === abort) {
-      fail(ctx, ofField(e.code) ? { error: e.message, at: "both" } : { notice: e.message });
+      const at = fieldOf(e.code);
+      fail(ctx, at ? { error: e.message, at } : { notice: e.message });
     }
     ctx.refresh(); // it may be saved all the same
     return;
@@ -175,10 +193,10 @@ function clearFields(sign) {
   }
 }
 
-// typing: what was wrong may be right now.
+// typing: what was wrong may be right now, but not the file.
 function typing(el, ctx) {
   const my = ctx.ui.signin;
-  if (!my.error && !my.notice) return;
+  if (my.at === "file" || !my.error && !my.notice) return;
   my.error = my.at = my.notice = "";
   ctx.render();
 }
@@ -188,7 +206,7 @@ export const signin = {
   // provider: the one chosen, an entry of state.providers, null in step 1. It is
   // kept: the state no longer has them once signed in, even from another window.
   // file: the File chosen, not its content. error: under the field. at: which one,
-  // for a login (see loginInputs). notice: above the button. checking: the
+  // "file" or as in loginInputs. notice: above the button. checking: the
   // AbortController of the request in progress.
   init: () => ({ provider: null, file: null, over: false, error: "", at: "", notice: "", checking: null }),
   // Signed out again, maybe from another window: what was in progress is over.

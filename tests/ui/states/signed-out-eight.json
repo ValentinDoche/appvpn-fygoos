@@ -1,0 +1,110 @@
+{
+  "version": "0.4.0-1",
+  "signedIn": false,
+  "protection": "none",
+  "provider": "",
+  "providers": [
+    {
+      "id": "protonvpn",
+      "name": "Proton VPN",
+      "sign": "file"
+    },
+    {
+      "id": "surfshark",
+      "name": "Surfshark",
+      "sign": "key"
+    },
+    {
+      "id": "nordvpn",
+      "name": "NordVPN",
+      "sign": "token"
+    },
+    {
+      "id": "pia",
+      "name": "Private Internet Access",
+      "sign": "login"
+    },
+    {
+      "id": "expressvpn",
+      "name": "ExpressVPN",
+      "sign": "file_login"
+    },
+    {
+      "id": "cyberghost",
+      "name": "CyberGhost",
+      "sign": "file_login"
+    },
+    {
+      "id": "ipvanish",
+      "name": "IPVanish",
+      "sign": "file"
+    },
+    {
+      "id": "wireguard",
+      "name": "WireGuard file",
+      "sign": "file"
+    }
+  ],
+  "status": {
+    "state": "disconnected",
+    "reconnecting": false
+  },
+  "country": "",
+  "city": "",
+  "killSwitch": true,
+  "blockIPv6": true,
+  "ipv6Blocked": true,
+  "apps": [
+    {
+      "name": "prowlarr",
+      "title": "Prowlarr",
+      "user": "prowlarr",
+      "running": true,
+      "docker": false,
+      "selected": false,
+      "protection": "off"
+    },
+    {
+      "name": "qbittorrent-nox",
+      "title": "qBittorrent",
+      "user": "qbittorrent-nox",
+      "running": true,
+      "docker": false,
+      "selected": false,
+      "protection": "off"
+    },
+    {
+      "name": "sonarr",
+      "title": "Sonarr",
+      "user": "sonarr",
+      "running": false,
+      "docker": false,
+      "selected": false,
+      "protection": "off"
+    },
+    {
+      "name": "jellyfin",
+      "title": "Jellyfin",
+      "user": "jellyfin",
+      "running": true,
+      "docker": false,
+      "selected": false,
+      "protection": "off"
+    },
+    {
+      "name": "homeassistant",
+      "title": "Home Assistant",
+      "user": "homeassistant",
+      "running": true,
+      "docker": true,
+      "selected": false,
+      "protection": "unsupported"
+    }
+  ],
+  "speed": [],
+  "totalDown": 0,
+  "totalUp": 0,
+  "leak": null,
+  "leakRunning": false,
+  "rulesFailed": false
+}

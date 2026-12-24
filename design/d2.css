@@ -13,6 +13,7 @@
    min-height, not height: a name on three lines or a larger text makes its row taller, it is never cut. */
 .choices { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--g-m); }
 .choices:has(> :nth-child(6):last-child) { max-width: 444px; }
+.choices:has(> :nth-child(7):last-child), .choices:has(> :nth-child(8):last-child) { max-width: 596px; }
 .choices > li { display: flex; }
 .choice { position: relative; width: 140px; min-height: 140px; padding: 20px 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; line-height: 18px; border: 1px solid var(--control); border-radius: var(--r-l); background: var(--card); color: var(--text); }
 .choice b { margin-top: var(--g-m); max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
@@ -25,6 +26,9 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 .choice .when { margin-top: auto; font-size: var(--f-xs); line-height: 16px; }
 /* margin auto, as .providers: a form taller than the window scrolls from its top. */
 .signin { width: 520px; max-width: 100%; margin: auto; padding: var(--pad-card); display: flex; flex-direction: column; gap: var(--g-l); }
+/* A file with a username and a password: tighter, so that it fits in the normal window. */
+.center:has(.drop):has([type="password"]) { padding-top: 12px; padding-bottom: 12px; }
+.signin:has(.drop):has([type="password"]) { gap: var(--g-m); }
 .signin .head { display: flex; align-items: center; gap: var(--g-m); }
 .square { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--control); border-radius: var(--r-s); background: var(--card); }
 .square:hover { border-color: var(--muted); }
