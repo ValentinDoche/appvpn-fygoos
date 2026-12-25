@@ -41,7 +41,7 @@ createServer(async (req, res) => {
     if (current === "forbidden") return send(403, { error: "Open App VPN from the FygoOS desktop, as an admin.", code: "not_admin" });
     if (current === "slow") await wait(12000);
     if (path === "api/countries" && ["many", "long-names"].includes(current)) return send(200, longCountries());
-      if (path === "api/countries") return send(200, ["pia", "surfshark"].includes(readState(current).provider) ? UNCOUNTED : COUNTRIES);
+    if (path === "api/countries") return send(200, ["pia", "surfshark"].includes(readState(current).provider) ? UNCOUNTED : COUNTRIES);
     if (req.method === "POST") {
       await wait(400);
       if (fail) return send(400, { error: "The change failed (" + fail + ").", code: fail });
