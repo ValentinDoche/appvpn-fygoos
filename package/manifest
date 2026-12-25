@@ -1,5 +1,5 @@
 appname=appvpn
-version=0.6.0-1
+version=0.7.0-1
 display_name=App VPN
 desc=<p>Send the internet traffic of the apps you choose, such as qBittorrent or Prowlarr, through a VPN. The rest of the NAS keeps its normal connection.</p><p><br><a href="https://github.com/ValentinDoche/appvpn-fygoos">Package repository</a></p>
 source=thirdparty
@@ -12,4 +12,4 @@ desktop_uidir=ui
 desktop_applaunchname=appvpn.main
 checkport=false
 ctl_stop=true
-changelog=Features: Private Internet Access, Surfshark, Proton VPN, IPVanish, ExpressVPN, CyberGhost and any OpenVPN file; PIA port forwarding, set in qBittorrent. Fixes: what enters by the VPN is dropped unless it answers an app, stricter DNS.
+changelog=Features: with the kill switch on, the chosen apps are blocked from the start of the NAS, and stay blocked until the VPN is up. Fixes: they also stay blocked after a restart when the settings are damaged. Core: a small system service, appvpn-boot.
