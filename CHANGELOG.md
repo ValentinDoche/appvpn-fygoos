@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Core
+
+- gateway-fygoos 1.4.1. Nothing changes in App VPN: the new parts (a waiting page that reloads by itself, an option to hide the prefix) are for apps served through the gateway. ([8d921c6](https://github.com/ValentinDoche/appvpn-fygoos/commit/8d921c6))
+
 ## 0.8.0-1
 
 Window version: App VPN fits a phone, a tablet and full screen.
