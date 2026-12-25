@@ -461,3 +461,11 @@ func TestThePortSettingsGoWithTheirAccount(t *testing.T) {
 		}
 	}
 }
+
+// oneApp is signed in with one app, not readable: its last known user is used.
+func oneApp() Config {
+	cfg := defaultConfig()
+	cfg.Provider, cfg.Token = ProviderNordVPN, "test"
+	cfg.Apps, cfg.AppUIDs = []string{"mine"}, map[string]int{"mine": 21001}
+	return cfg
+}

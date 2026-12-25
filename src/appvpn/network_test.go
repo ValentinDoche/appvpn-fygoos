@@ -144,14 +144,6 @@ const (
 	inPlace = "apply [21001] kill switch true tunnel true"
 )
 
-// oneApp is signed in with one app, not readable: its last known user is used.
-func oneApp() Config {
-	cfg := defaultConfig()
-	cfg.Provider, cfg.Token = ProviderNordVPN, "test"
-	cfg.Apps, cfg.AppUIDs = []string{"mine"}, map[string]int{"mine": 21001}
-	return cfg
-}
-
 func fakeManager(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
 	t.Helper()
 	dir := t.TempDir()
