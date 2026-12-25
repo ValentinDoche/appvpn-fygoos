@@ -77,6 +77,13 @@ func playOpenVPN() {
 		released = true
 		switch play {
 		case "dies":
+			// The lines ask for the login again. Gone before the answer, App VPN
+			// could not write it, and would not read that the client connected.
+			for !strings.HasPrefix(line, "password ") {
+				if line, err = in.ReadString('\n'); err != nil {
+					os.Exit(0)
+				}
+			}
 			fmt.Println("[server] Inactivity timeout (--ping-restart), restarting canary")
 			os.Exit(1)
 		case "compressed":
