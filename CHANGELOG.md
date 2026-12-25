@@ -5,6 +5,7 @@
 ### Fixes
 
 - NordVPN: a slow answer of its servers to one request no longer makes the others wait, and an answer that is too large or sends to another address is refused. ([54c0c3f](https://github.com/ValentinDoche/appvpn-fygoos/commit/54c0c3f))
+- NordVPN: its requests no longer use the proxy set on the NAS, if any, as for the other providers. ([54c0c3f](https://github.com/ValentinDoche/appvpn-fygoos/commit/54c0c3f))
 
 ### CI/CD
 
