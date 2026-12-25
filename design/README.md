@@ -32,11 +32,12 @@ Open `index.html` in a browser: no server and no build needed. The bar above eac
 
 ## House rules
 
-- The window is 1100x596. The page never scrolls, only inner lists do. Two exceptions: Settings with port forwarding, which has more to say than the window can hold, and a window under 900 px, where the cards are in one column with the height of their content.
+- The window is 1100x596, and these files draw that size. The other sizes, from a phone to a full screen, are in `RESPONSIVE.md`.
+- From 1100 px the page never scrolls, only inner lists do. Two exceptions: Settings with port forwarding at 1100x596, which has more to say than the window can hold, and very long names. Under 1100 px the page scrolls, never sideways.
 - Light and dark are both designed. Dark is the class `dark` on `<html>`.
 - No inline style, no web font, no external file. Icons are inline SVG.
 - Plain English: "choose", "can't", "Recommended server", "VPN" (not "tunnel"). Sentence case.
-- Sizes follow the canvas, in the 1100x596 version already shipped in `app.css`: sidebar 72, header 64 (taller on Overview under 520 px: the provider goes under the title), page title 20 (21 in `app.css`), buttons 38 (main action 44), inputs 40, chips 26, content padding 16/24/20.
+- Sizes follow the canvas, in the 1100x596 version already shipped in `app.css`: sidebar 72, header 64 (52 or more in one column; under 560 px what is beside the title goes under it), page title 20 (21 in `app.css`), buttons 38 (main action 44), inputs 40, chips 26, content padding 16/24/20.
 - The canvas loads Inter from Google Fonts. The app loads nothing from outside: Inter is first in the font stack, then the system font.
 - Never colour alone: each status has an icon and a word, a selected row has a tick.
 
@@ -53,7 +54,7 @@ Everything comes from the tokens at the top of `base.css`. No colour, radius, ga
 | Surfaces | `--plate` and `--on-plate` (under a provider logo or its letters), `--knob`, `--scrim`, `--shadow`, `--dialog-line` (`--control` in dark, or the dialog has no visible edge) |
 
 - Icon strokes follow the size: 12 is 2.6, 16 and 18 are 2, 20 is 1.8, 22 is 2.2, 24 is 1.8, 26 is 2, 32 is 1.6. The warning triangle has one drawing: 12 in a chip, 16 in a field error or a row, 18 in a notice, 20 in a verdict, 22 in the banner.
-- Provider logos have two sizes: 40 in a tile, 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colours of their brands, on a white plate (`--plate`) in dark, and are hidden from screen readers. The CyberGhost logo is its own trademarked logo, redrawn from an image supplied by the owner, without any license claim; the others are from Simple Icons. Letters, when there is no logo, have the same sizes, on a neutral plate.
+- Provider logos have two sizes: 40 in a tile (52 and 64 in a large window, where the tiles grow), 32 beside a name (step 2 of the sign-in, Account card of Settings, file card of Location). They have the colours of their brands, on a white plate (`--plate`) in dark, and are hidden from screen readers. The CyberGhost logo is its own trademarked logo, redrawn from an image supplied by the owner, without any license claim; the others are from Simple Icons. Letters, when there is no logo, have the same sizes, on a neutral plate.
 - Under the pointer, the edge of a button or an option becomes `--muted`. The two large zones of the sign-in, the provider tile and the file zone, take `--accent`.
 - "Soon" is not a disabled control: `--muted` text and a `--line` edge, no opacity. Its logo is grey, and in dark its white plate is dimmed. A real disabled control keeps its colours, with an opacity.
 - One icon per meaning: lock is "blocked", in the leak card too (and the not-an-admin page), triangle is "exposed" or a warning, question mark is "unknown", shield is App VPN and "Protected" in the banner, tick is "Protected" in a chip, a passed test or a selected row. A verdict about an old test, or no test, has no icon.

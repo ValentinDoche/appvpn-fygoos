@@ -2,11 +2,19 @@
 
 ## Unreleased
 
+### Features
+
+- The window fits a phone, a tablet and a small window: one column, a page that scrolls, and a navigation bar at the bottom on a phone and an upright tablet. ([97d9ebb](https://github.com/ValentinDoche/appvpn-fygoos/commit/97d9ebb)) ([d8ebf1c](https://github.com/ValentinDoche/appvpn-fygoos/commit/d8ebf1c))
+- Touch: on a narrow screen, buttons and lists are at least 44 px high, and what was only in a tooltip is written on the page. ([f4db6c3](https://github.com/ValentinDoche/appvpn-fygoos/commit/f4db6c3))
+- Large window and full screen: the content grows with the window, up to 1600 px wide, and stays centred. The default window does not change. ([06c55a7](https://github.com/ValentinDoche/appvpn-fygoos/commit/06c55a7))
+- In the FygoOS mobile app, changing page does not reload the window, and the back button leaves App VPN instead of going through the pages. ([c1085d9](https://github.com/ValentinDoche/appvpn-fygoos/commit/c1085d9)) ([8744406](https://github.com/ValentinDoche/appvpn-fygoos/commit/8744406))
+
 ### Fixes
 
 - NordVPN: a slow answer of its servers to one request no longer makes the others wait, and an answer that is too large or sends to another address is refused. ([54c0c3f](https://github.com/ValentinDoche/appvpn-fygoos/commit/54c0c3f))
 - NordVPN: its requests no longer use the proxy set on the NAS, if any, as for the other providers. ([54c0c3f](https://github.com/ValentinDoche/appvpn-fygoos/commit/54c0c3f))
 - While a network command of the NAS is slow, the window still shows the last known state for a few seconds. If it lasts, the window says as before that the status is unknown. ([796b736](https://github.com/ValentinDoche/appvpn-fygoos/commit/796b736)) ([bdab986](https://github.com/ValentinDoche/appvpn-fygoos/commit/bdab986))
+- With the dark theme, the window no longer opens with a light flash, and it appears sooner. ([448b4bb](https://github.com/ValentinDoche/appvpn-fygoos/commit/448b4bb))
 
 ### CI/CD
 

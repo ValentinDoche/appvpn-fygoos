@@ -2,11 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>App VPN</title>
 <link rel="icon" href="icon.svg">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="app.css">
 <script type="module" src="app.js"></script>
+<!-- What app.js imports, all at once instead of one level after the other. -->
+<link rel="modulepreload" href="apps.js">
+<link rel="modulepreload" href="banner.js">
+<link rel="modulepreload" href="core.js">
+<link rel="modulepreload" href="dialog.js">
+<link rel="modulepreload" href="frame.js">
+<link rel="modulepreload" href="location.js">
+<link rel="modulepreload" href="logos.js">
+<link rel="modulepreload" href="overview.js">
+<link rel="modulepreload" href="page.js">
+<link rel="modulepreload" href="parts.js">
+<link rel="modulepreload" href="port.js">
+<link rel="modulepreload" href="providers.js">
+<link rel="modulepreload" href="render.js">
+<link rel="modulepreload" href="settings.js">
+<link rel="modulepreload" href="signin.js">
 </head>
 <body>
 <div id="live-polite" class="sr" aria-live="polite"></div>

@@ -64,13 +64,6 @@ svg { flex-shrink: 0; }
 .main { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
 .top { height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: var(--g-l); padding: 0 32px; border-bottom: 1px solid var(--line); }
 .top .btn { min-width: 128px; }
-/* In a narrow window the provider goes under the title: on one line, never cut. */
-@media (max-width: 519px) {
-  .top:has(> .provider) { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 4px; padding-top: 12px; padding-bottom: 12px; }
-  .top > .provider { order: 1; flex-basis: 100%; }
-  .top { gap: var(--g-s); padding: 0 24px; }
-  .top .btn { min-width: 0; }
-}
 /* The place of a button shown elsewhere now. */
 .top > :empty:not(.grow) { display: none; }
 .content { flex-grow: 1; min-height: 0; overflow: auto; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: var(--g-l); }
@@ -163,11 +156,6 @@ svg { flex-shrink: 0; }
 .banner.slim { min-height: 48px; padding: 5px 12px; }
 .banner.slim .sign { width: 28px; height: 28px; }
 .banner.slim .say b { display: inline; margin-right: var(--g-s); font-size: var(--f-m); }
-/* In a narrow window the button goes under the sentence, which would have a few letters by line beside it. */
-@media (max-width: 519px) {
-  .banner { flex-wrap: wrap; }
-  .banner .say { flex: 1 1 180px; }
-}
 
 /* Overview: the banner, then the 2x2 grid of the canvas (Connection, Speed, Apps, Leak test). */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--g-l); }
@@ -260,7 +248,7 @@ th.group { height: 36px; background: var(--bg); font-size: var(--f-s); font-weig
 .providers .title { text-align: center; }
 .providers h1 { font-size: var(--f-2xl); }
 .providers .title p { margin-top: 4px; text-wrap: balance; }
-/* Square tiles of 140: five in a row from 828, two at 400, six in two rows of three, seven and eight in two rows of four at most. They wrap, they never grow with the window.
+/* Square tiles of 140: five in a row from 828, two at 400, six in two rows of three, seven and eight in two rows of four at most. They wrap. They grow only with the queries Large and Full, below.
    min-height, not height: a name on three lines or a larger text makes its row taller, it is never cut. */
 .choices { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--g-m); }
 .choices:has(> :nth-child(6):last-child) { max-width: 444px; }
@@ -357,22 +345,292 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 /* Solid, for the confirm button of a dialog. */
 .btn.danger { background: var(--alarm); border-color: var(--alarm-line); color: var(--on-alarm); }
 
-@media (max-width: 860px) { .settings { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 900px) {
-  .grid2, .cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .content.fit { overflow: auto; }
-  /* One column: each card has the height of its content and the page scrolls. The cards would cut their last rows. */
-  .content.fit > .grid2 { flex: none; min-height: 0; }
-  .grid2 .chart, .grid2 .skel.fill { flex: none; height: 96px; }
+/* ---------- Other sizes ----------
+   The default window, 1100x596, is above: at that size exactly none of these queries matches, and its picture never changes
+   (tests/ui/css.test.mjs). A new size goes in one of them, never in a new one. Why: design/RESPONSIVE.md. */
+
+/* Small: phone, tablet, zoomed window. The page scrolls, not the content of a fixed page. */
+@media (max-width: 1099.98px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* relative: what only screen readers read is placed in the page, not under the window. */
+  .main { position: relative; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-top: 64px; overflow-wrap: anywhere; }
+  .top { position: sticky; top: 0; z-index: 6; padding: 0 24px; background: var(--bg); }
+  /* A title keeps its words whole: what is beside it wraps. */
+  .top h1 { flex-shrink: 0; overflow-wrap: normal; }
+  .content, .content.fit, .content.fit:has(> .grid2) { flex: 1 0 auto; overflow: visible; }
+  .center, .center:has(.drop):has([type="password"]) { flex: 1 0 auto; overflow: visible; padding: 24px 24px 24px; }
+  .content.fit > .grid2, .content.fit > .cols { flex: none; min-height: 0; }
+  .grid2, .cols { grid-template-rows: none; }
+  dl { grid-template-columns: 112px minmax(0, 1fr); }
+  .grid2 .chart, .grid2 .skel.fill { flex: 1 0 96px; }
   .grid2 .applist { max-height: 238px; }
-  .content.fit > .cols { flex: none; }
-  .cols > .card > .list, .cols > .card > .options { flex: none; max-height: 252px; }
+  /* On its own line. Text, not a control: the order of the keyboard does not change. */
+  .grid2 .row { flex-wrap: wrap; }
+  .grid2 .tested { order: 1; flex: 1 1 100%; text-align: left; }
+  .banner, .notice { flex-wrap: wrap; }
+  .banner .say, .notice > p { flex: 1 1 180px; }
+  /* In sight wherever the page is: the switch that failed may be far under it. Opaque: --bad-soft is not. */
+  .alerts.in[data-region="problem"] { position: sticky; top: 72px; z-index: 5; border-radius: var(--r-m); background: var(--bg); }
+  .main:has(.alerts.in[data-region="problem"] > *) { scroll-padding-top: calc(144px + env(safe-area-inset-top)); }
+  .cols > .card > .list, .cols > .card > .options { flex: 0 1 auto; max-height: 336px; }
+  .stack > .card.table { flex: none; overflow: visible; }
+  thead th { position: static; }
+  /* Each column has room for its longest word ("Not using VPN", an address, "Use VPN"), the name takes the rest. An address never breaks.
+     --cell: from 6 at 560 to 12 at 700, for the names. */
+  table { --cell: clamp(6px, calc(4.3vw - 18px), 12px); }
+  th, td { padding: 0 var(--cell); }
+  th:first-child, .tip td { padding-left: 12px; }
+  td.r, th.r { padding-right: 12px; }
+  td .chip { padding: 0 var(--cell); }
+  .c-app { width: auto; } .c-status { width: max(calc(112px + 4 * var(--cell)), 21vw); }
+  .c-ip { width: max(calc(106px + 2 * var(--cell)), 18vw); } .c-use { width: max(calc(68px + var(--cell)), 12vw); }
+  td.num { overflow-wrap: normal; }
+  /* The card no longer hides what is over its round corners. */
+  thead th:first-child { border-top-left-radius: calc(var(--r-l) - 1px); }
+  thead th:last-child { border-top-right-radius: calc(var(--r-l) - 1px); }
+  .content { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .center, .center:has(.drop):has([type="password"]) { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .side { width: calc(72px + env(safe-area-inset-left)); padding-left: env(safe-area-inset-left); }
+  .main { padding-right: env(safe-area-inset-right); }
+  .main:only-child { padding-left: env(safe-area-inset-left); }
+  /* Every control answers on 44x44, by its size or by a zone around it (::before). */
+  button, a, label { touch-action: manipulation; }
+  .btn, .input, .search { height: 44px; }
+  .btn.lg { height: 48px; }
+  /* 16: under that, iOS zooms the page when a field takes the focus. */
+  .input, .search input { font-size: var(--f-l); }
+  .square { width: 44px; height: 44px; }
+  .switch::before { content: ""; position: absolute; inset: -10px 0; }
+  .link { position: relative; }
+  .link::before { content: ""; position: absolute; inset: -10px -8px; }
+  .says .link::before { inset: -13px -8px; }
+  /* Room for its zone, under the one of the switch. */
+  .says:has(.link) { margin-top: 12px; }
+  .files li { min-height: 44px; }
+  /* A larger text, or the button of 44, makes the zone taller. */
+  .field > .drop, .field > .drop.chosen, .signin:has([type="password"]) .drop:not(.more) { height: auto; min-height: 64px; padding-top: 12px; padding-bottom: 12px; }
+  .field > .drop.more { padding-top: 0; padding-bottom: 0; min-height: 52px; }
 }
-@media (max-width: 519px) { .grid2 dl { grid-template-columns: 112px minmax(0, 1fr); } }
-/* The note of a country goes under its name, and the tick stays in the row. */
-@media (max-width: 419px) {
-  .item { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; row-gap: 0; align-content: center; height: auto; min-height: 42px; padding: 4px 12px; }
+
+/* Written: what the default window says in a tooltip, or cuts, is written. */
+@media (max-width: 1099.98px), (min-width: 1100px) and (min-height: 700px) {
+  .side a { width: 64px; height: 52px; flex-direction: column; gap: 2px; text-decoration: none; }
+  .side a::after { content: attr(aria-label); font-size: var(--f-xs); line-height: 14px; font-weight: 500; }
+  .side .dot { width: 64px; height: auto; flex-direction: column; gap: var(--g-s); padding-top: 4px; }
+  .side .dot::after { content: attr(aria-label); font-size: var(--f-xs); line-height: 14px; font-weight: 600; text-align: center; }
+  .cut, .tested, .who b, .who span, .files span, .drop.chosen b, tbody th { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .tested { display: block; text-align: right; }
+  .applist div { height: auto; min-height: 34px; padding: 4px 0; }
+  .applist b, .item .grow, .option b { min-width: 0; overflow-wrap: anywhere; }
+  .item { height: auto; min-height: 44px; }
+  .option { height: auto; min-height: 52px; }
+  .option, .option:has(:checked), label.option:has(:checked):hover { padding-top: 6px; padding-bottom: 6px; }
+  .option > .small { flex-shrink: 0; white-space: nowrap; }
+  .cols .btn.lg { height: auto; min-height: 44px; padding-top: 6px; padding-bottom: 6px; white-space: normal; overflow-wrap: anywhere; }
+  /* Both: the rule of the keyboard focus is stronger than .tip alone. */
+  .tip, tr:has(:focus-visible) + .tip { display: table-row; }
+  tbody .tip td { height: auto; padding-bottom: 10px; }
+  tr:has(+ .tip) > * { border-bottom: 0; }
+}
+
+/* One column: phone, and tablet in portrait. */
+@media (max-width: 820.98px) {
+  :root { --pad-card: 14px; --g-l: 12px; }
+  .main { scroll-padding-top: 60px; }
+  .top, .top.brand { height: auto; min-height: 52px; flex-wrap: wrap; gap: 4px var(--g-m); padding: 4px 16px; }
+  .content { padding: 12px; }
+  .center, .center:has(.drop):has([type="password"]) { padding: 16px 12px; }
+  .alerts:not(.in) { padding: 12px 12px 0; }
+  .alerts.in[data-region="problem"] { top: 60px; }
+  .grid2, .cols, .settings { grid-template-columns: minmax(0, 1fr); }
+  .grid2 .chart, .grid2 .skel.fill { flex: none; height: 120px; }
+  /* Twenty apps on the page are easier to read than a list that scrolls in a page that scrolls. */
+  .grid2 .applist { max-height: none; overflow: visible; padding-right: 0; margin-right: 0; }
+  .applist div { min-height: 40px; }
+  .top, .top.brand { padding-top: calc(4px + env(safe-area-inset-top)); }
+  .center, .center:has(.drop):has([type="password"]) { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .main { scroll-padding-top: calc(60px + env(safe-area-inset-top)); }
+  .alerts.in[data-region="problem"] { top: calc(60px + env(safe-area-inset-top)); }
+}
+
+/* Phone. */
+@media (max-width: 559.98px) {
+  /* Forms: the field on the whole width, its buttons under it. */
+  .setcard .line > .input, .setcard .qbt .line > .input { flex-basis: 100%; }
+  .setcard .field > .line > .btn { flex: 1 1 auto; }
+  /* Text, as above. The error of a change stays under the taller header. */
+  .top > .provider, .top > [data-region="current"] { order: 1; flex: 1 1 100%; }
+  .main:has(> .top > .provider, > .top > [data-region="current"]:not(:empty)) .alerts.in[data-region="problem"] { top: calc(84px + env(safe-area-inset-top)); }
+  .top .btn { min-width: 0; }
+  .banner > .btn, .notice > .btn { flex: 1 1 100%; }
+  .banner.slim .say b { display: block; }
+  /* The note of a country goes under its name, and the tick stays in the row. */
+  .item { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; row-gap: 0; align-content: center; height: auto; min-height: 48px; padding: 4px 12px; }
   .item .small { grid-area: 2 / 2 / auto / span 2; }
   .item > svg, label.item:not(:has(:checked))::after { grid-area: 1 / 3; }
+  /* The note of a city goes under its name, "Current" stays beside it. */
+  .option { flex-wrap: wrap; row-gap: 0; height: auto; min-height: 52px; }
+  .option b { flex: 1 1 100px; }
+  .option > .small { flex: 1 0 calc(100% - 30px); margin-left: 30px; }
+  .option > .small:empty { display: none; }
+  .cols > .card > .list, .cols > .card > .options { max-height: clamp(216px, 36vh, 312px); }
+  .filecard .head { flex-wrap: wrap; }
+  .filecard .head > .grow { flex: 1 1 160px; }
+  .filecard .head > .btn, .acts { flex: 1 1 100%; }
+  .acts > .btn, .setcard > .line > .btn { flex: 1 1 auto; }
+  /* Their zones would overlap when they are one under the other. */
+  .about .line { row-gap: 20px; }
+  /* Apps: each row on two levels, the name and the switch, then the status and the address. */
+  table, tbody { display: block; }
+  table { --cell: 12px; }
+  thead { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tr { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 4px var(--g-s); padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  tbody:last-child tr:last-child { border-bottom: 0; }
+  tbody th, tbody th:first-child, td, td.r, th.group, tbody .tip td { height: auto; padding: 0; border: 0; }
+  tr > th:first-child { grid-area: 1 / 1 / auto / span 2; }
+  tr > td:nth-child(2) { grid-area: 2 / 1; }
+  tr > td:nth-child(3):not(.r) { grid-area: 2 / 2; }
+  tr > td[colspan] { grid-column: 1 / span 2; }
+  tr > td.r { grid-area: 1 / 3 / span 2; }
+  td.num:has(> .sr) > [aria-hidden] { display: none; }
+  tr:has(> .group) { display: block; padding: 8px 14px; background: var(--bg); }
+  tr:has(+ .tip) { border-bottom: 0; padding-bottom: 4px; }
+  .tip, tr:has(:focus-visible) + .tip { display: block; padding: 0 14px 10px; }
+  .providers { gap: 16px; }
+  .choices > li { flex: 0 0 calc(50% - 6px); }
+  .choice { width: 100%; min-height: 116px; padding: 16px 8px 10px; }
+  .dialog { width: 100%; max-width: calc(100% - 24px); max-height: calc(100% - 24px); }
+  .dlgbtns > .btn { flex: 1 1 0; }
 }
+
+/* Bottom bar: the rail, lying under the page. Its status goes above the links. */
+@media (max-width: 559.98px), (max-width: 820.98px) and (min-height: 480.02px) {
+  .vpn { flex-direction: column-reverse; }
+  .main { flex: 1 1 0; min-height: 0; padding-right: 0; }
+  .main:only-child { padding-left: 0; }
+  .content { padding-bottom: 12px; }
+  .side { width: 100%; flex-direction: column-reverse; align-items: stretch; gap: 0; padding: 4px 8px max(8px, env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); }
+  .side .logo, .side .grow { display: none; }
+  .side .links { flex-direction: row; gap: 4px; }
+  .side a { flex: 1 1 0; width: auto; height: 48px; }
+  .side .dot { width: 100%; height: 20px; flex-direction: row; padding: 0; }
+  .side .dot span { width: 8px; height: 8px; box-shadow: none; }
+  .side .dot::after { line-height: 20px; }
+  /* The banner says it there. */
+  .side:has(a[href="#overview"][aria-current]) .dot { display: none; }
+}
+
+/* Low: phone in landscape, keyboard on the screen, zoomed window. */
+@media (max-width: 1099.98px) and (max-height: 480px) {
+  .main { scroll-padding-top: 0; }
+  .top { position: static; }
+  /* As small as it can be, and against the edge: a zoomed window may have 240 px for the page. The selector is the one of Phone. */
+  .alerts.in[data-region="problem"], .main:has(> .top > .provider, > .top > [data-region="current"]:not(:empty)) .alerts.in[data-region="problem"] { top: 0; }
+  .alerts.in[data-region="problem"] .notice { min-height: 0; padding: 6px 12px; line-height: 20px; }
+  /* The keyboard focus stops under it, not behind. */
+  .main:has(.alerts.in[data-region="problem"] > *) { scroll-padding-top: 44px; }
+}
+@media (max-width: 559.98px) and (max-height: 480px) { .side .dot { display: none; } }
+/* Landscape. */
+@media (min-width: 560px) and (max-width: 1099.98px) and (max-height: 480px) {
+  :root { --g-l: 12px; }
+  .top, .top.brand { height: auto; min-height: 48px; padding: 2px 16px; }
+  .content { padding: 12px 16px; }
+  .content { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .alerts:not(.in) { padding: 12px 16px 0; }
+  .cols > .card > .list, .cols > .card > .options { max-height: 220px; }
+  .side { gap: 4px; padding-top: 8px; padding-bottom: 8px; overflow-y: auto; }
+  .side > * { flex-shrink: 0; }
+  .side .logo { display: none; }
+  .side .links { gap: 4px; }
+  .side a { height: 48px; }
+}
+
+/* Tall: from 1100x700. Only what can use the height gets it: the chart and the lists. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  /* max-content, not auto: the cards hide what is over, so auto rows would shrink and cut the last line. */
+  .content.fit > .grid2 { grid-template-rows: max-content minmax(40px, 1fr) max-content; min-height: 436px; max-height: 760px; }
+  .grid2 > :nth-child(1) { grid-area: 1 / 1; }
+  .grid2 > :nth-child(2) { grid-area: 1 / 2 / span 2; }
+  .grid2 > :nth-child(3) { grid-area: 2 / 1 / span 2; }
+  .grid2 > :nth-child(4) { grid-area: 3 / 2; }
+  /* The rows share the height, up to 60 each; a name on several lines takes what it needs. */
+  .applist { flex: 1 1 0; display: grid; grid-auto-rows: minmax(max-content, 60px); }
+  /* The cards are as high as their content, up to the window: Connect is right under the cities. */
+  .settings, .settings > * { gap: clamp(9px, calc(9px + (100vh - 700px) / 14), var(--g-l)); }
+  .content.fit > .cols { max-height: 880px; align-items: start; }
+  .cols > .card { max-height: 100%; }
+  .item { min-height: 42px; }
+  .cols > .card > .list, .cols > .card > .options { flex: 0 1 auto; }
+  tbody th, tbody tr:not(.tip) > td { height: clamp(46px, calc((100vh - 300px) / 8), 72px); }
+  tbody th.group { height: 40px; }
+  /* What only screen readers read is placed in the list, not under the window, which would scroll. */
+  .stack > .card.table { position: relative; }
+}
+
+/* Large: from 1400x700. */
+@media (min-width: 1400px) and (min-height: 700px) {
+  :root { --f-s: 14px; --f-m: 15px; --f-l: 18px; --f-xl: 22px; --f-2xl: 32px; --g-l: clamp(12px, calc(12px + (100vh - 700px) / 10.5), 20px); --pad-card: 16px 28px; }
+  .side { width: 88px; }
+  .side a, .side .dot { width: 72px; }
+  .banner:not(.slim) { min-height: 72px; padding: 11px 20px; }
+  .banner:not(.slim) .sign { width: 48px; height: 48px; }
+  .place, .speeds .v { font-size: var(--f-2xl); line-height: 40px; }
+  /* A window of 700 has no height to spare: these lines and the gaps grow until 784. */
+  dl { grid-template-columns: 180px minmax(0, 1fr); line-height: clamp(23px, calc(23px + (100vh - 700px) / 16.8), 28px); }
+  .chip { height: 28px; }
+  .item { min-height: 48px; }
+  .option { min-height: 60px; }
+  .filecard { width: 100%; max-width: 960px; align-self: center; }
+  th, td { padding: 0 28px; }
+  /* The rows of tiles stay 5 and 4, 4 and 4, 3 and 3. */
+  .providers { max-width: 900px; }
+  .choices:has(> :nth-child(6):last-child) { max-width: 528px; }
+  .choices:has(> :nth-child(7):last-child), .choices:has(> :nth-child(8):last-child) { max-width: 708px; }
+  .choice { width: 168px; min-height: 168px; padding: 28px 10px 12px; line-height: 20px; }
+  .choice .mark, .choice .mono { width: 52px; height: 52px; }
+  .signin { width: 600px; }
+  .dialog { width: 480px; }
+}
+
+/* Full: from 1700x860, a full screen. */
+@media (min-width: 1700px) and (min-height: 860px) {
+  :root { --f-xs: 13px; --f-s: 15px; --f-m: 16px; --f-l: 20px; --f-xl: 24px; --f-2xl: 40px; --g-m: 16px; --pad-card: 24px 32px; }
+  .btn, .input, .search { height: 44px; }
+  .btn.lg { height: 52px; }
+  .cols .btn.lg { min-height: 52px; }
+  .chip { height: 32px; }
+  .banner:not(.slim) { min-height: 96px; }
+  .banner:not(.slim) .sign { width: 56px; height: 56px; }
+  .place, .speeds .v { line-height: 48px; }
+  dl { grid-template-columns: 220px minmax(0, 1fr); line-height: clamp(34px, calc(34px + (100vh - 860px) / 20), 36px); }
+  .content.fit > .grid2 { max-height: 860px; }
+  .applist { grid-auto-rows: minmax(max-content, 72px); }
+  .item { min-height: 52px; }
+  .option { min-height: 68px; }
+  .providers { max-width: 1072px; gap: 32px; }
+  .choices:has(> :nth-child(6):last-child) { max-width: 632px; }
+  .choices:has(> :nth-child(7):last-child), .choices:has(> :nth-child(8):last-child) { max-width: 848px; }
+  .choice { width: 200px; min-height: 200px; padding: 36px 12px 14px; line-height: 22px; }
+  .choice .mark, .choice .mono { width: 64px; height: 64px; }
+  /* The button of 44 needs more room. */
+  .field > .drop, .field > .drop.chosen, .signin:has([type="password"]) .drop:not(.more) { height: auto; min-height: 96px; padding-top: 14px; padding-bottom: 14px; }
+  .field > .drop.chosen { min-height: 72px; }
+  .field > .drop.more { min-height: 52px; padding-top: 0; padding-bottom: 0; }
+  .signin { width: 680px; }
+}
+
+/* Capped: 1600 at most, centred beside the rail, the title on the edge of the cards. */
+@media (min-width: 1700px) {
+  .top, .top.brand, .alerts:not(.in), .content { padding-left: max(24px, calc((100% - 1600px) / 2)); padding-right: max(24px, calc((100% - 1600px) / 2)); }
+}
+
+/* Centred in height. */
+@media (min-width: 1700px) and (min-height: 1200px) {
+  .content.fit:has(> .grid2) > :first-child { margin-top: auto; }
+  .content.fit > .grid2 { margin-bottom: auto; }
+  .content.fit > .cols { margin-top: auto; margin-bottom: auto; }
+  .content:not(.fit)::before, .content:not(.fit)::after, .stack:has(> .table)::before, .stack:has(> .table)::after { content: ""; flex: 1 1 0; }
+}
+
 @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } .spin { animation: none; } }

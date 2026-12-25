@@ -3,8 +3,7 @@
 import { createStore } from "./core.js";
 import { createDialog } from "./dialog.js";
 import { PAGES, frameHTML, mainHTML, pageID, visit } from "./frame.js";
-import { patch, settle, speak, tick } from "./render.js";
-import { followTheme } from "./theme.js";
+import { patch, reach, settle, speak, tick } from "./render.js";
 
 const app = document.getElementById("app");
 const store = createStore({ fetch: (...args) => fetch(...args), changed: draw });
@@ -16,9 +15,17 @@ const ctx = {
   ui: store.ui,
   request: store.request, refresh: store.refresh, send: store.send, change: store.change,
   render: store.show, confirm: dialog.confirm,
-  go(id) { location.hash = id; }
+  go
 };
 for (const id of Object.keys(PAGES)) store.ui[id] = PAGES[id].init();
+
+// go changes page. The browser is never asked to navigate, not even to a "#":
+// the FygoOS mobile app reloaded the whole window. Nothing is added to the
+// history either, so its back button leaves App VPN.
+function go(id) {
+  history.replaceState(null, "", "#" + id); // no hashchange event
+  store.show();
+}
 
 // draw makes all the HTML first: when that fails, the window is not half new.
 function draw() {
@@ -30,6 +37,8 @@ function draw() {
   patch(app, frame);
   const main = document.getElementById("main");
   patch(main, html);
+  if (opens) main.scrollTop = 0; // patch keeps the scroll, which is the one of the page before
+  reach(main);
   speak(app);
   if (dialog.isOpen()) {
     tick(app);
@@ -50,11 +59,17 @@ for (const type of ["click", "input", "change", "submit", "keydown", "dragover",
     if (action) action(el, ctx, event);
   });
 }
+app.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // another tab or window
+  event.preventDefault();
+  go(link.getAttribute("href").slice(1));
+});
 // A file dropped beside the drop zone must not open in the window.
 for (const type of ["dragover", "drop"]) window.addEventListener(type, (event) => event.preventDefault());
-window.addEventListener("hashchange", store.show);
+window.addEventListener("hashchange", store.show); // an address typed, or changed from outside
+window.addEventListener("resize", () => reach(app));
 setInterval(() => tick(app), 1000);
 
-followTheme();
 store.show();
 store.start();
