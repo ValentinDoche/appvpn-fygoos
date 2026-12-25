@@ -248,7 +248,7 @@ th.group { height: 36px; background: var(--bg); font-size: var(--f-s); font-weig
 .providers .title { text-align: center; }
 .providers h1 { font-size: var(--f-2xl); }
 .providers .title p { margin-top: 4px; text-wrap: balance; }
-/* Square tiles of 140: five in a row from 828, two at 400, six in two rows of three, seven and eight in two rows of four at most. They wrap, they never grow with the window.
+/* Square tiles of 140: five in a row from 828, two at 400, six in two rows of three, seven and eight in two rows of four at most. They wrap. They grow only with the queries Large and Full, below.
    min-height, not height: a name on three lines or a larger text makes its row taller, it is never cut. */
 .choices { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--g-m); }
 .choices:has(> :nth-child(6):last-child) { max-width: 444px; }
@@ -521,6 +521,93 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
   .side .logo { display: none; }
   .side .links { gap: 4px; }
   .side a { height: 48px; }
+}
+
+/* Tall: from 1100x700. Only what can use the height gets it: the chart and the lists. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  /* max-content, not auto: the cards hide what is over, so auto rows would shrink and cut the last line. */
+  .content.fit > .grid2 { grid-template-rows: max-content minmax(40px, 1fr) max-content; min-height: 436px; max-height: 760px; }
+  .grid2 > :nth-child(1) { grid-area: 1 / 1; }
+  .grid2 > :nth-child(2) { grid-area: 1 / 2 / span 2; }
+  .grid2 > :nth-child(3) { grid-area: 2 / 1 / span 2; }
+  .grid2 > :nth-child(4) { grid-area: 3 / 2; }
+  /* The rows share the height, up to 60 each; a name on several lines takes what it needs. */
+  .applist { flex: 1 1 0; display: grid; grid-auto-rows: minmax(max-content, 60px); }
+  /* The cards are as high as their content, up to the window: Connect is right under the cities. */
+  .settings, .settings > * { gap: clamp(9px, calc(9px + (100vh - 700px) / 14), var(--g-l)); }
+  .content.fit > .cols { max-height: 880px; align-items: start; }
+  .cols > .card { max-height: 100%; }
+  .item { min-height: 42px; }
+  .cols > .card > .list, .cols > .card > .options { flex: 0 1 auto; }
+  tbody th, tbody tr:not(.tip) > td { height: clamp(46px, calc((100vh - 300px) / 8), 72px); }
+  tbody th.group { height: 40px; }
+  /* What only screen readers read is placed in the list, not under the window, which would scroll. */
+  .stack > .card.table { position: relative; }
+}
+
+/* Large: from 1400x700. */
+@media (min-width: 1400px) and (min-height: 700px) {
+  :root { --f-s: 14px; --f-m: 15px; --f-l: 18px; --f-xl: 22px; --f-2xl: 32px; --g-l: clamp(12px, calc(12px + (100vh - 700px) / 10.5), 20px); --pad-card: 16px 28px; }
+  .side { width: 88px; }
+  .side a, .side .dot { width: 72px; }
+  .banner:not(.slim) { min-height: 72px; padding: 11px 20px; }
+  .banner:not(.slim) .sign { width: 48px; height: 48px; }
+  .place, .speeds .v { font-size: var(--f-2xl); line-height: 40px; }
+  /* A window of 700 has no height to spare: these lines and the gaps grow until 784. */
+  dl { grid-template-columns: 180px minmax(0, 1fr); line-height: clamp(23px, calc(23px + (100vh - 700px) / 16.8), 28px); }
+  .chip { height: 28px; }
+  .item { min-height: 48px; }
+  .option { min-height: 60px; }
+  .filecard { width: 100%; max-width: 960px; align-self: center; }
+  th, td { padding: 0 28px; }
+  /* The rows of tiles stay 5 and 4, 4 and 4, 3 and 3. */
+  .providers { max-width: 900px; }
+  .choices:has(> :nth-child(6):last-child) { max-width: 528px; }
+  .choices:has(> :nth-child(7):last-child), .choices:has(> :nth-child(8):last-child) { max-width: 708px; }
+  .choice { width: 168px; min-height: 168px; padding: 28px 10px 12px; line-height: 20px; }
+  .choice .mark, .choice .mono { width: 52px; height: 52px; }
+  .signin { width: 600px; }
+  .dialog { width: 480px; }
+}
+
+/* Full: from 1700x860, a full screen. */
+@media (min-width: 1700px) and (min-height: 860px) {
+  :root { --f-xs: 13px; --f-s: 15px; --f-m: 16px; --f-l: 20px; --f-xl: 24px; --f-2xl: 40px; --g-m: 16px; --pad-card: 24px 32px; }
+  .btn, .input, .search { height: 44px; }
+  .btn.lg { height: 52px; }
+  .cols .btn.lg { min-height: 52px; }
+  .chip { height: 32px; }
+  .banner:not(.slim) { min-height: 96px; }
+  .banner:not(.slim) .sign { width: 56px; height: 56px; }
+  .place, .speeds .v { line-height: 48px; }
+  dl { grid-template-columns: 220px minmax(0, 1fr); line-height: clamp(34px, calc(34px + (100vh - 860px) / 20), 36px); }
+  .content.fit > .grid2 { max-height: 860px; }
+  .applist { grid-auto-rows: minmax(max-content, 72px); }
+  .item { min-height: 52px; }
+  .option { min-height: 68px; }
+  .providers { max-width: 1072px; gap: 32px; }
+  .choices:has(> :nth-child(6):last-child) { max-width: 632px; }
+  .choices:has(> :nth-child(7):last-child), .choices:has(> :nth-child(8):last-child) { max-width: 848px; }
+  .choice { width: 200px; min-height: 200px; padding: 36px 12px 14px; line-height: 22px; }
+  .choice .mark, .choice .mono { width: 64px; height: 64px; }
+  /* The button of 44 needs more room. */
+  .field > .drop, .field > .drop.chosen, .signin:has([type="password"]) .drop:not(.more) { height: auto; min-height: 96px; padding-top: 14px; padding-bottom: 14px; }
+  .field > .drop.chosen { min-height: 72px; }
+  .field > .drop.more { min-height: 52px; padding-top: 0; padding-bottom: 0; }
+  .signin { width: 680px; }
+}
+
+/* Capped: 1600 at most, centred beside the rail, the title on the edge of the cards. */
+@media (min-width: 1700px) {
+  .top, .top.brand, .alerts:not(.in), .content { padding-left: max(24px, calc((100% - 1600px) / 2)); padding-right: max(24px, calc((100% - 1600px) / 2)); }
+}
+
+/* Centred in height. */
+@media (min-width: 1700px) and (min-height: 1200px) {
+  .content.fit:has(> .grid2) > :first-child { margin-top: auto; }
+  .content.fit > .grid2 { margin-bottom: auto; }
+  .content.fit > .cols { margin-top: auto; margin-bottom: auto; }
+  .content:not(.fit)::before, .content:not(.fit)::after, .stack:has(> .table)::before, .stack:has(> .table)::after { content: ""; flex: 1 1 0; }
 }
 
 @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } .spin { animation: none; } }
