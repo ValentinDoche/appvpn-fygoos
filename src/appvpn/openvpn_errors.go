@@ -1,5 +1,3 @@
-//go:build linux
-
 package appvpn
 
 // Class of the end of an OpenVPN client, for the rest of the program: it

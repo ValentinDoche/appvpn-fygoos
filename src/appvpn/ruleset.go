@@ -201,115 +201,145 @@ func (fr firewallRules) ruleset(chains []firewallChain) string {
 	return b.String()
 }
 
-// chainRules returns the rules of each chain, in order.
+// ruleLists has the rules of each chain, in order.
+type ruleLists map[string][]string
+
+func (l ruleLists) add(chain, format string, args ...any) {
+	l[chain] = append(l[chain], fmt.Sprintf(format, args...))
+}
+
+// rejectDNS goes before the local networks: neither the home router's resolver,
+// nor a provider's private one (10.2.0.1) looked for on the LAN.
+func (l ruleLists) rejectDNS(chain, app, out string) {
+	for _, proto := range protocols {
+		for _, port := range []int{53, 853} {
+			l.add(chain, "%s %s-p %s --dport %d -j REJECT", app, out, proto, port)
+		}
+	}
+}
+
+// chainRules returns the rules of each chain, in order. The order of the calls
+// counts: several of them add to the same chains.
 func (fr firewallRules) chainRules() map[string][]string {
-	rules := map[string][]string{}
-	add := func(chain, format string, args ...any) {
-		rules[chain] = append(rules[chain], fmt.Sprintf(format, args...))
-	}
-
-	// rejectDNS goes before the local networks: neither the home router's
-	// resolver, nor a provider's private one (10.2.0.1) looked for on the LAN.
-	rejectDNS := func(chain, app, out string) {
-		for _, proto := range protocols {
-			for _, port := range []int{53, 853} {
-				add(chain, "%s %s-p %s --dport %d -j REJECT", app, out, proto, port)
-			}
-		}
-	}
-
-	add("APPVPN_KILL", "-m mark --mark %s -j RETURN", fr.encryptedMark)
-	// These two first: a VPN server may listen on port 53.
-	add("APPVPN_MARK", "-m mark --mark %s -j RETURN", fr.encryptedMark)
-	add("APPVPN_DNS", "-m mark --mark %s -j RETURN", fr.encryptedMark)
-	add("APPVPN_ONLY", "! -o %s -j RETURN", fr.tunnel)
-	add("APPVPN_ONLY", "-m mark --mark %s -j RETURN", probeMarkStr)
-	add("APPVPN_IN", "! -i %s -j RETURN", fr.tunnel)
-	add("APPVPN_IN", "%s -j RETURN", answers)
-	if in := fr.incoming(); len(in) > 0 {
-		// The match below knows the port that was asked: another program's NAT may
-		// lead it to another one.
-		for _, proto := range protocols {
-			add("APPVPN_IN", "-p %s ! --dport %d -j DROP", proto, fr.open.port)
-		}
-		for _, match := range in {
-			add("APPVPN_IN", "%s -j RETURN", match)
-		}
-	}
-	add("APPVPN_IN", "-j DROP")
-	add("APPVPN_FWD", "-i %s -j DROP", fr.tunnel)
-	add("APPVPN_FWD", "-o %s -j REJECT", fr.tunnel)
-	add("APPVPN_NAT", "-o %s -j MASQUERADE", fr.tunnel)
-
-	add("APPVPN_SRC", "-o %s -j RETURN", fr.tunnel)
-	add("APPVPN_SRC", "-o lo -j RETURN")
-	if fr.source.IsValid() {
-		add("APPVPN_SRC", "-s %s -j DROP", fr.source)
-		// The same after the source NAT, which comes later: the answers of a
-		// connection made through a local stub come back to the tunnel's address.
-		add("APPVPN_SRC", "-m conntrack --ctrepldst %s -j DROP", fr.source)
-	}
-
-	if fr.address.IsValid() {
-		add("APPVPN_DST", "! -i %s -j RETURN", fr.tunnel)
-		add("APPVPN_DST", "! -d %s -j DROP", fr.address)
-		add("APPVPN_DST", "%s -j RETURN", answers)
-		if in := fr.incoming(); len(in) > 0 {
-			// An app would answer these on the home network. After the answers: a
-			// provider's resolver has such an address.
-			for _, n := range localNetworks {
-				add("APPVPN_DST", "-s %s -j DROP", n)
-			}
-			add("APPVPN_DST", "-p tcp -m conntrack --ctstate NEW ! --syn -j DROP")
-			for _, match := range in {
-				add("APPVPN_DST", "%s -j RETURN", match)
-			}
-		}
-		add("APPVPN_DST", "-j DROP")
-	}
-
+	rules := ruleLists{}
+	fr.tunnelRules(rules)
+	fr.addressRules(rules)
 	if fr.killSwitch {
-		add("APPVPN_POST", "! -o %s -m mark --mark %s -j DROP", fr.tunnel, dnsMark)
+		rules.add("APPVPN_POST", "! -o %s -m mark --mark %s -j DROP", fr.tunnel, dnsMark)
 	}
-
 	for _, uid := range uniqueUIDs(fr.uids) {
-		app := fmt.Sprintf("-m owner --uid-owner %d", uid)
-		if dns := fr.resolver(); dns.IsValid() {
-			for _, proto := range protocols {
-				add("APPVPN_MARK", "%s -p %s --dport 53 -j MARK --set-xmark %s", app, proto, dnsMark)
-				add("APPVPN_DNS", "%s -p %s --dport 53 -j DNAT --to-destination %s", app, proto, dns)
-			}
-		}
-		add("APPVPN_ONLY", "%s -j RETURN", app)
-		if fr.killSwitch {
-			// Asked to a local stub, rewritten; APPVPN_POST checks where it goes.
-			add("APPVPN_KILL", "%s -o lo -d %s -m mark --mark %s -j RETURN", app, fr.resolver(), dnsMark)
-			rejectDNS("APPVPN_KILL", app, "! -o "+fr.tunnel+" ")
-			add("APPVPN_KILL", "%s -o lo -j RETURN", app)
-			add("APPVPN_KILL", "%s -o %s -j RETURN", app, fr.tunnel)
-			for _, n := range localNetworks {
-				add("APPVPN_KILL", "%s -d %s -j RETURN", app, n)
-			}
-			add("APPVPN_KILL", "%s -j REJECT", app)
-		}
-		if fr.killSwitch || fr.blockIPv6 {
-			if fr.killSwitch || fr.dns.IsValid() { // the tunnel carries no IPv6
-				rejectDNS("APPVPN_KILL6", app, "")
-			}
-			add("APPVPN_KILL6", "%s -o lo -j RETURN", app)
-			for _, n := range slices.Concat(localNetworks6, fr.prefixes6) {
-				add("APPVPN_KILL6", "%s -d %s -j RETURN", app, n)
-			}
-			add("APPVPN_KILL6", "%s -j REJECT", app)
-		}
+		fr.appRules(rules, fmt.Sprintf("-m owner --uid-owner %d", uid))
 	}
 	// No other user. Without a user: the end of the apps' closed connections, and
 	// what the kernel answers for them. Refused, the server would not know that
 	// they are closed and would go on sending.
-	add("APPVPN_ONLY", "%s -j REJECT", anyUser)
-	add("APPVPN_ONLY", "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN")
-	add("APPVPN_ONLY", "-j REJECT")
+	rules.add("APPVPN_ONLY", "%s -j REJECT", anyUser)
+	rules.add("APPVPN_ONLY", "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN")
+	rules.add("APPVPN_ONLY", "-j REJECT")
 	return rules
+}
+
+// tunnelRules are about the interface, whatever its address and the apps.
+func (fr firewallRules) tunnelRules(rules ruleLists) {
+	rules.add("APPVPN_KILL", "-m mark --mark %s -j RETURN", fr.encryptedMark)
+	// These two first: a VPN server may listen on port 53.
+	rules.add("APPVPN_MARK", "-m mark --mark %s -j RETURN", fr.encryptedMark)
+	rules.add("APPVPN_DNS", "-m mark --mark %s -j RETURN", fr.encryptedMark)
+	rules.add("APPVPN_ONLY", "! -o %s -j RETURN", fr.tunnel)
+	rules.add("APPVPN_ONLY", "-m mark --mark %s -j RETURN", probeMarkStr)
+	rules.add("APPVPN_IN", "! -i %s -j RETURN", fr.tunnel)
+	rules.add("APPVPN_IN", "%s -j RETURN", answers)
+	fr.portInRules(rules)
+	rules.add("APPVPN_IN", "-j DROP")
+	rules.add("APPVPN_FWD", "-i %s -j DROP", fr.tunnel)
+	rules.add("APPVPN_FWD", "-o %s -j REJECT", fr.tunnel)
+	rules.add("APPVPN_NAT", "-o %s -j MASQUERADE", fr.tunnel)
+}
+
+// addressRules are about the tunnel's address: the chains APPVPN_SRC and
+// APPVPN_DST.
+func (fr firewallRules) addressRules(rules ruleLists) {
+	rules.add("APPVPN_SRC", "-o %s -j RETURN", fr.tunnel)
+	rules.add("APPVPN_SRC", "-o lo -j RETURN")
+	if fr.source.IsValid() {
+		rules.add("APPVPN_SRC", "-s %s -j DROP", fr.source)
+		// The same after the source NAT, which comes later: the answers of a
+		// connection made through a local stub come back to the tunnel's address.
+		rules.add("APPVPN_SRC", "-m conntrack --ctrepldst %s -j DROP", fr.source)
+	}
+	if fr.address.IsValid() {
+		rules.add("APPVPN_DST", "! -i %s -j RETURN", fr.tunnel)
+		rules.add("APPVPN_DST", "! -d %s -j DROP", fr.address)
+		rules.add("APPVPN_DST", "%s -j RETURN", answers)
+		fr.portDestinationRules(rules)
+		rules.add("APPVPN_DST", "-j DROP")
+	}
+}
+
+// portInRules let what is for the forwarded port through APPVPN_IN, while it is
+// open.
+func (fr firewallRules) portInRules(rules ruleLists) {
+	in := fr.incoming()
+	if len(in) == 0 {
+		return
+	}
+	// The match below knows the port that was asked: another program's NAT may
+	// lead it to another one.
+	for _, proto := range protocols {
+		rules.add("APPVPN_IN", "-p %s ! --dport %d -j DROP", proto, fr.open.port)
+	}
+	for _, match := range in {
+		rules.add("APPVPN_IN", "%s -j RETURN", match)
+	}
+}
+
+// portDestinationRules do the same through APPVPN_DST.
+func (fr firewallRules) portDestinationRules(rules ruleLists) {
+	in := fr.incoming()
+	if len(in) == 0 {
+		return
+	}
+	// An app would answer these on the home network. After the answers: a
+	// provider's resolver has such an address.
+	for _, n := range localNetworks {
+		rules.add("APPVPN_DST", "-s %s -j DROP", n)
+	}
+	rules.add("APPVPN_DST", "-p tcp -m conntrack --ctstate NEW ! --syn -j DROP")
+	for _, match := range in {
+		rules.add("APPVPN_DST", "%s -j RETURN", match)
+	}
+}
+
+// appRules are about one app: its match by user.
+func (fr firewallRules) appRules(rules ruleLists, app string) {
+	if dns := fr.resolver(); dns.IsValid() {
+		for _, proto := range protocols {
+			rules.add("APPVPN_MARK", "%s -p %s --dport 53 -j MARK --set-xmark %s", app, proto, dnsMark)
+			rules.add("APPVPN_DNS", "%s -p %s --dport 53 -j DNAT --to-destination %s", app, proto, dns)
+		}
+	}
+	rules.add("APPVPN_ONLY", "%s -j RETURN", app)
+	if fr.killSwitch {
+		// Asked to a local stub, rewritten; APPVPN_POST checks where it goes.
+		rules.add("APPVPN_KILL", "%s -o lo -d %s -m mark --mark %s -j RETURN", app, fr.resolver(), dnsMark)
+		rules.rejectDNS("APPVPN_KILL", app, "! -o "+fr.tunnel+" ")
+		rules.add("APPVPN_KILL", "%s -o lo -j RETURN", app)
+		rules.add("APPVPN_KILL", "%s -o %s -j RETURN", app, fr.tunnel)
+		for _, n := range localNetworks {
+			rules.add("APPVPN_KILL", "%s -d %s -j RETURN", app, n)
+		}
+		rules.add("APPVPN_KILL", "%s -j REJECT", app)
+	}
+	if fr.killSwitch || fr.blockIPv6 {
+		if fr.killSwitch || fr.dns.IsValid() { // the tunnel carries no IPv6
+			rules.rejectDNS("APPVPN_KILL6", app, "")
+		}
+		rules.add("APPVPN_KILL6", "%s -o lo -j RETURN", app)
+		for _, n := range slices.Concat(localNetworks6, fr.prefixes6) {
+			rules.add("APPVPN_KILL6", "%s -d %s -j RETURN", app, n)
+		}
+		rules.add("APPVPN_KILL6", "%s -j REJECT", app)
+	}
 }
 
 // placeholderDNS is where the apps' DNS is sent while there is no tunnel, whatever

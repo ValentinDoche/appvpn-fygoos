@@ -146,86 +146,118 @@ func parseWireGuard(text string) (TunnelConfig, string, error) {
 // fallbackDNS last. A second [Peer] is refused, even without a key: its Endpoint
 // would replace the first one. The endpoint is returned with an error too, as far as it was read.
 func readWireGuard(text string) (tc TunnelConfig, endpoint string, servers []netip.Addr, err error) {
-	section := ""
-	wireGuard := false // it has one of our sections
-	peers := 0
+	var r wireGuardReader
 	sc := bufio.NewScanner(strings.NewReader(strings.TrimPrefix(text, "\ufeff")))
 	for sc.Scan() {
-		line := sc.Text()
-		if i := strings.IndexAny(line, "#;"); i >= 0 {
-			line = line[:i]
-		}
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if strings.HasPrefix(line, "[") {
-			section = strings.ToLower(strings.Trim(line, "[] "))
-			wireGuard = wireGuard || section == "interface" || section == "peer"
-			if section == "peer" {
-				peers++
-			}
-			if peers > 1 {
-				return tc, endpoint, nil, errManyPeers
-			}
-			continue
-		}
-		key, value, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		key, value = strings.ToLower(strings.TrimSpace(key)), strings.TrimSpace(value)
-		switch section + "." + key {
-		case "interface.privatekey":
-			tc.PrivateKey, err = decodeKey(value)
-		case "interface.address":
-			if list := allIPv4(value); len(list) > 0 && !tc.Address.IsValid() {
-				tc.Address, err = netip.PrefixFrom(list[0], 32), checkHost(list[0])
-			}
-		case "interface.dns":
-			found := allIPv4(value)
-			if len(servers) == 0 && len(found) > 0 {
-				err = checkHost(found[0])
-			}
-			servers = append(servers, found...)
-		case "interface.mtu":
-			if n, aerr := strconv.Atoi(value); aerr == nil && n >= minMTU && n <= maxMTU {
-				tc.MTU = n
-			}
-		case "peer.publickey":
-			if tc.PeerKey != nil {
-				return tc, endpoint, nil, errManyPeers
-			}
-			tc.PeerKey, err = decodeKey(value)
-		case "peer.presharedkey":
-			if value != "" { // some files leave it empty: there is none
-				tc.PresharedKey, err = decodeKey(value)
-			}
-		case "peer.endpoint":
-			endpoint = value
-		}
-		if err != nil {
-			return tc, endpoint, nil, fmt.Errorf("%s: %w", key, err)
+		if err := r.line(sc.Text()); err != nil {
+			return r.tc, r.endpoint, nil, err
 		}
 	}
+	if sc.Err() != nil { // a line far too long
+		return r.tc, r.endpoint, nil, errNotWireGuard
+	}
+	if err := r.finish(); err != nil {
+		return r.tc, r.endpoint, nil, err
+	}
+	return r.tc, r.endpoint, r.servers, nil
+}
+
+// wireGuardReader is what was read of a file so far.
+type wireGuardReader struct {
+	tc       TunnelConfig
+	endpoint string
+	servers  []netip.Addr // DNS
+
+	section   string
+	wireGuard bool // it has one of our sections
+	peers     int
+}
+
+func (r *wireGuardReader) line(line string) error {
+	if i := strings.IndexAny(line, "#;"); i >= 0 {
+		line = line[:i]
+	}
+	line = strings.TrimSpace(line)
+	if strings.HasPrefix(line, "[") {
+		return r.begin(strings.ToLower(strings.Trim(line, "[] ")))
+	}
+	key, value, ok := strings.Cut(line, "=")
+	if !ok {
+		return nil
+	}
+	key, value = strings.ToLower(strings.TrimSpace(key)), strings.TrimSpace(value)
+	if r.section == "peer" && key == "publickey" && r.tc.PeerKey != nil {
+		return errManyPeers
+	}
+	if err := r.set(key, value); err != nil {
+		return fmt.Errorf("%s: %w", key, err)
+	}
+	return nil
+}
+
+func (r *wireGuardReader) begin(section string) error {
+	r.section = section
+	r.wireGuard = r.wireGuard || section == "interface" || section == "peer"
+	if section == "peer" {
+		r.peers++
+	}
+	if r.peers > 1 {
+		return errManyPeers
+	}
+	return nil
+}
+
+// set takes a value of the current section.
+func (r *wireGuardReader) set(key, value string) (err error) {
+	switch r.section + "." + key {
+	case "interface.privatekey":
+		r.tc.PrivateKey, err = decodeKey(value)
+	case "interface.address":
+		if list := allIPv4(value); len(list) > 0 && !r.tc.Address.IsValid() {
+			r.tc.Address, err = netip.PrefixFrom(list[0], 32), checkHost(list[0])
+		}
+	case "interface.dns":
+		found := allIPv4(value)
+		if len(r.servers) == 0 && len(found) > 0 {
+			err = checkHost(found[0])
+		}
+		r.servers = append(r.servers, found...)
+	case "interface.mtu":
+		if n, aerr := strconv.Atoi(value); aerr == nil && n >= minMTU && n <= maxMTU {
+			r.tc.MTU = n
+		}
+	case "peer.publickey":
+		r.tc.PeerKey, err = decodeKey(value)
+	case "peer.presharedkey":
+		if value != "" { // some files leave it empty: there is none
+			r.tc.PresharedKey, err = decodeKey(value)
+		}
+	case "peer.endpoint":
+		r.endpoint = value
+	}
+	return err
+}
+
+// finish checks that nothing is missing, and chooses the DNS server.
+func (r *wireGuardReader) finish() error {
 	switch {
-	case sc.Err() != nil || !wireGuard: // or a line far too long
-		return tc, endpoint, nil, errNotWireGuard
-	case tc.PrivateKey == nil:
-		return tc, endpoint, nil, errNoPrivateKey
-	case !tc.Address.IsValid():
-		return tc, endpoint, nil, errNoAddress
-	case tc.PeerKey == nil:
-		return tc, endpoint, nil, errNoPeer
-	case endpoint == "":
-		return tc, "", nil, errNoEndpoint
+	case !r.wireGuard:
+		return errNotWireGuard
+	case r.tc.PrivateKey == nil:
+		return errNoPrivateKey
+	case !r.tc.Address.IsValid():
+		return errNoAddress
+	case r.tc.PeerKey == nil:
+		return errNoPeer
+	case r.endpoint == "":
+		return errNoEndpoint
 	}
-	servers = append(servers, netip.MustParseAddr(fallbackDNS))
+	r.servers = append(r.servers, netip.MustParseAddr(fallbackDNS))
 	// The networks of the NAS may change: Tunnels looks at them each time.
-	if tc.DNS = (ownNetworks{}).tunnelDNS(servers, tc.Address.Addr()); !tc.DNS.IsValid() {
-		return tc, endpoint, nil, errBadAddress // the fallback as the address, and no other
+	if r.tc.DNS = (ownNetworks{}).tunnelDNS(r.servers, r.tc.Address.Addr()); !r.tc.DNS.IsValid() {
+		return errBadAddress // the fallback as the address, and no other
 	}
-	return tc, endpoint, servers, nil
+	return nil
 }
 
 // allIPv4 has the IPv4 addresses of a comma-separated list, without their prefix

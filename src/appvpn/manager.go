@@ -11,20 +11,9 @@ import (
 	"fmt"
 	"log"
 	"net"
-	"net/http"
 	"net/netip"
 	"path/filepath"
-	"strconv"
 	"sync"
-	"time"
-)
-
-// Connection states shown in the UI.
-const (
-	StateDisconnected = "disconnected"
-	StateConnecting   = "connecting"
-	StateConnected    = "connected"
-	StateError        = "error"
 )
 
 // Options configure a Manager.
@@ -35,33 +24,6 @@ type Options struct {
 	// BootBlock is the file that "appvpn -boot" reads, "" for none: kept up to date
 	// with the settings.
 	BootBlock string
-}
-
-// Status is the tunnel's state.
-type Status struct {
-	State string `json:"state"`
-	// Reconnecting: connecting, after a tunnel of this account that worked.
-	Reconnecting bool `json:"reconnecting"`
-	// Protocol is the name to show, WireGuard or OpenVPN; only in View.
-	Protocol  string    `json:"protocol,omitempty"`
-	Error     string    `json:"error,omitempty"`
-	Code      string    `json:"code,omitempty"`    // class of the error
-	RetryAt   time.Time `json:"retryAt,omitzero"`  // next connection, in StateError; zero: none, see retryLaterLocked
-	Attempt   int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
-	Server    string    `json:"server,omitempty"`  // while connecting: the one tried now
-	Country   string    `json:"country,omitempty"`
-	City      string    `json:"city,omitempty"`
-	DNS       string    `json:"dns,omitempty"`
-	PublicIP  string    `json:"publicIP,omitempty"`
-	Since     time.Time `json:"since,omitzero"`
-	Handshake time.Time `json:"handshake,omitzero"`
-}
-
-// LastTunnel is where the last tunnel that worked led to.
-type LastTunnel struct {
-	Server  string `json:"server,omitempty"` // not for a WireGuard file: its server is private
-	Country string `json:"country,omitempty"`
-	City    string `json:"city,omitempty"`
 }
 
 // Manager owns the config, the tunnel and the network rules.
@@ -121,7 +83,7 @@ func New(opts Options) (*Manager, error) {
 	m := &Manager{
 		opts:      opts,
 		version:   unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
-		providers: newProviders(&http.Client{Timeout: 20 * time.Second}),
+		providers: newProviders(),
 		net:       newKernel(),
 		publicIP:  tunnelIP,
 		leakSlot:  make(chan struct{}, 1),
@@ -259,10 +221,6 @@ func (m *Manager) selectedApps(cfg Config) []App {
 		}
 	}
 	return res
-}
-
-func missingApp(name string, uid int) App {
-	return App{Name: name, Title: name, User: strconv.Itoa(uid), UID: uid, Missing: true}
 }
 
 // applyRulesLocked sets the routing and firewall rules for the selected apps,

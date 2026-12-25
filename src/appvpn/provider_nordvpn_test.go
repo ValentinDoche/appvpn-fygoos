@@ -3,11 +3,16 @@ package appvpn
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -59,7 +64,7 @@ func fakeNord(t *testing.T) *nordVPN {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	n := newNordVPN(srv.Client())
+	n := newNordVPN()
 	n.api = srv.URL
 	return n
 }
@@ -134,7 +139,7 @@ func answerWith(t *testing.T, h http.HandlerFunc) (*nordVPN, map[string]int) {
 		h(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	n := newNordVPN(srv.Client())
+	n := newNordVPN()
 	n.api = srv.URL
 	return n, calls
 }
@@ -213,7 +218,7 @@ func TestNordVPNTellsRefusedCredentialsFromARateLimitAndAnUnreachableProvider(t 
 
 func TestNordVPNReportsAnUnreachableProvider(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
-	n := newNordVPN(srv.Client())
+	n := newNordVPN()
 	n.api = srv.URL
 	srv.Close()
 	if err := n.Verify(context.Background(), Credentials{Token: "good"}); !errors.Is(err, ErrProviderDown) {
@@ -304,5 +309,128 @@ func TestNordVPNListsCountriesWithCities(t *testing.T) {
 	}
 	if len(list) != 1 || list[0].Code != "FR" || len(list[0].Cities) != 2 {
 		t.Errorf("countries = %+v", list)
+	}
+}
+
+func TestNordVPNReadsNoMoreThanItsLimitOfAnAnswer(t *testing.T) {
+	const list = `[{"id":74,"name":"France","code":"FR"}`
+	for size, want := range map[int]error{nordMaxAnswer: nil, nordMaxAnswer + 1: ErrProviderDown} {
+		n, _ := answerWith(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Write([]byte(list + strings.Repeat(" ", size-len(list)-1) + "]"))
+		})
+		if _, err := n.Countries(context.Background()); !errors.Is(err, want) {
+			t.Errorf("%d bytes: err = %v, want %v", size, err, want)
+		}
+	}
+}
+
+func TestNordVPNFollowsNoRedirectAndUsesNoProxy(t *testing.T) {
+	var asked atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		w.Write([]byte(`{"nordlynx_private_key":"` + testKey + `"}`))
+	}))
+	defer other.Close()
+	n, _ := answerWith(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	})
+	if err := n.Verify(context.Background(), Credentials{Token: "good"}); !errors.Is(err, ErrProviderDown) {
+		t.Errorf("err = %v, want ErrProviderDown", err)
+	}
+	if asked.Load() != 0 {
+		t.Error("the redirect was followed")
+	}
+	if n.web.Transport.(*http.Transport).Proxy != nil {
+		t.Error("the token may go through a proxy")
+	}
+}
+
+func TestASlowAnswerOfNordVPNDoesNotHoldTheOtherCallersBack(t *testing.T) {
+	first, release := make(chan struct{}), make(chan struct{})
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) == 1 {
+			close(first)
+			<-release
+		}
+		w.Write([]byte(`[{"id":74,"name":"France","code":"FR"}]`))
+	}))
+	defer srv.Close()
+	n := newNordVPN()
+	n.api = srv.URL
+	list := func() <-chan error {
+		done := make(chan error, 1)
+		go func() {
+			countries, err := n.Countries(context.Background())
+			if err == nil && len(countries) != 1 {
+				err = fmt.Errorf("countries = %+v", countries)
+			}
+			done <- err
+		}()
+		return done
+	}
+	slow := list()
+	<-first
+	select {
+	case err := <-list():
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the second caller waits for the request of the first")
+	}
+	close(release)
+	if err := <-slow; err != nil {
+		t.Error(err)
+	}
+}
+
+func TestNordVPNNeverQuotesAnAnswerThatItCannotRead(t *testing.T) {
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	for name, answer := range map[string]string{
+		"cut":                    `{"nordlynx_private_key":"canary`,
+		"followed by text":       `{"nordlynx_private_key":"canary"} canary`,
+		"a key of another type":  `{"nordlynx_private_key":{"canary":1}}`,
+		"a list, not an account": `["canary"]`,
+	} {
+		n, _ := answerWith(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(answer)) })
+		err := n.Verify(context.Background(), Credentials{Token: "good"})
+		// The whole text: what the decoder says may quote a part of the key.
+		const want = "NordVPN /users/services/credentials: unreadable answer: "
+		if !errors.Is(err, ErrProviderDown) || err.Error() != want+ErrProviderDown.Error() {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if logged.Len() > 0 {
+		t.Errorf("logged: %s", logged.String())
+	}
+}
+
+func TestNordVPNDoesNotWaitLongForAnAnswer(t *testing.T) {
+	for name, ask := range map[string]func(*nordVPN) error{
+		"key": func(n *nordVPN) error { return n.Verify(context.Background(), Credentials{Token: "good"}) },
+		"countries": func(n *nordVPN) error {
+			_, err := n.Countries(context.Background())
+			return err
+		},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			n := newNordVPN()
+			n.web = &http.Client{Transport: roundTrip(func(req *http.Request) (*http.Response, error) {
+				<-req.Context().Done()
+				return nil, req.Context().Err()
+			})}
+			end := time.AfterFunc(time.Hour, func() { panic(name + ": no limit") })
+			defer end.Stop()
+			start := time.Now()
+			if err := ask(n); !errors.Is(err, ErrProviderDown) {
+				t.Errorf("%s: err = %v, want ErrProviderDown", name, err)
+			}
+			if took := time.Since(start); took != 20*time.Second {
+				t.Errorf("%s: gave up after %s, want 20 s", name, took)
+			}
+		})
 	}
 }

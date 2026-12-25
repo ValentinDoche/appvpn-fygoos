@@ -5,7 +5,8 @@ import { test } from "node:test";
 import { createStore } from "../../src/appvpn/ui/core.js";
 import { dialogHTML, signOutDialog } from "../../src/appvpn/ui/dialog.js";
 import { PAGES, frameHTML, mainHTML, pageID, visit } from "../../src/appvpn/ui/frame.js";
-import { age, ago, appChip, banner, bytes, count, duration, esc, notice, status, until } from "../../src/appvpn/ui/parts.js";
+import { age, ago, appChip, bytes, count, duration, esc, notice, until } from "../../src/appvpn/ui/parts.js";
+import { banner, status } from "../../src/appvpn/ui/banner.js";
 import { readState, stateNames } from "./states.mjs";
 
 const COUNTRIES = [{ code: "FR", name: "France", servers: 40, cities: [{ name: "Paris", servers: 20 }, { name: "Marseille", servers: 1 }] }];

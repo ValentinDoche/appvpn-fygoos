@@ -1,7 +1,8 @@
 // The window around the pages, and what replaces them before the first state,
 // for a user who is not an admin, and when App VPN does not answer. Pure.
 
-import { banner, brand, esc, header, icon, notice, retryButton, stale, status } from "./parts.js";
+import { brand, esc, header, icon, notice, retryButton } from "./parts.js";
+import { banner, stale, status } from "./banner.js";
 import { apps } from "./apps.js";
 import { location } from "./location.js";
 import { overview } from "./overview.js";

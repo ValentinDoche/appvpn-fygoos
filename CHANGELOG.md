@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- NordVPN: a slow answer of its servers to one request no longer makes the others wait, and an answer that is too large or sends to another address is refused. ([54c0c3f](https://github.com/ValentinDoche/appvpn-fygoos/commit/54c0c3f))
+- NordVPN: its requests no longer use the proxy set on the NAS, if any, as for the other providers. ([54c0c3f](https://github.com/ValentinDoche/appvpn-fygoos/commit/54c0c3f))
+
+### CI/CD
+
+- Each pull request is also checked with the race detector of Go and with staticcheck. ([bbf5122](https://github.com/ValentinDoche/appvpn-fygoos/commit/bbf5122))
+
 ## 0.7.0-1
 
 Start version: with the kill switch on, the chosen apps are blocked from the start of the NAS.

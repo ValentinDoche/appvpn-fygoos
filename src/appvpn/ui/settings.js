@@ -1,9 +1,7 @@
 // Settings: the account, the options, the diagnostics and the version. The
 // texts are those of design/COPY.md, 3.8.
-import {
-  SECRETS, badSecret, changeError, esc, fieldError, fileButton, hasLogin, header, icon, isBrand, isFile, loginInputs, logo, notice, off, option,
-  providerName, readLogin, readSecret, secretInput, setCard, signKind, signWords
-} from "./parts.js";
+import { changeError, esc, fieldError, fileButton, header, icon, loginInputs, logo, notice, off, option, readLogin, secretInput, setCard } from "./parts.js";
+import { SECRETS, badSecret, hasLogin, isBrand, isFile, providerName, readSecret, signKind, signWords } from "./providers.js";
 import { control, focusBack, forAWhile, toClipboard } from "./page.js";
 import { portActions, portCard } from "./port.js";
 import { fileChosen, killSwitchOffDialog, signOutDialog } from "./dialog.js";

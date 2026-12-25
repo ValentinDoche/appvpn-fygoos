@@ -1,7 +1,6 @@
 package appvpn
 
 import (
-	"net/http"
 	"os"
 	"regexp"
 	"slices"
@@ -26,7 +25,7 @@ func TestTheRegistryKnowsTheProvidersOfTheDesign(t *testing.T) {
 }
 
 func TestEveryProviderThatWorksIsInTheRegistry(t *testing.T) {
-	for id := range newProviders(http.DefaultClient) {
+	for id := range newProviders() {
 		if findProvider(id).sign == "" {
 			t.Errorf("%s is not in the registry", id)
 		}
@@ -45,7 +44,7 @@ func TestTheSignInShowsEveryProviderInTheOrderOfTheDesign(t *testing.T) {
 		{ID: "wireguard", Name: "WireGuard file", Sign: signFile},
 		{ID: "openvpn", Name: "OpenVPN file", Sign: signFileLogin},
 	}
-	if got := providerChoices(newProviders(http.DefaultClient)); !slices.Equal(got, want) {
+	if got := providerChoices(newProviders()); !slices.Equal(got, want) {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -62,7 +61,7 @@ func TestTheNamesOfTheProvidersAreThoseOfTheDesign(t *testing.T) {
 			want = append(want, row[1])
 		}
 	}
-	for _, c := range providerChoices(newProviders(http.DefaultClient)) {
+	for _, c := range providerChoices(newProviders()) {
 		got = append(got, c.Name)
 	}
 	if !slices.Equal(got, want) {
@@ -92,7 +91,7 @@ func TestAProviderShownButThatDoesNotWorkYetIsSoon(t *testing.T) {
 }
 
 func TestTheProvidersThatTakeAFileShareTheSameOne(t *testing.T) {
-	working := newProviders(http.DefaultClient)
+	working := newProviders()
 	var got, openVPN []string
 	for _, p := range registry {
 		switch working[p.id].(type) {

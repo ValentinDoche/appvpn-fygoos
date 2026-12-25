@@ -4,33 +4,10 @@ package appvpn
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"strings"
 )
-
-// Errors for requests the UI should not send.
-var (
-	ErrBadLocation = errors.New("bad location")
-	ErrUnknownApp  = errors.New("unknown app")
-	ErrSignInFirst = errors.New("the saved settings cannot be read: sign in first")
-	ErrDockerApp   = errors.New("Docker apps cannot use the VPN")
-	// The change is saved, and the periodic check applies it again.
-	ErrRulesFailed = errors.New("the network rules could not be applied")
-	ErrRulesRemain = errors.New("the network rules could not all be removed")
-	errNotSaved    = errors.New("save settings")
-)
-
-// providerError is a request that a provider refused or did not answer: its
-// sentence names the provider that was asked, not the current one.
-type providerError struct {
-	provider string
-	err      error
-}
-
-func (e *providerError) Error() string { return e.err.Error() }
-func (e *providerError) Unwrap() error { return e.err }
 
 // SignIn checks the credentials, saves them, blocks the apps already selected
 // (kill switch) and connects.

@@ -68,13 +68,13 @@ var registry = [...]providerInfo{
 }
 
 // newProviders returns the providers that work, by id.
-func newProviders(client *http.Client) map[string]Provider {
+func newProviders() map[string]Provider {
 	file := wireGuardFile{resolver: net.DefaultResolver}
 	openVPN := openVPNFile{resolver: net.DefaultResolver}
 	return map[string]Provider{
 		ProviderProton:    file,
 		ProviderSurfshark: newSurfshark(),
-		ProviderNordVPN:   newNordVPN(client),
+		ProviderNordVPN:   newNordVPN(),
 		ProviderPIA:       newPIA(),
 		ProviderIPVanish:  file,
 		ProviderWireGuard: file,

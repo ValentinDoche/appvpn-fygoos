@@ -412,6 +412,26 @@ func TestPIARenewsARefusedTokenOnce(t *testing.T) {
 	}
 }
 
+func TestPIADropsATokenThatNoServerAccepts(t *testing.T) {
+	for name, c := range map[string]struct {
+		code int
+		want error
+		kept bool
+	}{
+		"refused":           {401, errKeyRefused, false},
+		"too many requests": {429, ErrRateLimited, true}, // it says nothing of the token
+	} {
+		f, p := newFakePIA(t)
+		f.addKey = func(piaRequest) (int, string) { return c.code, "" }
+		if _, err := p.Tunnels(context.Background(), piaUser, Location{}, nil); !errors.Is(err, c.want) {
+			t.Errorf("%s: err = %v, want %v", name, err, c.want)
+		}
+		if kept := p.savedToken(piaUser) != ""; kept != c.kept || f.count("/token") != 1 {
+			t.Errorf("%s: token kept %t, want %t; %d asked", name, kept, c.kept, f.count("/token"))
+		}
+	}
+}
+
 func TestPIATellsTheRefusalsOfTheTokenServiceApart(t *testing.T) {
 	classes := []error{ErrBadCredentials, errSubscription, ErrRateLimited, ErrProviderDown, ErrNoServer, errKeyRefused}
 	for _, c := range []struct {

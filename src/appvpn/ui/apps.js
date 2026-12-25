@@ -1,6 +1,7 @@
-// Apps: which ones use the VPN. The words come from the server (parts.js).
+// Apps: which ones use the VPN. The words come from the server (banner.js).
 import { countryNames } from "./location.js";
-import { NONE, NO_APP, appChip, bannerClicks, changeError, count, esc, header, icon, off, vpnBanner } from "./parts.js";
+import { NONE, NO_APP, appChip, changeError, count, esc, header, icon, off } from "./parts.js";
+import { bannerClicks, vpnBanner } from "./banner.js";
 
 // downBanner is shown only while something is wrong. The notices under the
 // header say the rest: no answer, or rules that failed.

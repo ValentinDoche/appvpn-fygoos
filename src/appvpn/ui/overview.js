@@ -2,7 +2,9 @@
 // Every text, and when it may be shown: design/COPY.md, 3.3 to 3.5 and 5.
 import { countryNames } from "./location.js";
 import { copyPort, portRow } from "./port.js";
-import { NONE, NO_APP, agoTime, appChip, bannerClicks, bytes, changeError, chosenPlace, esc, fileWord, header, icon, isBrand, isFile, off, place, protocol, providerName, signKind, since, vpnBanner } from "./parts.js";
+import { NONE, NO_APP, agoTime, appChip, bytes, changeError, esc, header, icon, off, place, since } from "./parts.js";
+import { bannerClicks, chosenPlace, vpnBanner } from "./banner.js";
+import { fileWord, isBrand, isFile, protocol, providerName, signKind } from "./providers.js";
 
 const isOn = (state) => state.status.state === "connected";
 const isConnecting = (state) => state.status.state === "connecting";

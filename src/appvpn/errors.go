@@ -1,14 +1,42 @@
-//go:build linux
-
 package appvpn
 
 import (
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 )
+
+// Errors for requests the UI should not send.
+var (
+	ErrBadLocation = errors.New("bad location")
+	ErrUnknownApp  = errors.New("unknown app")
+	ErrSignInFirst = errors.New("the saved settings cannot be read: sign in first")
+	ErrDockerApp   = errors.New("Docker apps cannot use the VPN")
+	// The change is saved, and the periodic check applies it again.
+	ErrRulesFailed = errors.New("the network rules could not be applied")
+	ErrRulesRemain = errors.New("the network rules could not all be removed")
+	errNotSaved    = errors.New("save settings")
+)
+
+// How a connection ends.
+var (
+	errNoHandshake = errors.New("the server does not answer")
+	errTunnelLost  = errors.New("the tunnel was lost")
+	// ErrTunnelKept: no server was found for a reconnection asked by the user, so
+	// the tunnel in place stays.
+	ErrTunnelKept = errors.New("the current connection is kept")
+)
+
+// providerError is a request that a provider refused or did not answer: its
+// sentence names the provider that was asked, not the current one.
+type providerError struct {
+	provider string
+	err      error
+}
+
+func (e *providerError) Error() string { return e.err.Error() }
+func (e *providerError) Unwrap() error { return e.err }
 
 // Classes of the errors shown in the window, which never compares sentences.
 const (
@@ -47,48 +75,110 @@ const (
 	textUnexplainedVPN = "The VPN could not start. App VPN keeps trying. If it lasts, download the diagnostics in Settings."
 )
 
+// sentence is what the window says of an error.
+type sentence func(err error, cfg Config) string
+
+// knownError is a row of knownErrors.
+type knownError struct {
+	is   error  // nil: any fileError
+	code string // "" when it adds none; else a class, noCode or fileCode
+	// connecting is what the state says when a connection fails, action what the
+	// answer to an action of the user says. nil: nothing of its own.
+	connecting, action sentence
+}
+
+const (
+	noCode   = "-"    // no class, not even the one of an error that comes with it
+	fileCode = "file" // the one of the fileError
+)
+
+func (k knownError) matches(err error) bool {
+	if k.is == nil {
+		_, ok := errors.AsType[*fileError](err)
+		return ok
+	}
+	return errors.Is(err, k.is)
+}
+
+// knownErrors lists the errors that the window tells apart. The order counts: an
+// error may wrap another one. The first row that matches and has what is asked
+// for, code or sentence, gives it.
+func knownErrors() []knownError {
+	// The same sentence for a connection and for an action.
+	both := func(is error, code string, s sentence) knownError { return knownError{is, code, s, s} }
+	connecting := func(is error, code string, s sentence) knownError { return knownError{is, code, s, nil} }
+	action := func(is error, code string, s sentence) knownError { return knownError{is, code, nil, s} }
+	return []knownError{
+		// These come with their cause.
+		action(ErrTunnelKept, codeTunnelKept, sayTunnelKept),
+		action(ErrRulesFailed, codeRulesFailed, say("Your change is saved. "+textRulesFailed)),
+		action(ErrRulesRemain, codeRulesRemain, say(textRulesRemain)),
+
+		both(nil, fileCode, sayFile),
+		both(errNoAccountKey, "", // of provider_nordvpn.go only
+			say("NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again.")),
+		both(errSubscription, "", sayName("Your ", " subscription has expired. Renew it, then try again.")),
+		both(errKeyRefused, "", sayName("", " did not accept the key of this NAS. Check your subscription, then try again.")),
+		both(errLoginNeeded, codeLoginNeeded, say("This file needs a username and password.")),
+		// What the server of a file does. noCode: a silent server has one, which would
+		// hide the reason at the next attempts.
+		connecting(errSecondFactor, "",
+			say("The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one.")),
+		connecting(errServerCompresses, noCode,
+			say("This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one.")),
+		connecting(errPublicAddress, noCode,
+			say("This VPN server gives your NAS a public address, which App VPN refuses. Ask your provider for another file, then replace this one.")),
+		both(errOwnNetwork, noCode, sayOwnNetwork),
+		action(errPortRefused, codePortRefused, nil), // the sentences of these two: portMessage
+		action(errPortUnusable, codePortUnusable, nil),
+		action(errAddressForm, codeInvalidAddress, say("Enter an address and a port, such as 127.0.0.1:8080.")),
+		action(errAddressAway, codeInvalidAddress, say("This address is not the one of your NAS. Use 127.0.0.1 with the port of qBittorrent.")),
+
+		// These wrap ErrBadCredentials, which gives what they leave out.
+		both(errLoginUnusable, "", say("OpenVPN can't use this username or password. Each has 127 characters at most, on one line.")),
+		connecting(errServerRefusedLogin, "",
+			say("The VPN server refused your username or password. They may differ from those of your account. Update your password to connect again.")),
+		connecting(errLoginMissing, "", sayLoginMissing),
+		both(errPrivateKeyMissing, "", sayName("Your ", " private key is missing. Enter it again in Settings.")),
+		both(errPrivateKeyInvalid, codeInvalidKey, sayName("This is not a WireGuard private key. Check it, or create a new one at ", ".")),
+		{ErrBadCredentials, codeBadCredentials, sayRefused, sayNotTaken},
+
+		{ErrRateLimited, codeRateLimited, sayName("", textRateLimited), sayRateLimited}, // the window adds the time of the next try to the first one
+
+		both(errServerNotFound, "", sayServerNotFound), // wraps the next one
+		both(ErrProviderDown, codeProviderDown, sayName("The request to ", " failed. Check the internet connection of your NAS.")),
+		both(ErrNoServer, codeNoServer, sayNoServer),
+		both(ErrUnknownProvider, codeBadRequest, say(textUnknownVPN)), // saved by a newer version
+		connecting(errTunnelLost, "", say("The VPN connection was lost. App VPN keeps trying.")),
+		connecting(errNoHandshake, codeNoHandshake, sayNoHandshake),
+
+		action(ErrInvalidWireGuard, codeInvalidFile, nil),
+		action(ErrSignInFirst, codeConfigUnreadable, say("Your settings could not be read. Sign in again first.")),
+		action(ErrConfigUnreadable, codeConfigUnreadable, nil),
+		action(ErrUnknownApp, codeBadRequest, say("This app can't use the VPN now. Reload the window.")),
+		action(ErrDockerApp, codeBadRequest, say("Docker apps can't use the VPN yet. Choose another app.")),
+		action(ErrBadLocation, codeBadRequest, say("This location does not exist. Choose another one.")),
+		action(errNotSaved, "", say("Your change could not be saved. The storage of your NAS may be full. Check it, then try again.")),
+		action(errBadRequest, codeBadRequest, say(textBadRequest)),
+		action(errNoRequestedWith, codeBadRequest, nil), // its text is the sentence, see access.go
+	}
+}
+
 // errorCode is the class of an error, "" when the window has nothing special to
-// do about it. The order counts: an error may wrap another one.
+// do about it.
 func errorCode(err error) string {
-	var file *fileError
-	switch {
-	case errors.Is(err, ErrTunnelKept):
-		return codeTunnelKept
-	case errors.Is(err, ErrRulesFailed):
-		return codeRulesFailed
-	case errors.Is(err, ErrRulesRemain):
-		return codeRulesRemain
-	case errors.As(err, &file):
-		return file.code
-	case errors.Is(err, errLoginNeeded):
-		return codeLoginNeeded
-	case errors.Is(err, errServerCompresses), errors.Is(err, errPublicAddress), errors.Is(err, errOwnNetwork): // a silent server too, for the next attempts
-		return ""
-	case errors.Is(err, errPortRefused):
-		return codePortRefused
-	case errors.Is(err, errPortUnusable):
-		return codePortUnusable
-	case errors.Is(err, errAddressForm), errors.Is(err, errAddressAway):
-		return codeInvalidAddress
-	case errors.Is(err, errPrivateKeyInvalid): // before the class that it wraps
-		return codeInvalidKey
-	case errors.Is(err, ErrBadCredentials):
-		return codeBadCredentials
-	case errors.Is(err, ErrRateLimited):
-		return codeRateLimited
-	case errors.Is(err, ErrProviderDown):
-		return codeProviderDown
-	case errors.Is(err, ErrNoServer):
-		return codeNoServer
-	case errors.Is(err, errNoHandshake):
-		return codeNoHandshake
-	case errors.Is(err, ErrInvalidWireGuard):
-		return codeInvalidFile
-	case errors.Is(err, ErrSignInFirst), errors.Is(err, ErrConfigUnreadable):
-		return codeConfigUnreadable
-	case errors.Is(err, errBadRequest), errors.Is(err, errNoRequestedWith), errors.Is(err, ErrUnknownApp),
-		errors.Is(err, ErrDockerApp), errors.Is(err, ErrBadLocation), errors.Is(err, ErrUnknownProvider):
-		return codeBadRequest
+	for _, k := range knownErrors() {
+		if k.code == "" || !k.matches(err) {
+			continue
+		}
+		switch k.code {
+		case noCode:
+			return ""
+		case fileCode:
+			file, _ := errors.AsType[*fileError](err)
+			return file.code
+		}
+		return k.code
 	}
 	return ""
 }
@@ -96,69 +186,107 @@ func errorCode(err error) string {
 // userMessage turns the error of a connection into a sentence. The error itself
 // goes to the log only.
 func userMessage(err error, cfg Config) string {
-	var file *fileError
-	switch {
-	case errors.As(err, &file):
-		return file.text
-	case errors.Is(err, errNoAccountKey): // of provider_nordvpn.go only
-		return "NordVPN did not send a key for this account. Check your subscription in your Nord Account, then try again."
-	case errors.Is(err, errSubscription):
-		return "Your " + cfg.providerName() + " subscription has expired. Renew it, then try again."
-	case errors.Is(err, errKeyRefused):
-		return cfg.providerName() + " did not accept the key of this NAS. Check your subscription, then try again."
-	case errors.Is(err, errLoginNeeded):
-		return "This file needs a username and password."
-	case errors.Is(err, errLoginUnusable):
-		return "OpenVPN can't use this username or password. Each has 127 characters at most, on one line."
-	case errors.Is(err, errServerRefusedLogin):
-		return "The VPN server refused your username or password. They may differ from those of your account. Update your password to connect again."
-	case errors.Is(err, errSecondFactor):
-		return "The VPN server asks for a code besides your password, which App VPN can't give. Ask your provider for a file that does not need one."
-	case errors.Is(err, errServerCompresses):
-		return "This VPN server uses compression, which App VPN refuses. Ask your provider for a file without it, then replace this one."
-	case errors.Is(err, errPublicAddress):
-		return "This VPN server gives your NAS a public address, which App VPN refuses. Ask your provider for another file, then replace this one."
-	case errors.Is(err, errLoginMissing) && cfg.asksOpenVPN():
-		return "The username and password of your OpenVPN file are missing. Enter them again in Settings."
-	case errors.Is(err, errLoginMissing):
-		return "Your " + cfg.providerName() + textLoginMissing
-	case errors.Is(err, errPrivateKeyMissing):
-		return "Your " + cfg.providerName() + " private key is missing. Enter it again in Settings."
-	case errors.Is(err, errPrivateKeyInvalid):
-		return "This is not a WireGuard private key. Check it, or create a new one at " + cfg.providerName() + "."
-	case errors.Is(err, errOwnNetwork) && cfg.asksFile():
-		return "Your home network uses the same addresses as this VPN. App VPN can't connect from this network."
-	case errors.Is(err, errOwnNetwork):
-		return "Your home network uses the same addresses as " + cfg.providerName() + "'s VPN. App VPN can't connect from this network."
-	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
-		return cfg.providerName() + textLoginRefused
-	case errors.Is(err, ErrBadCredentials):
-		return cfg.providerName() + textTokenRefused
-	case errors.Is(err, ErrRateLimited):
-		return cfg.providerName() + textRateLimited // the window adds the time of the next try
-	case errors.Is(err, errServerNotFound) && cfg.asksOpenVPN():
-		return "Can't find the server of your OpenVPN file. Check the internet connection of your NAS, or replace the file."
-	case errors.Is(err, errServerNotFound):
-		return "Can't find the server of your WireGuard file. Check the internet connection of your NAS, or replace the file."
-	case errors.Is(err, ErrProviderDown):
-		return "The request to " + cfg.providerName() + " failed. Check the internet connection of your NAS."
-	case errors.Is(err, ErrNoServer) && cfg.Country == "":
-		return "No server is available now. App VPN keeps trying."
-	case errors.Is(err, ErrNoServer):
-		return "No server is available in this location. Choose another location."
-	case errors.Is(err, ErrUnknownProvider): // saved by a newer version
-		return textUnknownVPN
-	case errors.Is(err, errTunnelLost):
-		return "The VPN connection was lost. App VPN keeps trying."
-	case errors.Is(err, errNoHandshake) && cfg.asksFile():
-		return "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."
-	case errors.Is(err, errNoHandshake) && cfg.asksKey(): // a key that the provider deleted gets no other answer
-		return "The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at " +
-			cfg.providerName() + ", then update it."
-	case errors.Is(err, errNoHandshake):
-		return "The VPN server does not answer. App VPN keeps trying."
+	for _, k := range knownErrors() {
+		if k.connecting != nil && k.matches(err) {
+			return k.connecting(err, cfg)
+		}
 	}
 	return textUnexplainedVPN
+}
+
+// actionMessage turns the error of an action of the user into a sentence:
+// textUnexplained when it is not one we know.
+func actionMessage(err error, cfg Config) string {
+	cfg = askedConfig(err, cfg)
+	for _, k := range knownErrors() {
+		if k.action != nil && k.matches(err) {
+			return k.action(err, cfg)
+		}
+	}
+	return textUnexplained
+}
+
+// say is a sentence that never changes.
+func say(text string) sentence {
+	return func(error, Config) string { return text }
+}
+
+// sayName is a sentence with the name of the provider.
+func sayName(before, after string) sentence {
+	return func(_ error, cfg Config) string { return before + cfg.providerName() + after }
+}
+
+func sayFile(err error, _ Config) string {
+	file, _ := errors.AsType[*fileError](err)
+	return file.text
+}
+
+func sayTunnelKept(err error, cfg Config) string {
+	cause, _, _ := strings.Cut(userMessage(err, cfg), ". ")
+	return strings.TrimSuffix(cause, ".") + ". Your current connection is kept."
+}
+
+func sayOwnNetwork(_ error, cfg Config) string {
+	whose := "this VPN"
+	if !cfg.asksFile() {
+		whose = cfg.providerName() + "'s VPN"
+	}
+	return "Your home network uses the same addresses as " + whose + ". App VPN can't connect from this network."
+}
+
+func sayLoginMissing(_ error, cfg Config) string {
+	if cfg.asksOpenVPN() {
+		return "The username and password of your OpenVPN file are missing. Enter them again in Settings."
+	}
+	return "Your " + cfg.providerName() + textLoginMissing
+}
+
+func sayRefused(_ error, cfg Config) string {
+	if cfg.asksLogin() {
+		return cfg.providerName() + textLoginRefused
+	}
+	return cfg.providerName() + textTokenRefused
+}
+
+func sayNotTaken(_ error, cfg Config) string {
+	if cfg.asksLogin() {
+		return cfg.providerName() + textLoginNotTaken
+	}
+	return cfg.providerName() + textTokenNotTaken
+}
+
+func sayRateLimited(err error, cfg Config) string {
+	when := "later"
+	if after := retryAfter(err); after > 0 {
+		when = "in " + duration(after)
+	}
+	return cfg.providerName() + textRateLimited + " Try again " + when + "."
+}
+
+func sayServerNotFound(_ error, cfg Config) string {
+	file := "WireGuard"
+	if cfg.asksOpenVPN() {
+		file = "OpenVPN"
+	}
+	return "Can't find the server of your " + file + " file. Check the internet connection of your NAS, or replace the file."
+}
+
+func sayNoServer(_ error, cfg Config) string {
+	if cfg.Country == "" {
+		return "No server is available now. App VPN keeps trying."
+	}
+	return "No server is available in this location. Choose another location."
+}
+
+func sayNoHandshake(_ error, cfg Config) string {
+	switch {
+	case cfg.asksFile():
+		return "The VPN server does not answer. If it lasts, download a new file from your provider and replace this one."
+	case cfg.asksKey(): // a key that the provider deleted gets no other answer
+		return "The VPN server does not answer. If it lasts, your private key may be wrong or deleted. Create a new one at " +
+			cfg.providerName() + ", then update it."
+	}
+	return "The VPN server does not answer. App VPN keeps trying."
 }
 
 // portMessage turns the error of a request for a port into a sentence.
@@ -187,55 +315,6 @@ func askedConfig(err error, cfg Config) Config {
 	return cfg
 }
 
-// actionMessage turns the error of an action of the user into a sentence:
-// textUnexplained when it is not one we know.
-func actionMessage(err error, cfg Config) string {
-	cfg = askedConfig(err, cfg)
-	var file *fileError
-	switch {
-	case errors.Is(err, ErrTunnelKept):
-		cause, _, _ := strings.Cut(userMessage(err, cfg), ". ")
-		return strings.TrimSuffix(cause, ".") + ". Your current connection is kept."
-	case errors.Is(err, ErrRulesFailed):
-		return "Your change is saved. " + textRulesFailed
-	case errors.Is(err, ErrRulesRemain):
-		return textRulesRemain
-	case errors.Is(err, errPrivateKeyMissing), errors.Is(err, errPrivateKeyInvalid),
-		errors.Is(err, errLoginNeeded), errors.Is(err, errLoginUnusable):
-		return userMessage(err, cfg)
-	case errors.Is(err, ErrBadCredentials) && cfg.asksLogin():
-		return cfg.providerName() + textLoginNotTaken
-	case errors.Is(err, ErrBadCredentials):
-		return cfg.providerName() + textTokenNotTaken
-	case errors.Is(err, ErrRateLimited) && retryAfter(err) > 0:
-		return cfg.providerName() + textRateLimited + " Try again in " + duration(retryAfter(err)) + "."
-	case errors.Is(err, ErrRateLimited):
-		return cfg.providerName() + textRateLimited + " Try again later."
-	case errors.As(err, &file), errors.Is(err, errNoAccountKey), errors.Is(err, errSubscription), errors.Is(err, errKeyRefused),
-		errors.Is(err, errOwnNetwork), errors.Is(err, ErrProviderDown), errors.Is(err, ErrNoServer):
-		return userMessage(err, cfg)
-	case errors.Is(err, ErrUnknownProvider):
-		return textUnknownVPN
-	case errors.Is(err, ErrUnknownApp):
-		return "This app can't use the VPN now. Reload the window."
-	case errors.Is(err, ErrDockerApp):
-		return "Docker apps can't use the VPN yet. Choose another app."
-	case errors.Is(err, ErrBadLocation):
-		return "This location does not exist. Choose another one."
-	case errors.Is(err, ErrSignInFirst):
-		return "Your settings could not be read. Sign in again first."
-	case errors.Is(err, errAddressForm):
-		return "Enter an address and a port, such as 127.0.0.1:8080."
-	case errors.Is(err, errAddressAway):
-		return "This address is not the one of your NAS. Use 127.0.0.1 with the port of qBittorrent."
-	case errors.Is(err, errNotSaved):
-		return "Your change could not be saved. The storage of your NAS may be full. Check it, then try again."
-	case errors.Is(err, errBadRequest):
-		return textBadRequest
-	}
-	return textUnexplained
-}
-
 // duration is written as in the window: "12 s", "4 min", "2 min 10 s".
 func duration(d time.Duration) string {
 	s := int((d + time.Second - 1) / time.Second)
@@ -246,15 +325,4 @@ func duration(d time.Duration) string {
 		return fmt.Sprintf("%d min", s/60)
 	}
 	return fmt.Sprintf("%d min %d s", s/60, s%60)
-}
-
-// errorAnswer is the body of every error of the API.
-type errorAnswer struct {
-	Error      string `json:"error"`
-	Code       string `json:"code,omitempty"`
-	RetryAfter int    `json:"retryAfter,omitempty"` // seconds, when the provider gave a delay
-}
-
-func writeError(w http.ResponseWriter, status int, err error, text string) {
-	writeJSON(w, status, errorAnswer{text, errorCode(err), int((retryAfter(err) + time.Second - 1) / time.Second)})
 }

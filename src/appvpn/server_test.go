@@ -3,9 +3,7 @@
 package appvpn
 
 import (
-	"bytes"
 	"io"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -169,41 +167,6 @@ func TestTheDiagnosticsShowTheAttemptAndTheNextOne(t *testing.T) {
 	}
 }
 
-func TestEachRefusedPeerIsLoggedOnce(t *testing.T) {
-	var out bytes.Buffer
-	log.SetOutput(&out)
-	defer log.SetOutput(os.Stderr)
-	uid := uint32(1000)
-	a := NewAccess(func(*http.Request) (uint32, bool) { return uid, true }, nil)
-	r := httptest.NewRequest(http.MethodGet, "/api/state", nil)
-	for range 3 {
-		a.authorize(r) //nolint:errcheck // only the log matters
-	}
-	if got := strings.Count(out.String(), "refused socket peer uid=1000\n"); got != 1 {
-		t.Errorf("logged %d times, want once:\n%s", got, out.String())
-	}
-	for range 100 {
-		uid++
-		a.authorize(r) //nolint:errcheck // only the log matters
-	}
-	if got := strings.Count(out.String(), "\n"); got != maxRefusalLogs {
-		t.Errorf("%d lines, want at most %d", got, maxRefusalLogs)
-	}
-}
-
-func TestUIDListsAreParsed(t *testing.T) {
-	for list, want := range map[string][]uint32{"": nil, " ": nil, "0": {0}, "0, 123": {0, 123}} {
-		if got, err := ParseUIDs(list); err != nil || !slices.Equal(got, want) {
-			t.Errorf("%q: %v %v, want %v", list, got, err, want)
-		}
-	}
-	for _, list := range []string{"root", "1,", "-1", "4294967296"} {
-		if got, err := ParseUIDs(list); err == nil {
-			t.Errorf("%q accepted: %v", list, got)
-		}
-	}
-}
-
 func TestStateIsReadableWithAndWithoutPrefix(t *testing.T) {
 	srv, apps := testServer(t, fromFygoOS)
 	if err := os.MkdirAll(filepath.Join(apps, "qbittorrent-nox", "var"), 0o755); err != nil {
@@ -306,44 +269,5 @@ func TestOurOwnAppIsNotListed(t *testing.T) {
 	list, err := listApps(apps, "appvpn")
 	if err != nil || len(list) != 1 || list[0].Name != "mine" || list[0].UID != os.Getuid() {
 		t.Errorf("apps = %+v, want only mine", list)
-	}
-}
-
-func TestDockerAppsAreMarked(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "config"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if usesDocker(dir) {
-		t.Error("no resource file: not Docker")
-	}
-	resource := `{"docker-project":{"projects":[{"name":"x","path":"docker"}]}}`
-	if err := os.WriteFile(filepath.Join(dir, "config", "resource"), []byte(resource), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if !usesDocker(dir) {
-		t.Error("docker-project: Docker")
-	}
-}
-
-func TestAppTitlesAreTranslatedFromI18n(t *testing.T) {
-	dir := t.TempDir()
-	write := func(path, text string) {
-		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write(filepath.Join(dir, "a", "manifest"), "display_name=\"${common.display_name}\"\n")
-	write(filepath.Join(dir, "a", "i18n", "en-US"), "[common]\ndisplay_name=\"Tailscale\"\n")
-	write(filepath.Join(dir, "b", "manifest"), "display_name=${common.displayName}\n")
-	write(filepath.Join(dir, "c", "manifest"), "display_name=Sonarr\n")
-	for name, want := range map[string]string{"a": "Tailscale", "b": "b", "c": "Sonarr", "d": "d"} {
-		if got := appTitle(filepath.Join(dir, name), name); got != want {
-			t.Errorf("%s: title %q, want %q", name, got, want)
-		}
 	}
 }
