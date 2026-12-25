@@ -105,8 +105,10 @@ func parseMap(b []byte) map[uint16][]byte {
 	return m
 }
 
-// netlinkWait is how long the kernel has to answer. It does so at once: this only
-// prevents a wait without end, with the locks of the manager held.
+// netlinkWait is how long one receive waits for the kernel, which answers at once:
+// this only prevents a wait without end for an answer, with the locks of the
+// manager held. It is not a limit for the whole request: a receive started again
+// after a signal waits as long again, and the sending has no limit.
 const netlinkWait = 5 * time.Second
 
 type nlConn struct {
@@ -169,7 +171,7 @@ func (c *nlConn) request(family, flags uint16, cmd uint8, payload attrs) ([][]by
 			continue // with a time limit, a signal (the Go runtime sends some) ends the wait
 		}
 		if errors.Is(err, syscall.EAGAIN) {
-			return nil, fmt.Errorf("no answer from the kernel in %s: %w", netlinkWait, err)
+			return nil, fmt.Errorf("no answer from the kernel, a receive waited %s: %w", netlinkWait, err)
 		}
 		if err != nil {
 			return nil, err
