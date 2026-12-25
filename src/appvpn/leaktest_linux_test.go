@@ -36,7 +36,7 @@ func goodProbes() leakProbes {
 
 func connectedManager(t *testing.T, cfg Config) *Manager {
 	m, _ := fakeManager(t, cfg)
-	m.status = Status{State: StateConnected, DNS: nordDNS, PublicIP: testVPN}
+	locked(m, func() { m.status = Status{State: StateConnected, DNS: nordDNS, PublicIP: testVPN} })
 	return m
 }
 
@@ -137,7 +137,7 @@ func TestTheAppIsNotAskedOnceTheConnectionChanged(t *testing.T) {
 func TestOnlyATestMadeWhileConnectedIsRemembered(t *testing.T) {
 	for state, want := range map[string]string{StateConnected: verdictLeak, StateConnecting: "", StateError: ""} {
 		m := connectedManager(t, oneApp())
-		m.status.State = state
+		locked(m, func() { m.status.State = state })
 		probes := goodProbes()
 		probes.app = func(context.Context, App, bool) (ProbeResult, error) {
 			return ProbeResult{IP: testHome, DNS: true}, nil
@@ -180,7 +180,7 @@ func TestNoPassedTestIsShownWhileTheRulesFail(t *testing.T) {
 	m, net := connected(t, oneApp())
 	pass := func(when string) {
 		t.Helper()
-		m.status.PublicIP = testVPN
+		locked(m, func() { m.status.PublicIP = testVPN })
 		m.leakTest(context.Background(), goodProbes())
 		if v := m.View(); v.Leak == nil || !v.Leak.NoLeak {
 			t.Fatalf("%s: %+v", when, v.Leak)
@@ -359,7 +359,7 @@ func TestNoVerdictIsLeftOnceTheTunnelIsLost(t *testing.T) {
 		if m.leak == nil {
 			t.Fatal("no result to lose")
 		}
-		m.lastLeak = &LastLeak{App: "Mine", Verdict: verdictNoLeak}
+		locked(m, func() { m.lastLeak = &LastLeak{App: "Mine", Verdict: verdictNoLeak} })
 		net.change(func() { c.lose(net) })
 		m.tick(time.Now().Add(c.after), false)
 		if v := m.View(); v.Leak != nil || v.LastLeak == nil {
@@ -372,7 +372,7 @@ func TestATestMadeWhileBlockedIsNotShownOnceConnected(t *testing.T) {
 	m, net := connected(t, oneApp())
 	net.change(func() { net.state.up = false })
 	m.tick(time.Now(), false)
-	m.leak = &LeakResult{App: "Mine", Blocked: true}
+	locked(m, func() { m.leak = &LeakResult{App: "Mine", Blocked: true} })
 	m.leakSlot <- struct{}{} // the next test has to wait
 	net.change(func() { net.state.handshake = net.state.handshake.Add(time.Second) })
 	m.tick(time.Now(), false)

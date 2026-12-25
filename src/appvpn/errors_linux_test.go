@@ -45,7 +45,7 @@ func TestEachFailedConnectionHasItsCodeAndItsSentence(t *testing.T) {
 		{errors.New("detail"), oneApp(), "", "The VPN could not start."},
 	} {
 		m, _ := fakeManager(t, c.cfg)
-		m.retryLaterLocked(time.Now(), c.err)
+		locked(m, func() { m.retryLaterLocked(time.Now(), c.err) })
 		if st := m.View().Status; st.Code != c.code || !strings.HasPrefix(st.Error, c.text) {
 			t.Errorf("%v: %q %q, want %q %q", c.err, st.Code, st.Error, c.code, c.text)
 		}
@@ -68,7 +68,7 @@ func TestFailedRulesHaveACodeThatDoesNotHideTheOneOfTheConnection(t *testing.T) 
 	if st := m.View().Status; st.State != StateConnected || st.Code != "rules_failed" || st.Error != textRulesFailed {
 		t.Errorf("connected: %+v", st)
 	}
-	m.retryLaterLocked(time.Now(), ErrBadCredentials)
+	locked(m, func() { m.retryLaterLocked(time.Now(), ErrBadCredentials) })
 	if v := m.View(); v.Status.Code != "bad_credentials" || !v.RulesFailed {
 		t.Errorf("refused: %+v", v.Status)
 	}
@@ -90,7 +90,7 @@ func TestWhatIsKnownOfTheLastTunnelGoesWithTheAccount(t *testing.T) {
 	if v := m.View(); !v.Status.Reconnecting || v.Last == nil {
 		t.Errorf("repaired: last %+v, status %+v", v.Last, v.Status)
 	}
-	m.lastLeak = &LastLeak{}
+	locked(m, func() { m.lastLeak = &LastLeak{} })
 	net.change(func() { net.providerErr = ErrProviderDown })
 	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "other"}); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestWhatIsKnownOfTheLastTunnelGoesWithTheAccount(t *testing.T) {
 	m.wg.Wait()
 
 	m, _ = connected(t, oneApp())
-	m.lastLeak = &LastLeak{}
+	locked(m, func() { m.lastLeak = &LastLeak{} })
 	if err := m.SignOut(); err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +340,7 @@ func sameFileUnderAnotherName(t *testing.T, provider string) {
 		m.providers[provider] = m.providers[ProviderNordVPN]
 		m.connect()
 		m.wg.Wait()
-		m.lastLeak = &LastLeak{}
+		locked(m, func() { m.lastLeak = &LastLeak{} })
 		net.change(func() { net.providerErr = ErrProviderDown }) // so that only a kept tunnel stays
 		if err := m.SignIn(context.Background(), provider, Credentials{Conf: conf, ConfName: "new.conf"}); err != nil {
 			t.Fatal(err)

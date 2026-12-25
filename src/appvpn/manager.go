@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 )
 
 // Options configure a Manager.
@@ -45,7 +46,9 @@ type Manager struct {
 	wg     sync.WaitGroup
 	netMu  sync.Mutex // one tunnel change at a time
 
-	mu       sync.Mutex
+	shown atomic.Pointer[shownState] // for View, which never takes mu
+
+	mu       stateLock // the one lock of all that follows
 	cfg      Config
 	lost     bool // the saved config is unreadable: the rules in place are not ours to remove
 	status   Status
@@ -92,6 +95,7 @@ func New(opts Options) (*Manager, error) {
 		portDial:  portDialer(),
 		status:    Status{State: StateDisconnected},
 	}
+	m.mu.publish = m.publishLocked
 	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
 	removeStaleTemps(opts.StateDir, configFile)
 	none := hasNoConfig(opts.StateDir)
@@ -102,6 +106,8 @@ func New(opts Options) (*Manager, error) {
 			err = checkGone(opts.BootBlock)
 		}
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.cfg = cfg
 	if err != nil {
 		m.lost = true

@@ -159,10 +159,11 @@ func fakeManager(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
 
 func withFakes(t *testing.T, m *Manager) *fakeNetwork {
 	net := &fakeNetwork{servers: []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1")}}}
-	m.net = net
 	m.publicIP = func(context.Context) string { return "203.0.113.7" }
 	m.probes = goodProbes()
-	m.providers = map[string]Provider{ProviderNordVPN: fakeProvider{net}}
+	locked(m, func() {
+		m.net, m.providers = net, map[string]Provider{ProviderNordVPN: fakeProvider{net}}
+	})
 	m.ctx, m.cancel = context.WithCancel(context.Background())
 	t.Cleanup(func() { m.cancel(); m.wg.Wait() })
 	return net
@@ -833,7 +834,7 @@ func TestAnActionThatPanicsReleasesTheLock(t *testing.T) {
 			}()
 			act(m)
 		}()
-		if !m.mu.TryLock() {
+		if !m.mu.mu.TryLock() {
 			t.Errorf("%s: the lock is still held", name)
 		}
 	}

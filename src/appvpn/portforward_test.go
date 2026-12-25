@@ -107,7 +107,7 @@ func newPortLab(t *testing.T, change func(*Config)) *portLab {
 	m, network := fakeManager(t, cfg)
 	l := &portLab{t: t, Manager: m, net: network, provider: &forwardingProvider{fakeProvider: fakeProvider{network}}}
 	network.servers = []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1"), PortVia: netip.MustParseAddr("10.2.0.1")}}
-	m.providers = map[string]Provider{ProviderNordVPN: l.provider}
+	locked(m, func() { m.providers = map[string]Provider{ProviderNordVPN: l.provider} })
 	m.listeners = func() ([]listener, error) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
@@ -559,11 +559,7 @@ func TestThePortIsAskedAgainAfterARepair(t *testing.T) {
 	})
 }
 
-func (l *portLab) locked(do func()) {
-	l.Manager.mu.Lock()
-	defer l.Manager.mu.Unlock()
-	do()
-}
+func (l *portLab) locked(do func()) { locked(l.Manager, do) }
 
 func TestARefusedPortIsClosedAtOnceAndHiddenInTheReport(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
