@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -379,5 +382,55 @@ func TestASlowAnswerOfNordVPNDoesNotHoldTheOtherCallersBack(t *testing.T) {
 	close(release)
 	if err := <-slow; err != nil {
 		t.Error(err)
+	}
+}
+
+func TestNordVPNNeverQuotesAnAnswerThatItCannotRead(t *testing.T) {
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	for name, answer := range map[string]string{
+		"cut":                    `{"nordlynx_private_key":"canary`,
+		"followed by text":       `{"nordlynx_private_key":"canary"} canary`,
+		"a key of another type":  `{"nordlynx_private_key":{"canary":1}}`,
+		"a list, not an account": `["canary"]`,
+	} {
+		n, _ := answerWith(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(answer)) })
+		err := n.Verify(context.Background(), Credentials{Token: "good"})
+		// The whole text: what the decoder says may quote a part of the key.
+		const want = "NordVPN /users/services/credentials: unreadable answer: "
+		if !errors.Is(err, ErrProviderDown) || err.Error() != want+ErrProviderDown.Error() {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if logged.Len() > 0 {
+		t.Errorf("logged: %s", logged.String())
+	}
+}
+
+func TestNordVPNDoesNotWaitLongForAnAnswer(t *testing.T) {
+	for name, ask := range map[string]func(*nordVPN) error{
+		"key": func(n *nordVPN) error { return n.Verify(context.Background(), Credentials{Token: "good"}) },
+		"countries": func(n *nordVPN) error {
+			_, err := n.Countries(context.Background())
+			return err
+		},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			n := newNordVPN()
+			n.web = &http.Client{Transport: roundTrip(func(req *http.Request) (*http.Response, error) {
+				<-req.Context().Done()
+				return nil, req.Context().Err()
+			})}
+			end := time.AfterFunc(time.Hour, func() { panic(name + ": no limit") })
+			defer end.Stop()
+			start := time.Now()
+			if err := ask(n); !errors.Is(err, ErrProviderDown) {
+				t.Errorf("%s: err = %v, want ErrProviderDown", name, err)
+			}
+			if took := time.Since(start); took != 20*time.Second {
+				t.Errorf("%s: gave up after %s, want 20 s", name, took)
+			}
+		})
 	}
 }

@@ -47,6 +47,7 @@ func TestRulesetMatchesTheGoldenFile(t *testing.T) {
 		"no_apps":                       func(fr *firewallRules) { fr.uids = nil },
 		"two_apps_kill_switch_on":       func(*firewallRules) {},
 		"kill_switch_off":               func(fr *firewallRules) { fr.killSwitch, fr.blockIPv6 = false, false },
+		"kill_switch_off_ipv6_block_on": func(fr *firewallRules) { fr.killSwitch = false },
 		"kill_switch_on_ipv6_block_off": func(fr *firewallRules) { fr.blockIPv6 = false },
 		"kill_switch_off_tunnel_down": func(fr *firewallRules) {
 			fr.killSwitch, fr.blockIPv6, fr.dns, fr.address, fr.source = false, false, netip.Addr{}, netip.Addr{}, netip.Addr{}
