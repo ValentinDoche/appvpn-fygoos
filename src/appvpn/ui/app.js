@@ -16,9 +16,17 @@ const ctx = {
   ui: store.ui,
   request: store.request, refresh: store.refresh, send: store.send, change: store.change,
   render: store.show, confirm: dialog.confirm,
-  go(id) { location.replace("#" + id); }
+  go
 };
 for (const id of Object.keys(PAGES)) store.ui[id] = PAGES[id].init();
+
+// go changes page. The browser is never asked to navigate, not even to a "#":
+// the FygoOS mobile app reloaded the whole window. Nothing is added to the
+// history either, so its back button leaves App VPN.
+function go(id) {
+  history.replaceState(null, "", "#" + id); // no hashchange event
+  store.show();
+}
 
 // draw makes all the HTML first: when that fails, the window is not half new.
 function draw() {
@@ -52,17 +60,15 @@ for (const type of ["click", "input", "change", "submit", "keydown", "dragover",
     if (action) action(el, ctx, event);
   });
 }
-// Changing page adds nothing to the history: the back button of the FygoOS
-// mobile app leaves App VPN instead of going through the pages.
 app.addEventListener("click", (event) => {
   const link = event.target.closest('a[href^="#"]');
   if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // another tab or window
   event.preventDefault();
-  location.replace(link.getAttribute("href"));
+  go(link.getAttribute("href").slice(1));
 });
 // A file dropped beside the drop zone must not open in the window.
 for (const type of ["dragover", "drop"]) window.addEventListener(type, (event) => event.preventDefault());
-window.addEventListener("hashchange", store.show);
+window.addEventListener("hashchange", store.show); // an address typed, or changed from outside
 window.addEventListener("resize", () => reach(app));
 setInterval(() => tick(app), 1000);
 

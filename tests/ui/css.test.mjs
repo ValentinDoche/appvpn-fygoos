@@ -145,15 +145,20 @@ test("on a phone the buttons of a form are under its field", () => {
 });
 
 // app.js needs a browser to run: these are read in its source.
-test("a page opens at its top, and changing page adds nothing to the history", () => {
+test("a page opens at its top, and changing page is neither a navigation nor a step of the history", () => {
   const app = readFileSync(new URL("app.js", UI), "utf8"), draw = app.match(/^function draw\(\) \{\n(.*?)^\}/ms)[1];
   assert.match(draw, /patch\(main, html\);\n  if \(opens\) main\.scrollTop = 0;/);
-  assert.match(app, /^  go\(id\) \{ location\.replace\("#" \+ id\); \}$/m);
+  assert.match(app, /^  go$/m, "ctx.go");
+  assert.match(app, /^function go\(id\) \{\n  history\.replaceState\(null, "", "#" \+ id\);.*\n  store\.show\(\);\n\}$/m);
+  assert.match(app, /addEventListener\("hashchange", store\.show\)/, "an address changed from outside");
   const click = app.match(/closest\('a\[href\^="#"\]'\);\n(.*?)^\}\);/ms)[1];
   assert.match(click, /ctrlKey \|\| event\.metaKey \|\| event\.shiftKey \|\| event\.altKey\) return;/);
-  assert.match(click, /event\.preventDefault\(\);\n  location\.replace\(link\.getAttribute\("href"\)\);/);
+  assert.match(click, /event\.preventDefault\(\);\n  go\(link\.getAttribute\("href"\)\.slice\(1\)\);/);
   for (const file of readdirSync(UI).filter((f) => f.endsWith(".js"))) {
-    assert.doesNotMatch(plain(readFileSync(new URL(file, UI), "utf8")), /(?<![\w.])((window|document)\.)?location\.(hash|href) = |(window|document)\.location = |location\.assign\(|history\.pushState\(/, file);
+// The pages have an object named location too, always reached through ui or PAGES.
+    const code = plain(readFileSync(new URL(file, UI), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+    assert.doesNotMatch(code, /(?<![\w.])((window|document|self|top|parent)\.)?location\.((hash|href|search|pathname) = |(replace|assign|reload)\()/, file);
+    assert.doesNotMatch(code, /(window|document|self|top|parent)\.location = |history\.(pushState|go|back|forward)\(|window\.open\(/, file);
   }
 });
 
