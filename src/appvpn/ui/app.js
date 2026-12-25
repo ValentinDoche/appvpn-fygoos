@@ -16,7 +16,7 @@ const ctx = {
   ui: store.ui,
   request: store.request, refresh: store.refresh, send: store.send, change: store.change,
   render: store.show, confirm: dialog.confirm,
-  go(id) { location.hash = id; }
+  go(id) { location.replace("#" + id); }
 };
 for (const id of Object.keys(PAGES)) store.ui[id] = PAGES[id].init();
 
@@ -51,6 +51,14 @@ for (const type of ["click", "input", "change", "submit", "keydown", "dragover",
     if (action) action(el, ctx, event);
   });
 }
+// Changing page adds nothing to the history: the back button of the FygoOS
+// mobile app leaves App VPN instead of going through the pages.
+app.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // another tab or window
+  event.preventDefault();
+  location.replace(link.getAttribute("href"));
+});
 // A file dropped beside the drop zone must not open in the window.
 for (const type of ["dragover", "drop"]) window.addEventListener(type, (event) => event.preventDefault());
 window.addEventListener("hashchange", store.show);
