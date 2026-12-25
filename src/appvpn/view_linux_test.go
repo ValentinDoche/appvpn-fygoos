@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
@@ -249,6 +250,24 @@ func TestTheStateIsTheOneThatTheLiveStateGives(t *testing.T) {
 	}
 }
 
+// The published state is the same for every reader.
+func TestAReadChangesNothingInThePublishedState(t *testing.T) {
+	l := newPortLab(t, nil)
+	l.locked(func() {
+		l.status.State = StateConnected
+		l.tunnel = &liveTunnel{routed: true}
+		l.tunnel.port = tunnelPort{port: 47047, use: portUse{tcp: true, uid: 21001}}
+	})
+	published := l.shown.Load()
+	before := asJSON(t, published.view)
+	if v := l.View(); v.PortForward == nil || v.PortForward.App != "mine" {
+		t.Fatalf("the app that listens is not shown: %+v", v.PortForward)
+	}
+	if after := asJSON(t, published.view); after != before {
+		t.Errorf("before %s\nafter  %s", before, after)
+	}
+}
+
 func TestThePublishedStateSharesNothingWithTheLiveOne(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
 	locked(m, func() {
@@ -278,6 +297,76 @@ func (n stuckNetwork) wait() {
 func (n stuckNetwork) apply(fr firewallRules) error { n.wait(); return n.fakeNetwork.apply(fr) }
 func (n stuckNetwork) removeRules() error           { n.wait(); return n.fakeNetwork.removeRules() }
 
+// askState is GET /api/state, which never waits, whatever the state.
+func askState(t *testing.T, m *Manager) (int, string) {
+	t.Helper()
+	w, done := httptest.NewRecorder(), make(chan struct{})
+	start := time.Now()
+	go func() {
+		defer close(done)
+		api{m: m}.state(w, nil)
+	}()
+	select {
+	case <-done:
+		t.Logf("answered %d in %v", w.Code, time.Since(start))
+	case <-time.After(5 * time.Second): // milliseconds; more only on a machine that is stuck too
+		t.Fatal("no answer")
+	}
+	return w.Code, strings.TrimSpace(w.Body.String())
+}
+
+func TestTheStateIsVouchedForOnlyWhileTheLockIsNotHeldForLong(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, _ := fakeManager(t, oneApp())
+		expect := func(when string, want error) {
+			t.Helper()
+			if _, err := m.CurrentView(); !errors.Is(err, want) {
+				t.Errorf("%s: %v, want %v", when, err, want)
+			}
+		}
+		time.Sleep(time.Hour)
+		expect("free for an hour", nil)
+		go locked(m, func() { time.Sleep(heldLimit + time.Second) })
+		time.Sleep(heldLimit - time.Millisecond)
+		expect("held for less than the limit", nil)
+		time.Sleep(time.Millisecond)
+		expect("held for the limit", errStateTooOld)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		expect("free again", nil)
+		time.Sleep(time.Hour)
+		expect("free for long", nil)
+		go func() { // many changes, each of them short
+			for range 10 {
+				locked(m, func() { time.Sleep(heldLimit / 2) })
+			}
+		}()
+		for range 10 {
+			time.Sleep(heldLimit / 2)
+			expect("one change after the other", nil)
+		}
+	})
+}
+
+func TestAPanicWhileTheStateIsPublishedReleasesTheLock(t *testing.T) {
+	l := stateLock{publish: func() { panic("publish") }}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("no panic")
+			}
+		}()
+		l.Lock()
+		defer l.Unlock()
+	}()
+	if !l.mu.TryLock() {
+		t.Fatal("the lock is still held")
+	}
+	if l.since.Load() != nil {
+		t.Error("the lock is said to be held")
+	}
+}
+
 func TestTheWindowIsAnsweredWhileANetworkCommandIsStuck(t *testing.T) {
 	off := false
 	for name, act := range map[string]func(*Manager) error{
@@ -295,21 +384,17 @@ func TestTheWindowIsAnsweredWhileANetworkCommandIsStuck(t *testing.T) {
 			go func() { done <- act(m) }()
 			<-stuck.in // the lock is held, for as long as we want
 
-			answer := make(chan string, 1)
-			start := time.Now()
-			go func() {
-				w := httptest.NewRecorder()
-				api{m: m}.state(w, nil)
-				answer <- strings.TrimSpace(w.Body.String())
-			}()
-			select {
-			case got := <-answer:
-				t.Logf("answered in %v", time.Since(start))
-				if got != before {
-					t.Errorf("not the last state:\n got %s\nwant %s", got, before)
+			// The state before it for a while, then none: nothing confirms it any more.
+			for _, c := range []struct {
+				held time.Duration
+				code int
+			}{{0, http.StatusOK}, {heldLimit - time.Second, http.StatusOK}, {heldLimit, http.StatusServiceUnavailable}, {time.Hour, http.StatusServiceUnavailable}} {
+				since := time.Now().Add(-c.held)
+				m.mu.since.Store(&since)
+				code, body := askState(t, m)
+				if code != c.code || (body == before) != (code == http.StatusOK) {
+					t.Errorf("held for %v: %d %s, want %d and, if it is 200, %s", c.held, code, body, c.code, before)
 				}
-			case <-time.After(5 * time.Second): // milliseconds; more only on a machine that is stuck too
-				t.Error("no answer while the command runs")
 			}
 			close(stuck.out)
 			go func() { // the leak test that follows applies nothing, but be sure
@@ -322,6 +407,9 @@ func TestTheWindowIsAnsweredWhileANetworkCommandIsStuck(t *testing.T) {
 			m.wg.Wait()
 			close(stuck.in)
 			after := asJSON(t, expectLiveView(t, "then", m))
+			if code, body := askState(t, m); code != http.StatusOK || body != after {
+				t.Errorf("once it is over: %d %s, want %s", code, body, after)
+			}
 			if name != "30 s check" && after == before {
 				t.Error("the change is not shown")
 			}

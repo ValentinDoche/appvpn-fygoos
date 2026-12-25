@@ -1,24 +1,50 @@
 package appvpn
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
+	"time"
 )
+
+// heldLimit is how long the lock may be held before GET /api/state stops vouching
+// for the last published state. The window reads it every 2 s and stops trusting
+// what it shows after 3 failed reads: 7 to 9 s after the lock was taken. Waiting for
+// the lock instead, it would take 8 to 10 s. See tests/ui/held.test.mjs.
+const heldLimit = 3 * time.Second
+
+// errStateTooOld: a change has been running for longer than heldLimit. The state
+// from before it may not be true any more.
+var errStateTooOld = errors.New("the state is being changed for too long")
 
 // stateLock is the lock of a Manager. Unlock first publishes what the window
 // shows, so no change can be forgotten: a View that starts after a locked section
 // sees it, and one that starts during it sees the state before it.
 type stateLock struct {
 	mu      sync.Mutex
-	publish func() // with the lock held; it waits for nothing
+	publish func()                    // with the lock held; it waits for nothing
+	since   atomic.Pointer[time.Time] // when the lock was taken, nil while it is free
 }
 
-func (l *stateLock) Lock() { l.mu.Lock() }
+func (l *stateLock) Lock() {
+	l.mu.Lock()
+	now := time.Now()
+	l.since.Store(&now)
+}
 
 func (l *stateLock) Unlock() {
 	defer l.mu.Unlock() // even after a panic
+	defer l.since.Store(nil)
 	l.publish()
+}
+
+// heldTooLong reports whether the lock has been held for heldLimit or more. It
+// needs no lock.
+func (l *stateLock) heldTooLong() bool {
+	since := l.since.Load()
+	return since != nil && time.Since(*since) >= heldLimit
 }
 
 // shownState is what View needs of a Manager, copied at the end of each locked
@@ -30,6 +56,16 @@ type shownState struct {
 	chosen   Config // Apps, AppUIDs and RecoveredUIDs alone: no secret
 	facts    protectionFacts
 	portUser int // who listens on the open port, 0 for none
+}
+
+// CurrentView is View, or errStateTooOld when a change has been running for too
+// long to say that the state before it is still true.
+func (m *Manager) CurrentView() (View, error) {
+	v := m.View()
+	if m.mu.heldTooLong() {
+		return View{}, errStateTooOld
+	}
+	return v, nil
 }
 
 // View returns the current state. It never waits for mu, which may be held during

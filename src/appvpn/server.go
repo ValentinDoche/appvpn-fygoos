@@ -109,8 +109,15 @@ func writeError(w http.ResponseWriter, status int, err error, text string) {
 	writeJSON(w, status, errorAnswer{text, errorCode(err), int((retryAfter(err) + time.Second - 1) / time.Second)})
 }
 
+// state answers at once. An error counts as no answer in the window: it stops
+// trusting the state that it shows, and never shows this sentence.
 func (a api) state(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, a.m.View())
+	v, err := a.m.CurrentView()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err, "App VPN is not responding. Try again.")
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
 }
 
 func (a api) countries(w http.ResponseWriter, r *http.Request) {

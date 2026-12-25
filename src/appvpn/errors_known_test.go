@@ -20,6 +20,7 @@ var notKnownErrors = map[string]string{
 	"errClientEnded":    "comes with errNoHandshake or errTunnelLost, see openVPNError",
 	"errClientBroken":   "the general sentence is meant",
 	"errNotFromFygoOS":  "its text is the sentence, and it has no class",
+	"errStateTooOld":    "never shown: a read without an answer, for the window",
 	"errStale":          "never shown: another attempt took over",
 	"errNoAppUser":      "never shown: the app is not listed",
 	"errBootTimeout":    "of appvpn -boot only",
