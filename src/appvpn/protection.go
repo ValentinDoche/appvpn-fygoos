@@ -1,5 +1,3 @@
-//go:build linux
-
 package appvpn
 
 // What stands between the apps and the home connection, in one word. It is
@@ -70,15 +68,4 @@ func (f protectionFacts) app(a AppView) string {
 		return protectionUnknown
 	}
 	return f.covered()
-}
-
-// protectionLocked reads the facts; with mu held.
-func (m *Manager) protectionLocked() protectionFacts {
-	f := protectionFacts{state: m.status.State, killSwitch: m.cfg.KillSwitch, leaking: m.leaking, users: len(m.cfg.uidList())}
-	if m.cfg.signedIn() {
-		f.rules, f.apps = m.applied && m.rulesErr == nil, len(m.cfg.Apps)+len(m.cfg.RecoveredUIDs)
-	} else {
-		f.signedOut, f.rules = true, !m.lost && m.rulesErr == nil
-	}
-	return f
 }

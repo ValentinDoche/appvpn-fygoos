@@ -98,6 +98,17 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	json.NewEncoder(w).Encode(v) //nolint:errcheck // the client may be gone
 }
 
+// errorAnswer is the body of every error of the API.
+type errorAnswer struct {
+	Error      string `json:"error"`
+	Code       string `json:"code,omitempty"`
+	RetryAfter int    `json:"retryAfter,omitempty"` // seconds, when the provider gave a delay
+}
+
+func writeError(w http.ResponseWriter, status int, err error, text string) {
+	writeJSON(w, status, errorAnswer{text, errorCode(err), int((retryAfter(err) + time.Second - 1) / time.Second)})
+}
+
 func (a api) state(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, a.m.View())
 }

@@ -23,16 +23,9 @@ const (
 	stableAfter = 3 * time.Minute
 )
 
-var (
-	// errStale: a newer attempt, a sign-out or a stop ended this one, which must
-	// not touch the tunnel any more.
-	errStale       = errors.New("superseded by a newer connection")
-	errNoHandshake = errors.New("the server does not answer")
-	errTunnelLost  = errors.New("the tunnel was lost")
-	// ErrTunnelKept: no server was found for a reconnection asked by the user, so
-	// the tunnel in place stays.
-	ErrTunnelKept = errors.New("the current connection is kept")
-)
+// errStale: a newer attempt, a sign-out or a stop ended this one, which must not
+// touch the tunnel any more.
+var errStale = errors.New("superseded by a newer connection")
 
 // connect (re)starts the tunnel in the background. The rules come first: with
 // the kill switch, the apps are blocked while it connects.

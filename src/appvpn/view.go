@@ -1,11 +1,6 @@
-//go:build linux
-
 package appvpn
 
-import (
-	"slices"
-	"sort"
-)
+import "time"
 
 // AppView is an app in the UI.
 type AppView struct {
@@ -84,75 +79,67 @@ type View struct {
 	PortForward *PortView `json:"portForward,omitempty"`
 }
 
-// View returns the current state.
-func (m *Manager) View() View {
-	// When the folder cannot be read, the selected apps are still shown.
-	apps, _ := listApps(m.opts.AppsDir, m.opts.AppName)
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	v := View{
-		SignedIn: m.cfg.signedIn(), Provider: m.cfg.Provider, Status: m.status,
-		Country: m.cfg.Country, City: m.cfg.City,
-		KillSwitch: m.cfg.KillSwitch, BlockIPv6: m.cfg.BlockIPv6, IPv6Blocked: m.cfg.ipv6Blocked(), RulesFailed: m.rulesErr != nil,
-		Apps: []AppView{}, Speed: [][2]int64{}, Leak: m.leak,
-		LastLeak: m.lastLeak, LeakRunning: m.retesting || len(m.leakSlot) > 0,
-		Version: m.version, Account: m.cfg.account(), Last: m.last,
-	}
-	if v.SignedIn {
-		v.ProviderName, v.Status.Protocol = m.cfg.providerName(), m.cfg.protocol()
-	} else {
-		v.Providers = providerChoices(m.providers)
-	}
-	v.PortForward = m.portViewLocked()
-	facts := m.protectionLocked()
-	v.Protection = facts.overall()
-	if v.RulesFailed && v.Status.Code == "" { // else the flag alone says it
-		v.Status.Code = codeRulesFailed
-		if v.Status.Error = textRulesFailed; !v.SignedIn {
-			v.Status.Error = textRulesRemain
-		}
-	}
-	v.Status.Reconnecting = m.status.State == StateConnecting && m.last != nil
-	listed := map[string]bool{}
-	for _, a := range apps {
-		listed[a.Name] = true
-		v.Apps = append(v.Apps, AppView{App: a, Selected: m.cfg.hasApp(a.Name),
-			Recovered: slices.Contains(m.cfg.RecoveredUIDs, a.UID)})
-	}
-	// A selected app that cannot be read is still blocked: show it, so that it
-	// can be turned off (it may have been uninstalled).
-	for _, name := range m.cfg.Apps {
-		if !listed[name] {
-			v.Apps = append(v.Apps, AppView{App: missingApp(name, m.cfg.AppUIDs[name]), Selected: true})
-		}
-	}
-	for i := range v.Apps {
-		v.Apps[i].Protection = facts.app(v.Apps[i])
-	}
-	if use := m.portUseShownLocked(); v.PortForward != nil && v.PortForward.State == portActive && use.uid != 0 {
-		for _, a := range v.Apps {
-			if a.UID == use.uid && (a.Selected || a.Recovered) {
-				v.PortForward.App = a.Title
-				break
-			}
-		}
-	}
-	// Protected apps first, Docker apps (not supported) last.
-	rank := func(a AppView) int {
-		switch {
-		case a.Selected, a.Recovered:
-			return 0
-		case a.Docker:
-			return 2
-		}
-		return 1
-	}
-	sort.SliceStable(v.Apps, func(i, j int) bool { return rank(v.Apps[i]) < rank(v.Apps[j]) })
-	for _, s := range m.speed.samples {
-		v.Speed = append(v.Speed, [2]int64{int64(s.Down), int64(s.Up)})
-	}
-	if m.status.State == StateConnected {
-		v.TotalDown, v.TotalUp = m.speed.rx-m.speed.rx0, m.speed.tx-m.speed.tx0
-	}
-	return v
+// Connection states shown in the UI.
+const (
+	StateDisconnected = "disconnected"
+	StateConnecting   = "connecting"
+	StateConnected    = "connected"
+	StateError        = "error"
+)
+
+// Status is the tunnel's state.
+type Status struct {
+	State string `json:"state"`
+	// Reconnecting: connecting, after a tunnel of this account that worked.
+	Reconnecting bool `json:"reconnecting"`
+	// Protocol is the name to show, WireGuard or OpenVPN; only in View.
+	Protocol  string    `json:"protocol,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	Code      string    `json:"code,omitempty"`    // class of the error
+	RetryAt   time.Time `json:"retryAt,omitzero"`  // next connection, in StateError; zero: none, see retryLaterLocked
+	Attempt   int       `json:"attempt,omitempty"` // connections tried since the last success, this one included
+	Server    string    `json:"server,omitempty"`  // while connecting: the one tried now
+	Country   string    `json:"country,omitempty"`
+	City      string    `json:"city,omitempty"`
+	DNS       string    `json:"dns,omitempty"`
+	PublicIP  string    `json:"publicIP,omitempty"`
+	Since     time.Time `json:"since,omitzero"`
+	Handshake time.Time `json:"handshake,omitzero"`
+}
+
+// LastTunnel is where the last tunnel that worked led to.
+type LastTunnel struct {
+	Server  string `json:"server,omitempty"` // not for a WireGuard file: its server is private
+	Country string `json:"country,omitempty"`
+	City    string `json:"city,omitempty"`
+}
+
+// States of PortView.
+const (
+	portOff         = "off"
+	portWaiting     = "waiting" // for the VPN
+	portAsking      = "asking"
+	portActive      = "active"
+	portUnavailable = "unavailable" // this server forwards none
+	portFailed      = "failed"
+)
+
+// PortView is the port forwarding as the window shows it.
+type PortView struct {
+	On    bool   `json:"on"`
+	State string `json:"state"`
+	Port  uint16 `json:"port,omitempty"` // when active
+	App   string `json:"app,omitempty"`  // title of the chosen app that listens on it
+	// Taken: a program that is not a chosen app uses it, so it is kept closed.
+	Taken       bool            `json:"taken,omitempty"`
+	Code        string          `json:"code,omitempty"`
+	Error       string          `json:"error,omitempty"` // when failed
+	QBittorrent QBittorrentView `json:"qbittorrent"`
+}
+
+// QBittorrentView is what App VPN does with the port in qBittorrent.
+type QBittorrentView struct {
+	On      bool   `json:"on"`
+	Address string `json:"address"`
+	State   string `json:"state"`
 }

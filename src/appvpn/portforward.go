@@ -16,36 +16,6 @@ const (
 	portAskTimeout = 90 * time.Second
 )
 
-// States of PortView.
-const (
-	portOff         = "off"
-	portWaiting     = "waiting" // for the VPN
-	portAsking      = "asking"
-	portActive      = "active"
-	portUnavailable = "unavailable" // this server forwards none
-	portFailed      = "failed"
-)
-
-// PortView is the port forwarding as the window shows it.
-type PortView struct {
-	On    bool   `json:"on"`
-	State string `json:"state"`
-	Port  uint16 `json:"port,omitempty"` // when active
-	App   string `json:"app,omitempty"`  // title of the chosen app that listens on it
-	// Taken: a program that is not a chosen app uses it, so it is kept closed.
-	Taken       bool            `json:"taken,omitempty"`
-	Code        string          `json:"code,omitempty"`
-	Error       string          `json:"error,omitempty"` // when failed
-	QBittorrent QBittorrentView `json:"qbittorrent"`
-}
-
-// QBittorrentView is what App VPN does with the port in qBittorrent.
-type QBittorrentView struct {
-	On      bool   `json:"on"`
-	Address string `json:"address"`
-	State   string `json:"state"`
-}
-
 // tunnelPort is the port of a tunnel: it ends with it. Changed with mu held.
 type tunnelPort struct {
 	port   uint16             // that the provider sends to the tunnel, 0 for none

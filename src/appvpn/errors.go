@@ -1,14 +1,42 @@
-//go:build linux
-
 package appvpn
 
 import (
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 )
+
+// Errors for requests the UI should not send.
+var (
+	ErrBadLocation = errors.New("bad location")
+	ErrUnknownApp  = errors.New("unknown app")
+	ErrSignInFirst = errors.New("the saved settings cannot be read: sign in first")
+	ErrDockerApp   = errors.New("Docker apps cannot use the VPN")
+	// The change is saved, and the periodic check applies it again.
+	ErrRulesFailed = errors.New("the network rules could not be applied")
+	ErrRulesRemain = errors.New("the network rules could not all be removed")
+	errNotSaved    = errors.New("save settings")
+)
+
+// How a connection ends.
+var (
+	errNoHandshake = errors.New("the server does not answer")
+	errTunnelLost  = errors.New("the tunnel was lost")
+	// ErrTunnelKept: no server was found for a reconnection asked by the user, so
+	// the tunnel in place stays.
+	ErrTunnelKept = errors.New("the current connection is kept")
+)
+
+// providerError is a request that a provider refused or did not answer: its
+// sentence names the provider that was asked, not the current one.
+type providerError struct {
+	provider string
+	err      error
+}
+
+func (e *providerError) Error() string { return e.err.Error() }
+func (e *providerError) Unwrap() error { return e.err }
 
 // Classes of the errors shown in the window, which never compares sentences.
 const (
@@ -297,15 +325,4 @@ func duration(d time.Duration) string {
 		return fmt.Sprintf("%d min", s/60)
 	}
 	return fmt.Sprintf("%d min %d s", s/60, s%60)
-}
-
-// errorAnswer is the body of every error of the API.
-type errorAnswer struct {
-	Error      string `json:"error"`
-	Code       string `json:"code,omitempty"`
-	RetryAfter int    `json:"retryAfter,omitempty"` // seconds, when the provider gave a delay
-}
-
-func writeError(w http.ResponseWriter, status int, err error, text string) {
-	writeJSON(w, status, errorAnswer{text, errorCode(err), int((retryAfter(err) + time.Second - 1) / time.Second)})
 }
