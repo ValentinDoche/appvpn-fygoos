@@ -78,6 +78,17 @@ function byKey(root, key) {
   return key ? root.querySelector('[data-key="' + CSS.escape(key) + '"]') : null;
 }
 
+// reach makes a list a stop of the keyboard while it scrolls, and only then: at
+// some sizes the page scrolls instead (app.css). Never while it has the focus,
+// which would be lost.
+export function reach(root) {
+  for (const el of root.querySelectorAll('[data-scroll="apps"]')) {
+    const scrolls = el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY !== "visible";
+    if (scrolls) el.setAttribute("tabindex", "0");
+    else if (el !== document.activeElement) el.removeAttribute("tabindex");
+  }
+}
+
 // focusLater gives the focus to the control with this data-key at the next settle.
 export function focusLater(key) { wanted = key || ""; }
 

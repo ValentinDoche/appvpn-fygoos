@@ -3,7 +3,7 @@
 import { createStore } from "./core.js";
 import { createDialog } from "./dialog.js";
 import { PAGES, frameHTML, mainHTML, pageID, visit } from "./frame.js";
-import { patch, settle, speak, tick } from "./render.js";
+import { patch, reach, settle, speak, tick } from "./render.js";
 import { followTheme } from "./theme.js";
 
 const app = document.getElementById("app");
@@ -31,6 +31,7 @@ function draw() {
   const main = document.getElementById("main");
   patch(main, html);
   if (opens) main.scrollTop = 0; // patch keeps the scroll, which is the one of the page before
+  reach(main);
   speak(app);
   if (dialog.isOpen()) {
     tick(app);
@@ -62,6 +63,7 @@ app.addEventListener("click", (event) => {
 // A file dropped beside the drop zone must not open in the window.
 for (const type of ["dragover", "drop"]) window.addEventListener(type, (event) => event.preventDefault());
 window.addEventListener("hashchange", store.show);
+window.addEventListener("resize", () => reach(app));
 setInterval(() => tick(app), 1000);
 
 followTheme();
