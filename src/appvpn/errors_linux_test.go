@@ -90,7 +90,7 @@ func TestWhatIsKnownOfTheLastTunnelGoesWithTheAccount(t *testing.T) {
 	if v := m.View(); !v.Status.Reconnecting || v.Last == nil {
 		t.Errorf("repaired: last %+v, status %+v", v.Last, v.Status)
 	}
-	locked(m, func() { m.lastLeak = &LastLeak{} })
+	locked(m, func() { m.leaks.last = &LastLeak{} })
 	net.change(func() { net.providerErr = ErrProviderDown })
 	if err := m.SignIn(context.Background(), ProviderNordVPN, Credentials{Token: "other"}); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestWhatIsKnownOfTheLastTunnelGoesWithTheAccount(t *testing.T) {
 	m.wg.Wait()
 
 	m, _ = connected(t, oneApp())
-	locked(m, func() { m.lastLeak = &LastLeak{} })
+	locked(m, func() { m.leaks.last = &LastLeak{} })
 	if err := m.SignOut(); err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +340,7 @@ func sameFileUnderAnotherName(t *testing.T, provider string) {
 		m.providers[provider] = m.providers[ProviderNordVPN]
 		m.connect()
 		m.wg.Wait()
-		locked(m, func() { m.lastLeak = &LastLeak{} })
+		locked(m, func() { m.leaks.last = &LastLeak{} })
 		net.change(func() { net.providerErr = ErrProviderDown }) // so that only a kept tunnel stays
 		if err := m.SignIn(context.Background(), provider, Credentials{Conf: conf, ConfName: "new.conf"}); err != nil {
 			t.Fatal(err)

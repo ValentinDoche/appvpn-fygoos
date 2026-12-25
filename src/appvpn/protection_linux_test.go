@@ -51,7 +51,7 @@ func TestAProvenLeakIsExposedUntilATestPassesOrTheTunnelIsReplaced(t *testing.T)
 		probes.app = func(context.Context, App, bool) (ProbeResult, error) {
 			return ProbeResult{IP: testHome, DNS: true, Resolver: testVPN}, nil
 		}
-		m.leakTest(context.Background(), probes)
+		m.leaks.test(context.Background(), probes)
 	}
 	unsure := goodProbes()
 	unsure.app = func(context.Context, App, bool) (ProbeResult, error) { return ProbeResult{}, nil }
@@ -60,11 +60,11 @@ func TestAProvenLeakIsExposedUntilATestPassesOrTheTunnelIsReplaced(t *testing.T)
 	locked(m, func() { m.applyRulesLocked() })
 	leak(m)
 	expectProtection(t, "leak found", m, protectionExposed)
-	m.leakTest(context.Background(), unsure)
+	m.leaks.test(context.Background(), unsure)
 	expectProtection(t, "then a test that proves nothing", m, protectionExposed)
-	locked(m, func() { m.leak = nil }) // as after a change of the options
+	locked(m, func() { m.leaks.result = nil }) // as after a change of the options
 	expectProtection(t, "before the next test", m, protectionExposed)
-	m.leakTest(context.Background(), goodProbes())
+	m.leaks.test(context.Background(), goodProbes())
 	expectProtection(t, "then a test that passes", m, protectionProtected)
 
 	m, _ = connected(t, oneApp())

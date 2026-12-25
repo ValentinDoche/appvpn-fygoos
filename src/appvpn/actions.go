@@ -51,7 +51,8 @@ func (m *Manager) useCredentials(provider string, c Credentials) error {
 		m.endPortLocked()
 	}
 	if other {
-		m.last, m.lastLeak = nil, nil
+		m.last = nil
+		m.leaks.accountGoneLocked()
 	}
 	m.startOverLocked()
 	m.failed = nil
@@ -90,8 +91,9 @@ func (m *Manager) SignOut() error {
 	m.forgetSessionsLocked()
 	m.startOverLocked()
 	m.failed = nil
-	m.status, m.leak = Status{State: StateDisconnected}, nil
-	m.last, m.lastLeak, m.leaking = nil, nil, false
+	m.status, m.last = Status{State: StateDisconnected}, nil
+	m.leaks.tunnelGoneLocked()
+	m.leaks.accountGoneLocked()
 	err := m.applyRulesLocked()
 	m.tunnelDownLocked()
 	if err != nil {
@@ -234,32 +236,13 @@ func (m *Manager) rulesChangedLocked() error {
 	if !m.cfg.signedIn() {
 		return nil
 	}
-	m.leak = nil
+	m.leaks.dropLocked()
 	err := m.applyRulesLocked()
 	m.retestLocked()
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrRulesFailed, err)
 	}
 	return nil
-}
-
-// retestLocked runs the leak test again in the background, once the running one
-// is over; with mu held. One that waits already will see the latest state.
-func (m *Manager) retestLocked() {
-	if m.ctx == nil || m.retesting {
-		return // no context: not started (tests)
-	}
-	m.retesting = true
-	m.wg.Go(func() {
-		ready := m.takeLeakSlot(m.ctx)
-		m.mu.Lock()
-		m.retesting = false
-		m.mu.Unlock()
-		if ready {
-			defer m.freeLeakSlot()
-			m.runLeakTest(m.ctx, m.probes)
-		}
-	})
 }
 
 // Countries lists the current provider's locations (none for a file).

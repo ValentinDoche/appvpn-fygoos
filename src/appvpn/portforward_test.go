@@ -337,14 +337,14 @@ func TestTheSwitchClosesThePortAtOnceAndForgetsIt(t *testing.T) {
 		l.samples(sampleEvery)
 		l.expect("given", portActive, portOpen)
 		l.mu.Lock()
-		leak := l.leak
+		leak := l.leaks.result
 		l.mu.Unlock()
 		if err := l.SetPortForward(false); err != nil {
 			t.Fatal(err)
 		}
 		l.expect("off again", portOff, inPlace)
-		if l.leak != leak || l.cfg.claim() != (portClaim{}) {
-			t.Errorf("leak test %v, claim %v", l.leak, l.cfg.claim())
+		if l.leaks.result != leak || l.cfg.claim() != (portClaim{}) {
+			t.Errorf("leak test %v, claim %v", l.leaks.result, l.cfg.claim())
 		}
 		if err := l.SetPortForward(true); err != nil {
 			t.Fatal(err)

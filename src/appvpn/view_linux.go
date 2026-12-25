@@ -55,7 +55,7 @@ func (m *Manager) View() View {
 func (m *Manager) lastShown() (*shownState, bool) {
 	for {
 		s := m.shown.Load()
-		testing := len(m.leakSlot) > 0
+		testing := m.leaks.running()
 		if m.shown.Load() == s {
 			return s, testing
 		}
@@ -69,8 +69,8 @@ func (m *Manager) publishLocked() {
 		SignedIn: m.cfg.signedIn(), Provider: m.cfg.Provider, Status: m.status,
 		Country: m.cfg.Country, City: m.cfg.City,
 		KillSwitch: m.cfg.KillSwitch, BlockIPv6: m.cfg.BlockIPv6, IPv6Blocked: m.cfg.ipv6Blocked(), RulesFailed: m.rulesErr != nil,
-		Speed: make([][2]int64, 0, len(m.speed.samples)), Leak: copied(m.leak),
-		LastLeak: copied(m.lastLeak), LeakRunning: m.retesting,
+		Speed: make([][2]int64, 0, len(m.speed.samples)), Leak: copied(m.leaks.result),
+		LastLeak: copied(m.leaks.last), LeakRunning: m.leaks.waiting,
 		Version: m.version, Account: m.cfg.account(), Last: copied(m.last),
 	}
 	if v.SignedIn {
@@ -111,7 +111,7 @@ func copied[T any](p *T) *T {
 
 // protectionLocked reads the facts; with mu held.
 func (m *Manager) protectionLocked() protectionFacts {
-	f := protectionFacts{state: m.status.State, killSwitch: m.cfg.KillSwitch, leaking: m.leaking, users: len(m.cfg.uidList())}
+	f := protectionFacts{state: m.status.State, killSwitch: m.cfg.KillSwitch, leaking: m.leaks.proven, users: len(m.cfg.uidList())}
 	if m.cfg.signedIn() {
 		f.rules, f.apps = m.applied && m.rulesErr == nil, len(m.cfg.Apps)+len(m.cfg.RecoveredUIDs)
 	} else {

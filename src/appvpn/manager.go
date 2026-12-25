@@ -34,12 +34,9 @@ type Manager struct {
 	providers map[string]Provider
 	net       network
 	publicIP  func(context.Context) string // of the tunnel, "" when unknown
-	probes    leakProbes
-	listeners func() ([]listener, error)  // on the NAS
-	networks  func() (ownNetworks, error) // of the NAS
-	portDial  *net.Dialer                 // to ask for a port
-	leakSlot  chan struct{}               // held by the running leak test: one at a time
-	retesting bool                        // a leak test waits for the slot: no need for another
+	listeners func() ([]listener, error)   // on the NAS
+	networks  func() (ownNetworks, error)  // of the NAS
+	portDial  *net.Dialer                  // to ask for a port
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -60,9 +57,7 @@ type Manager struct {
 	boot     bootState
 	// raiseJumps: our jumps may be below the rules of other programs.
 	raiseJumps bool
-	leak       *LeakResult
-	lastLeak   *LastLeak   // the last verdict, kept once leak is cleared
-	leaking    bool        // a leak was proven, and no test passed nor was the tunnel replaced since
+	leaks      leakTester  // it uses mu
 	last       *LastTunnel // of this account
 	speed      speedMeter
 	open       openPort // in the rules in place
@@ -89,14 +84,13 @@ func New(opts Options) (*Manager, error) {
 		providers: newProviders(),
 		net:       newKernel(),
 		publicIP:  tunnelIP,
-		leakSlot:  make(chan struct{}, 1),
 		listeners: readListeners,
 		networks:  readOwnNetworks,
 		portDial:  portDialer(),
 		status:    Status{State: StateDisconnected},
 	}
 	m.mu.publish = m.publishLocked
-	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
+	m.leaks = newLeakTester(&m.mu, m.leakSettingLocked, leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver})
 	removeStaleTemps(opts.StateDir, configFile)
 	none := hasNoConfig(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
@@ -262,7 +256,7 @@ func (m *Manager) applyRulesLocked() error {
 		log.Print("network rules: in place after a failure")
 	}
 	if err != nil && m.rulesErr == nil {
-		m.leak = nil // it was about the rules in place then
+		m.leaks.dropLocked() // it was about the rules in place then
 	}
 	m.applied, m.rulesErr = err == nil && m.cfg.signedIn(), err
 	return err

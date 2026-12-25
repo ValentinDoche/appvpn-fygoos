@@ -34,8 +34,8 @@ func liveViewLocked(m *Manager) View {
 		SignedIn: m.cfg.signedIn(), Provider: m.cfg.Provider, Status: m.status,
 		Country: m.cfg.Country, City: m.cfg.City,
 		KillSwitch: m.cfg.KillSwitch, BlockIPv6: m.cfg.BlockIPv6, IPv6Blocked: m.cfg.ipv6Blocked(), RulesFailed: m.rulesErr != nil,
-		Speed: [][2]int64{}, Leak: m.leak,
-		LastLeak: m.lastLeak, LeakRunning: m.retesting || len(m.leakSlot) > 0,
+		Speed: [][2]int64{}, Leak: m.leaks.result,
+		LastLeak: m.leaks.last, LeakRunning: m.leaks.waiting || len(m.leaks.slot) > 0,
 		Version: m.version, Account: m.cfg.account(), Last: m.last,
 	}
 	if v.SignedIn {
@@ -149,13 +149,13 @@ func randomState(r *rand.Rand, m *Manager) {
 	m.status = Status{State: one(StateDisconnected, StateConnecting, StateConnected, StateConnected, StateConnected, StateError),
 		Error: one("", "text"), Code: one("", "no_server"), RetryAt: at(), Attempt: r.IntN(3), Server: one("", "one"),
 		Country: one("", "France"), City: one("", "Paris"), DNS: one("", "10.2.0.1"), PublicIP: one("", testVPN), Since: at(), Handshake: at()}
-	m.leak, m.lastLeak, m.last = nil, nil, nil
-	m.leaking, m.retesting = yes(), r.IntN(4) == 0
+	m.leaks.result, m.leaks.last, m.last = nil, nil, nil
+	m.leaks.proven, m.leaks.waiting = yes(), r.IntN(4) == 0
 	if yes() {
-		m.leak = &LeakResult{At: at(), App: one("Mine", ""), IP: testVPN, DNS: yes(), IPv6: yes(), NoLeak: yes(), Cause: one("", "cause"), Error: one("", "error")}
+		m.leaks.result = &LeakResult{At: at(), App: one("Mine", ""), IP: testVPN, DNS: yes(), IPv6: yes(), NoLeak: yes(), Cause: one("", "cause"), Error: one("", "error")}
 	}
 	if yes() {
-		m.lastLeak = &LastLeak{At: at(), App: "Mine", Verdict: one(verdictLeak, verdictNoLeak)}
+		m.leaks.last = &LastLeak{At: at(), App: "Mine", Verdict: one(verdictLeak, verdictNoLeak)}
 	}
 	if yes() {
 		m.last = &LastTunnel{Server: one("", "one"), Country: "France"}
@@ -194,7 +194,7 @@ func TestTheStateIsTheOneThatTheLiveStateGives(t *testing.T) {
 		locked(m, func() { randomState(r, m) })
 		held := r.IntN(4) == 0 // a leak test runs
 		if held {
-			m.leakSlot <- struct{}{}
+			m.leaks.slot <- struct{}{}
 		}
 		v := expectLiveView(t, fmt.Sprintf("state %d", i), m)
 		different[asJSON(t, v)] = true
@@ -205,7 +205,7 @@ func TestTheStateIsTheOneThatTheLiveStateGives(t *testing.T) {
 			}
 		}
 		if held {
-			<-m.leakSlot
+			<-m.leaks.slot
 		}
 	}
 	// The comparison is worth nothing on states that are all alike.
@@ -218,12 +218,12 @@ func TestThePublishedStateSharesNothingWithTheLiveOne(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
 	locked(m, func() {
 		m.cfg.RecoveredUIDs = []int{21002}
-		m.leak, m.lastLeak, m.last = &LeakResult{App: "Mine"}, &LastLeak{App: "Mine"}, &LastTunnel{Server: "one"}
+		m.leaks.result, m.leaks.last, m.last = &LeakResult{App: "Mine"}, &LastLeak{App: "Mine"}, &LastTunnel{Server: "one"}
 		m.speed.samples = []Sample{{1, 2}}
 	})
 	before := asJSON(t, m.View())
 	m.cfg.Apps[0], m.cfg.AppUIDs["mine"], m.cfg.RecoveredUIDs[0] = "changed", 0, 0
-	m.leak.App, m.lastLeak.App, m.last.Server, m.speed.samples[0].Down = "changed", "changed", "changed", 9
+	m.leaks.result.App, m.leaks.last.App, m.last.Server, m.speed.samples[0].Down = "changed", "changed", "changed", 9
 	if after := asJSON(t, m.View()); after != before {
 		t.Errorf("before %s\nafter  %s", before, after)
 	}
@@ -374,15 +374,15 @@ func TestEachChangeIsSeenByTheNextRead(t *testing.T) {
 func TestALeakTestThatHasEndedAlwaysComesWithItsResult(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
 	result := &LeakResult{App: "Mine"}
-	locked(m, func() { m.leak = result })
+	locked(m, func() { m.leaks.result = result })
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for range 20_000 {
-			m.takeLeakSlot(context.Background())
-			locked(m, func() { m.leak = nil })
-			locked(m, func() { m.leak = result })
-			m.freeLeakSlot()
+			m.leaks.takeSlot(context.Background())
+			locked(m, func() { m.leaks.result = nil })
+			locked(m, func() { m.leaks.result = result })
+			m.leaks.freeSlot()
 		}
 	}()
 	// More readers than processors: one that is interrupted halfway must not mix two

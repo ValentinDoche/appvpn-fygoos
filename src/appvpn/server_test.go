@@ -146,7 +146,7 @@ func TestTheDiagnosticsOfTheServerHoldNoSecret(t *testing.T) {
 	writeState(t, m.opts.StateDir, logFile, canaryLog())
 	m.status = Status{State: StateConnected, Server: canaryHost, DNS: canaryDNS, PublicIP: "198.51.100.9"}
 	m.tunnel = &liveTunnel{TunnelConfig: canaryTunnel()}
-	m.leak = &LeakResult{IP: canaryHomeIP, HomeIP: true}
+	m.leaks.result = &LeakResult{IP: canaryHomeIP, HomeIP: true}
 	text := m.Diagnostics(canaryCommands)
 	expectNoCanary(t, text)
 	for _, want := range []string{"State: connected", "Server: <vpn-server>", "Apps: mine", "<home-ip>"} {

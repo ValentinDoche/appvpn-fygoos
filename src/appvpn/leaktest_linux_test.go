@@ -12,28 +12,6 @@ import (
 	"time"
 )
 
-// goodProbes answer as a working tunnel does, without the network.
-func goodProbes() leakProbes {
-	return leakProbes{
-		apps: func(Config) []App { return []App{{Title: "Mine", UID: 21001}} },
-		home: func(_ context.Context, ask bool) ProbeResult {
-			p := ProbeResult{IP: testHome, DNS: true}
-			if ask {
-				p.Resolver = testHomeResolver
-			}
-			return p
-		},
-		app: func(_ context.Context, _ App, ask bool) (ProbeResult, error) {
-			p := ProbeResult{IP: testVPN, DNS: true}
-			if ask {
-				p.Resolver = testVPN
-			}
-			return p, nil
-		},
-		expected: func(context.Context, netip.Addr) netip.Addr { return netip.MustParseAddr(testVPN) },
-	}
-}
-
 func connectedManager(t *testing.T, cfg Config) *Manager {
 	m, _ := fakeManager(t, cfg)
 	locked(m, func() { m.status = Status{State: StateConnected, DNS: nordDNS, PublicIP: testVPN} })
@@ -49,8 +27,8 @@ func TestAWorkingTunnelIsReportedAsNoLeakWithItsResolver(t *testing.T) {
 		}
 		return netip.MustParseAddr(testVPN)
 	}
-	m.leakTest(context.Background(), probes)
-	if r := m.leak; r == nil || !r.NoLeak || r.DNSLeak || r.Resolver != testVPN || r.App != "Mine" {
+	m.leaks.test(context.Background(), probes)
+	if r := m.leaks.result; r == nil || !r.NoLeak || r.DNSLeak || r.Resolver != testVPN || r.App != "Mine" {
 		t.Errorf("result %+v", r)
 	}
 }
@@ -76,12 +54,12 @@ func TestAPublicDNSSharedWithHomeIsALeakUnlessItComesFromAFile(t *testing.T) {
 		probes.app = func(context.Context, App, bool) (ProbeResult, error) {
 			return ProbeResult{IP: testVPN, DNS: true, Resolver: testHomeResolver}, nil
 		}
-		m.leakTest(context.Background(), probes)
-		if r := m.leak; r == nil || r.NoLeak || r.DNSLeak != c.leak || r.Inconclusive == c.leak {
+		m.leaks.test(context.Background(), probes)
+		if r := m.leaks.result; r == nil || r.NoLeak || r.DNSLeak != c.leak || r.Inconclusive == c.leak {
 			t.Errorf("%s with %s: %+v", c.provider, c.dns, r)
 		}
 		// The verdict says it; the home resolver itself is not shown.
-		if out, err := json.Marshal(m.leak); err != nil || strings.Contains(string(out), testHomeResolver) {
+		if out, err := json.Marshal(m.leaks.result); err != nil || strings.Contains(string(out), testHomeResolver) {
 			t.Errorf("result %s, err %v", out, err)
 		}
 	}
@@ -109,8 +87,8 @@ func TestAResultFromAnOlderConnectionIsDropped(t *testing.T) {
 				}
 				return answer(ctx, app, ask)
 			}
-			m.leakTest(context.Background(), probes)
-			if dropped := m.leak == nil; dropped != (change != nil) {
+			m.leaks.test(context.Background(), probes)
+			if dropped := m.leaks.result == nil; dropped != (change != nil) {
 				t.Errorf("%s, probe failed %v: dropped %v", name, failed, dropped)
 			}
 		}
@@ -131,7 +109,7 @@ func TestTheAppIsNotAskedOnceTheConnectionChanged(t *testing.T) {
 		t.Error("the app was asked")
 		return ProbeResult{}, nil
 	}
-	m.leakTest(context.Background(), probes)
+	m.leaks.test(context.Background(), probes)
 }
 
 func TestOnlyATestMadeWhileConnectedIsRemembered(t *testing.T) {
@@ -142,9 +120,9 @@ func TestOnlyATestMadeWhileConnectedIsRemembered(t *testing.T) {
 		probes.app = func(context.Context, App, bool) (ProbeResult, error) {
 			return ProbeResult{IP: testHome, DNS: true}, nil
 		}
-		m.leakTest(context.Background(), probes)
+		m.leaks.test(context.Background(), probes)
 		v := m.View()
-		if v.Leak == nil || !v.Leak.HomeIP || !m.leaking {
+		if v.Leak == nil || !v.Leak.HomeIP || !m.leaks.proven {
 			t.Errorf("%s: a leak must be shown in any state: %+v", state, v.Leak)
 		}
 		got := ""
@@ -160,19 +138,19 @@ func TestOnlyATestMadeWhileConnectedIsRemembered(t *testing.T) {
 func TestATestWithTheVPNDownAndTheKillSwitchOnSaysBlocked(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
 	last := &LastLeak{App: "Mine", Verdict: verdictNoLeak}
-	m.lastLeak = last
+	m.leaks.last = last
 	probes := goodProbes()
 	probes.expected = func(context.Context, netip.Addr) netip.Addr {
 		t.Error("the tunnel was asked while down")
 		return netip.Addr{}
 	}
 	probes.app = func(context.Context, App, bool) (ProbeResult, error) { return ProbeResult{}, nil }
-	m.leakTest(context.Background(), probes)
-	if r := m.leak; r == nil || !r.Blocked || r.NoLeak || r.Inconclusive {
+	m.leaks.test(context.Background(), probes)
+	if r := m.leaks.result; r == nil || !r.Blocked || r.NoLeak || r.Inconclusive {
 		t.Errorf("result %+v", r)
 	}
-	if m.lastLeak != last {
-		t.Errorf("the last test made while connected is lost: %+v", m.lastLeak)
+	if m.leaks.last != last {
+		t.Errorf("the last test made while connected is lost: %+v", m.leaks.last)
 	}
 }
 
@@ -181,7 +159,7 @@ func TestNoPassedTestIsShownWhileTheRulesFail(t *testing.T) {
 	pass := func(when string) {
 		t.Helper()
 		locked(m, func() { m.status.PublicIP = testVPN })
-		m.leakTest(context.Background(), goodProbes())
+		m.leaks.test(context.Background(), goodProbes())
 		if v := m.View(); v.Leak == nil || !v.Leak.NoLeak {
 			t.Fatalf("%s: %+v", when, v.Leak)
 		}
@@ -197,7 +175,7 @@ func TestNoPassedTestIsShownWhileTheRulesFail(t *testing.T) {
 	net.change(func() { net.fail = errors.New("locked") })
 	m.tick(time.Now(), true)
 	expectNone("rules failed")
-	m.leakTest(context.Background(), goodProbes())
+	m.leaks.test(context.Background(), goodProbes())
 	expectNone("a test made meanwhile")
 
 	net.change(func() { net.fail = nil })
@@ -209,10 +187,10 @@ func TestNoPassedTestIsShownWhileTheRulesFail(t *testing.T) {
 	if v := m.View(); v.Leak == nil || !v.Leak.NoLeak {
 		t.Errorf("not tested again: %+v", v.Leak)
 	}
-	kept := m.leak
+	kept := m.leaks.result
 	m.tick(time.Now(), true)
 	m.wg.Wait()
-	if m.leak != kept {
+	if m.leaks.result != kept {
 		t.Error("tested again though the rules did not fail")
 	}
 }
@@ -239,7 +217,7 @@ func TestLeakTestsRunOneAtATime(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	for range 3 {
-		wg.Go(func() { m.leakTest(context.Background(), probes) })
+		wg.Go(func() { m.leaks.test(context.Background(), probes) })
 	}
 	wg.Wait()
 	if runs != 3 {
@@ -271,29 +249,29 @@ func TestNothingIsAskedAndNoLeakReportedWithoutTunnelNorKillSwitch(t *testing.T)
 			t.Errorf("%s: the app was asked", state)
 			return ProbeResult{IP: testHome}, nil
 		}
-		m.leakTest(context.Background(), probes)
-		if r := m.leak; r == nil || r.Error == "" || r.HomeIP || r.DNSLeak || r.NoLeak || m.lastLeak != nil || m.leaking {
-			t.Errorf("%s: result %+v, last %+v", state, r, m.lastLeak)
+		m.leaks.test(context.Background(), probes)
+		if r := m.leaks.result; r == nil || r.Error == "" || r.HomeIP || r.DNSLeak || r.NoLeak || m.leaks.last != nil || m.leaks.proven {
+			t.Errorf("%s: result %+v, last %+v", state, r, m.leaks.last)
 		}
 	}
 }
 
 func TestALeakTestFollowsEachConnectionAndEachRepair(t *testing.T) {
 	m, net := connected(t, oneApp())
-	if m.leak == nil {
+	if m.leaks.result == nil {
 		t.Error("no test after the connection")
 	}
-	m.leak = nil
+	m.leaks.result = nil
 	net.change(func() { net.state.up = false })
 	m.tick(time.Now(), false)
 	m.wg.Wait()
-	if m.leak != nil {
+	if m.leaks.result != nil {
 		t.Error("a test runs before the server answers")
 	}
 	net.change(func() { net.state.handshake = net.state.handshake.Add(time.Second) })
 	m.tick(time.Now(), false)
 	m.wg.Wait()
-	if m.leak == nil {
+	if m.leaks.result == nil {
 		t.Error("no test after the repair")
 	}
 }
@@ -302,8 +280,8 @@ func TestAtMostOneLeakTestWaitsForTheRunningOne(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := connectedManager(t, oneApp())
 		runs := 0
-		home := m.probes.home
-		m.probes.home = func(ctx context.Context, ask bool) ProbeResult {
+		home := m.leaks.probes.home
+		m.leaks.probes.home = func(ctx context.Context, ask bool) ProbeResult {
 			runs++ // one at a time
 			time.Sleep(10 * time.Second)
 			return home(ctx, ask)
@@ -315,8 +293,8 @@ func TestAtMostOneLeakTestWaitsForTheRunningOne(t *testing.T) {
 			synctest.Wait()
 		}
 		m.wg.Wait()
-		if runs != 2 || m.leak == nil {
-			t.Errorf("%d tests ran, want the first and the last; result %+v", runs, m.leak)
+		if runs != 2 || m.leaks.result == nil {
+			t.Errorf("%d tests ran, want the first and the last; result %+v", runs, m.leaks.result)
 		}
 	})
 }
@@ -324,7 +302,7 @@ func TestAtMostOneLeakTestWaitsForTheRunningOne(t *testing.T) {
 func TestATestCutByTheClosedWindowKeepsTheLastResult(t *testing.T) {
 	m := connectedManager(t, oneApp())
 	last := &LeakResult{App: "Mine", NoLeak: true}
-	m.leak = last
+	m.leaks.result = last
 	for _, killed := range []bool{false, true} {
 		ctx, cancel := context.WithCancel(context.Background())
 		probes := goodProbes()
@@ -335,9 +313,9 @@ func TestATestCutByTheClosedWindowKeepsTheLastResult(t *testing.T) {
 			}
 			return ProbeResult{}, nil
 		}
-		m.leakTest(ctx, probes)
-		if m.leak != last {
-			t.Errorf("probe killed %v: result %+v", killed, m.leak)
+		m.leaks.test(ctx, probes)
+		if m.leaks.result != last {
+			t.Errorf("probe killed %v: result %+v", killed, m.leaks.result)
 		}
 	}
 }
@@ -355,11 +333,11 @@ func TestNoVerdictIsLeftOnceTheTunnelIsLost(t *testing.T) {
 		{"silent server", handshakeMaxAge + time.Second, func(*fakeNetwork) {}},
 	} {
 		m, net := connected(t, oneApp())
-		m.leakTest(context.Background(), goodProbes())
-		if m.leak == nil {
+		m.leaks.test(context.Background(), goodProbes())
+		if m.leaks.result == nil {
 			t.Fatal("no result to lose")
 		}
-		locked(m, func() { m.lastLeak = &LastLeak{App: "Mine", Verdict: verdictNoLeak} })
+		locked(m, func() { m.leaks.last = &LastLeak{App: "Mine", Verdict: verdictNoLeak} })
 		net.change(func() { c.lose(net) })
 		m.tick(time.Now().Add(c.after), false)
 		if v := m.View(); v.Leak != nil || v.LastLeak == nil {
@@ -372,15 +350,15 @@ func TestATestMadeWhileBlockedIsNotShownOnceConnected(t *testing.T) {
 	m, net := connected(t, oneApp())
 	net.change(func() { net.state.up = false })
 	m.tick(time.Now(), false)
-	locked(m, func() { m.leak = &LeakResult{App: "Mine", Blocked: true} })
-	m.leakSlot <- struct{}{} // the next test has to wait
+	locked(m, func() { m.leaks.result = &LeakResult{App: "Mine", Blocked: true} })
+	m.leaks.slot <- struct{}{} // the next test has to wait
 	net.change(func() { net.state.handshake = net.state.handshake.Add(time.Second) })
 	m.tick(time.Now(), false)
 	expectState(t, "repaired", m, StateConnected)
 	if v := m.View(); v.Leak != nil || !v.LeakRunning {
 		t.Errorf("leak %+v, running %v", v.Leak, v.LeakRunning)
 	}
-	m.freeLeakSlot()
+	m.leaks.freeSlot()
 	m.wg.Wait()
 	if v := m.View(); v.LeakRunning || v.Leak == nil {
 		t.Errorf("after the test: leak %+v, running %v", v.Leak, v.LeakRunning)

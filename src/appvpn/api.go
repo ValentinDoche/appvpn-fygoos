@@ -130,8 +130,8 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 		tunnel = m.tunnel.TunnelConfig
 	}
 	homeIP := ""
-	if m.leak != nil && m.leak.HomeIP {
-		homeIP = m.leak.IP
+	if m.leaks.result != nil && m.leaks.result.HomeIP {
+		homeIP = m.leaks.result.IP
 	}
 	port := m.portViewLocked()
 	atBoot := m.boot.text(m.opts.BootBlock)

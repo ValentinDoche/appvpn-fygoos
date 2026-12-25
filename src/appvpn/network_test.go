@@ -160,7 +160,7 @@ func fakeManager(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
 func withFakes(t *testing.T, m *Manager) *fakeNetwork {
 	net := &fakeNetwork{servers: []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1")}}}
 	m.publicIP = func(context.Context) string { return "203.0.113.7" }
-	m.probes = goodProbes()
+	m.leaks.probes = goodProbes()
 	locked(m, func() {
 		m.net, m.providers = net, map[string]Provider{ProviderNordVPN: fakeProvider{net}}
 	})
@@ -577,8 +577,8 @@ func TestAWorkingTunnelIsKeptWhenNoOtherServerCanBeFound(t *testing.T) {
 		m.wg.Wait()
 		expectCalls(t, name, net.take(), "ask provider")
 		expectState(t, name, m, StateConnected)
-		if st := m.View().Status; st.Server != "one" || st.PublicIP == "" || m.leak == nil {
-			t.Errorf("%s: status = %+v, leak test %v", name, st, m.leak)
+		if st := m.View().Status; st.Server != "one" || st.PublicIP == "" || m.leaks.result == nil {
+			t.Errorf("%s: status = %+v, leak test %v", name, st, m.leaks.result)
 		}
 		net.change(func() { net.state.up = false })
 		m.tick(time.Now(), false)
