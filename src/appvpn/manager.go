@@ -184,11 +184,9 @@ func (m *Manager) Start(ctx context.Context) {
 	if signedIn {
 		m.connect()
 	}
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		m.monitor(m.ctx)
-	}()
+	})
 }
 
 // Stop waits for background work, then removes the tunnel. The rules stay

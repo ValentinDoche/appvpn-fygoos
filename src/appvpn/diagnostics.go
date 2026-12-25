@@ -124,7 +124,7 @@ func networkState(run commandRunner) []commandResult {
 // those parseRule does not know.
 func ourRuleLines(out string) string {
 	var lines []string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		f := strings.Fields(line)
 		if i := slices.Index(f, "lookup"); i >= 0 && i+1 < len(f) && slices.Contains([]string{appsTable, dnsTable, blockTable6}, f[i+1]) {
 			lines = append(lines, line)
@@ -231,7 +231,7 @@ func newScrubber(cfg Config, tunnel TunnelConfig, dns, homeIP string, logLines [
 			s.public[a.Unmap()] = ok
 		}
 	}
-	keep(nordDNS, true) // in the rules even when the tunnel is down
+	keep(placeholderDNS, true) // in the rules even when the tunnel is down
 	keep(dns, true)
 	conf, endpoint, _ := parseWireGuard(cfg.Conf) // an error: what was read before it
 	keep(conf.DNS.String(), true)

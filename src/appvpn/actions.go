@@ -45,14 +45,19 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	if err := p.Verify(ctx, c); err != nil {
 		return &providerError{provider, err}
 	}
+	return m.useCredentials(provider, c)
+}
+
+// useCredentials is SignIn once the provider accepted c.
+func (m *Manager) useCredentials(provider string, c Credentials) error {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	cfg := m.cfg
 	if m.lost {
 		// Which apps were selected is only known from the rules in place and from the
 		// block of the start.
 		uids, err := m.lostUIDsLocked()
 		if err != nil {
-			m.mu.Unlock()
 			return err
 		}
 		log.Printf("settings lost: users %v keep their rules until their apps are selected again", uids)
@@ -62,7 +67,6 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	other := cfg.Provider != m.cfg.Provider || cfg.credentials() != m.cfg.credentials()
 	if err := m.saveLocked(cfg); err != nil {
 		m.forgetSessionsLocked()
-		m.mu.Unlock()
 		return err
 	}
 	if m.tunnel != nil && other {
@@ -78,7 +82,6 @@ func (m *Manager) SignIn(ctx context.Context, provider string, c Credentials) er
 	m.applyRulesLocked() // a failure is shown by the state, and retried
 	m.connectLocked()
 	m.forgetSessionsLocked()
-	m.mu.Unlock()
 	return nil
 }
 
@@ -122,38 +125,50 @@ func (m *Manager) SignOut() error {
 }
 
 // SetLocation saves the country and city, then reconnects. ErrTunnelKept: saved,
-// but no server was found there now.
-func (m *Manager) SetLocation(loc Location) error {
+// but no server was found there now. The end of ctx ends the wait for the answer,
+// neither the change nor the attempt.
+func (m *Manager) SetLocation(ctx context.Context, loc Location) error {
 	loc.Country = strings.ToUpper(strings.TrimSpace(loc.Country))
 	if len(loc.Country) > 3 || len(loc.City) > 100 {
 		return ErrBadLocation
 	}
-	m.mu.Lock()
-	cfg := m.cfg
-	cfg.Country, cfg.City = loc.Country, loc.City
-	err := m.saveLocked(cfg)
-	var asked <-chan error
-	if err == nil {
-		m.startOverLocked()
-		asked = m.connectLocked()
-	}
-	m.mu.Unlock()
+	asked, err := m.connectTo(loc)
 	if err != nil {
 		return err
 	}
-	return wait(asked)
+	return wait(ctx, asked)
+}
+
+// connectTo saves the location and starts to connect there. The channel is the
+// one of connectLocked.
+func (m *Manager) connectTo(loc Location) (<-chan error, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cfg := m.cfg
+	cfg.Country, cfg.City = loc.Country, loc.City
+	if err := m.saveLocked(cfg); err != nil {
+		return nil, err
+	}
+	m.startOverLocked()
+	return m.connectLocked(), nil
 }
 
 // Reconnect restarts the tunnel on a new server. ErrTunnelKept: none was found.
-func (m *Manager) Reconnect() error {
+// The end of ctx ends the wait for the answer, not the attempt.
+func (m *Manager) Reconnect(ctx context.Context) error {
+	return wait(ctx, m.connectElsewhere())
+}
+
+// connectElsewhere starts to connect to another server than the current one. The
+// channel is the one of connectLocked.
+func (m *Manager) connectElsewhere() <-chan error {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.startOverLocked()
 	if m.tunnel != nil && m.status.Server != "" { // not one that is already being replaced
 		m.serverFailedLocked(m.tunnel.TunnelConfig)
 	}
-	asked := m.connectLocked()
-	m.mu.Unlock()
-	return wait(asked)
+	return m.connectLocked()
 }
 
 // SetApp turns the VPN on or off for an installed app.
@@ -258,9 +273,7 @@ func (m *Manager) retestLocked() {
 		return // no context: not started (tests)
 	}
 	m.retesting = true
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		ready := m.takeLeakSlot(m.ctx)
 		m.mu.Lock()
 		m.retesting = false
@@ -269,7 +282,7 @@ func (m *Manager) retestLocked() {
 			defer m.freeLeakSlot()
 			m.runLeakTest(m.ctx, m.probes)
 		}
-	}()
+	})
 }
 
 // Countries lists the current provider's locations (none for a file).

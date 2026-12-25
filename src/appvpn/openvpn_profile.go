@@ -177,7 +177,7 @@ var resolverScripts = []string{"update-resolv-conf", "update-systemd-resolved", 
 func optionGroups(groups map[refusal]string) map[string]refusal {
 	res := map[string]refusal{}
 	for r, names := range groups {
-		for _, name := range strings.Fields(names) {
+		for name := range strings.FieldsSeq(names) {
 			res[name] = r
 		}
 	}
@@ -672,7 +672,7 @@ func readCipher(r *openVPNReader, args []string) error {
 
 func readCiphers(r *openVPNReader, args []string) error {
 	r.ciphered = true
-	for _, s := range strings.Split(args[0], ":") {
+	for s := range strings.SplitSeq(args[0], ":") {
 		r.addCipher(findCipher(strings.TrimPrefix(s, "?")))
 	}
 	return nil

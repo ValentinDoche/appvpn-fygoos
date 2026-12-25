@@ -225,7 +225,7 @@ func TestNetnsTheOpenVPNClientRunsWithoutAnyRight(t *testing.T) {
 	id := strconv.Itoa(openVPNUser)
 	want := map[string]string{"Uid": strings.Repeat(id+" ", 4), "Gid": strings.Repeat(id+" ", 4), "Groups": "",
 		"CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		name, value, _ := strings.Cut(line, ":")
 		if w, ok := want[name]; ok {
 			delete(want, name)
@@ -333,7 +333,7 @@ func TestNetnsNoPacketLeavesWhateverHappensToAnOpenVPNTunnel(t *testing.T) {
 	step("server back", func() { s.start(); connectNow(t, "server back", m); reached("server back") })
 	step("five reconnections", func() {
 		for range 5 {
-			if err := m.Reconnect(); err != nil {
+			if err := m.Reconnect(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			m.wg.Wait()

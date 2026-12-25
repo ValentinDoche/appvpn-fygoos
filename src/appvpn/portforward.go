@@ -141,15 +141,13 @@ func (m *Manager) checkPortLocked(now time.Time) {
 	ctx, cancel := context.WithCancel(m.ctx)
 	p.cancel = cancel
 	cfg, tc := m.cfg, t.TunnelConfig
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		defer cancel()
 		limited, stop := context.WithTimeout(ctx, portAskTimeout)
 		defer stop()
 		got, claim, err := f.forwardPort(limited, cfg.credentials(), tc, cfg.claim(), m.portDial, m.canTakePort)
 		m.portAnswered(ctx, t, got, claim, err)
-	}()
+	})
 }
 
 // portAnswered takes the answer to a request, unless its tunnel was replaced or
@@ -281,9 +279,7 @@ func (m *Manager) checkQBittorrentLocked(now time.Time) {
 	q.cancel = cancel
 	client := qbtClient{addr: q.addr, ready: func() error { return m.mayAskQBittorrent(q.addr) }}
 	port := q.port
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		defer cancel()
 		state := client.setPort(ctx, port)
 		m.mu.Lock()
@@ -299,7 +295,7 @@ func (m *Manager) checkQBittorrentLocked(now time.Time) {
 			wait = qbtCheck
 		}
 		q.state, q.next, q.cancel = state, time.Now().Add(wait), nil
-	}()
+	})
 }
 
 // mayAskQBittorrent is an error when the address is not the NAS's any more, or

@@ -415,7 +415,7 @@ func (w leakWatch) byUID() int {
 	w.t.Helper()
 	total := 0
 	for _, cmd := range []string{"iptables", "ip6tables"} {
-		for _, line := range strings.Split(w.sh(cmd+" -w 5 -t mangle -nvxL POSTROUTING"), "\n") {
+		for line := range strings.SplitSeq(w.sh(cmd+" -w 5 -t mangle -nvxL POSTROUTING"), "\n") {
 			if f := strings.Fields(line); len(f) > 0 && strings.Contains(line, "home0") && strings.Contains(line, "owner UID match") {
 				n, _ := strconv.Atoi(f[0])
 				total += n

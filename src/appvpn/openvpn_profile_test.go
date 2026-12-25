@@ -548,7 +548,7 @@ func TestTheFilesChosenWithAnOpenVPNFileBecomeItsBlocks(t *testing.T) {
 	if again, err := withCompanions(whole, nil); err != nil || again != whole {
 		t.Errorf("alone: %v", err)
 	}
-	for _, line := range strings.Split(strings.TrimSpace(ovpnTest.key), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(ovpnTest.key), "\n") {
 		if !strings.HasPrefix(line, "-----") && !slices.Contains((Credentials{Conf: whole}).secrets(), line) {
 			t.Errorf("not a secret: a line of the key")
 		}

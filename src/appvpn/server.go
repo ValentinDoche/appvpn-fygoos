@@ -128,10 +128,10 @@ func (a api) diagnostics(w http.ResponseWriter, _ *http.Request) {
 }
 
 // refuse answers the error of an action. One that has no sentence of its own is
-// logged: the window does not show it.
+// logged: the window does not show it. Not when the window was closed meanwhile.
 func (a api) refuse(w http.ResponseWriter, err error) {
 	text := actionMessage(err, a.m.config())
-	if text == textUnexplained || errors.Is(err, errNotSaved) {
+	if text == textUnexplained && !errors.Is(err, context.Canceled) || errors.Is(err, errNotSaved) {
 		log.Printf("action: %v", err)
 	}
 	writeError(w, http.StatusBadRequest, err, text)

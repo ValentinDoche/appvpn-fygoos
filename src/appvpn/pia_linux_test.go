@@ -1,6 +1,7 @@
 package appvpn
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -119,7 +120,7 @@ func TestNetnsPIAConnectsWithAKeyOfItsOwnAndRegistersAnotherOneWhenTheTunnelIsLo
 	f.change(func() {
 		f.addKey = func(piaRequest) (int, string) { refused.Add(1); return 200, piaLoginFailed }
 	})
-	if err := m.Reconnect(); !errors.Is(err, ErrTunnelKept) || !errors.Is(err, errKeyRefused) {
+	if err := m.Reconnect(context.Background()); !errors.Is(err, ErrTunnelKept) || !errors.Is(err, errKeyRefused) {
 		t.Errorf("refused key: err = %v", err)
 	}
 	expectState(t, "refused key", m, StateConnected)

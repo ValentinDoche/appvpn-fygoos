@@ -16,6 +16,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -303,9 +304,7 @@ func (r piaRegion) withoutCode() string {
 // says so: the country when all of it is, else the city.
 func (l *piaList) name() {
 	countries, physical := map[string]string{}, map[string]bool{}
-	for code, name := range piaCountries {
-		countries[code] = name
-	}
+	maps.Copy(countries, piaCountries)
 	for _, r := range l.regions {
 		if countries[r.Country] == "" && r.withoutCode() == r.Name && !r.streaming() {
 			countries[r.Country] = r.Name

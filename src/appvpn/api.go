@@ -76,16 +76,16 @@ func (a api) signIn(r *http.Request, body json.RawMessage) error {
 
 func (a api) signOut(*http.Request, json.RawMessage) error { return a.m.SignOut() }
 
-func (a api) location(_ *http.Request, body json.RawMessage) error {
+func (a api) location(r *http.Request, body json.RawMessage) error {
 	var req locationRequest
 	if json.Unmarshal(body, &req) != nil {
 		return errBadRequest // not the decoder's error: it may quote the body
 	}
-	return a.m.SetLocation(Location{Country: req.Country, City: req.City})
+	return a.m.SetLocation(r.Context(), Location{Country: req.Country, City: req.City})
 }
 
-func (a api) reconnect(*http.Request, json.RawMessage) error {
-	return a.m.Reconnect()
+func (a api) reconnect(r *http.Request, _ json.RawMessage) error {
+	return a.m.Reconnect(r.Context())
 }
 
 func (a api) app(_ *http.Request, body json.RawMessage) error {

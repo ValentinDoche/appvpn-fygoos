@@ -45,8 +45,9 @@ func run(name string, args ...string) error {
 	return err
 }
 
-// batch runs each command and joins the errors.
-type batch struct{ errs []string }
+// batch runs each command and joins the errors, on one line. The causes stay:
+// errors.Is and errors.As find each of them.
+type batch struct{ errs []error }
 
 func (b *batch) run(name string, args ...string) {
 	b.add(run(name, args...))
@@ -54,7 +55,7 @@ func (b *batch) run(name string, args ...string) {
 
 func (b *batch) add(err error) {
 	if err != nil {
-		b.errs = append(b.errs, err.Error())
+		b.errs = append(b.errs, err)
 	}
 }
 
@@ -62,7 +63,12 @@ func (b *batch) err() error {
 	if len(b.errs) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%d network commands failed: %s", len(b.errs), strings.Join(b.errs, "; "))
+	// Not errors.Join: its text has one line per error, and the log one per event.
+	args := []any{len(b.errs)}
+	for _, err := range b.errs {
+		args = append(args, err)
+	}
+	return fmt.Errorf("%d network commands failed: %w"+strings.Repeat("; %w", len(b.errs)-1), args...)
 }
 
 // remove runs a command that undoes something which may not exist: its

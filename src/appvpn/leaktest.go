@@ -145,18 +145,24 @@ func addrString(a netip.Addr) string {
 	return a.String()
 }
 
-// publicIP asks what IPv4 address the internet sees through dialer.
-func publicIP(ctx context.Context, dialer *net.Dialer) (ip, country string) {
-	client := &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{
+// publicIPClient is for one request through dialer, over IPv4: it leaves no
+// connection open.
+func publicIPClient(dialer *net.Dialer) *http.Client {
+	return &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{
+		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
 			return dialer.DialContext(ctx, "tcp4", addr)
 		},
 	}}
+}
+
+// publicIP asks what IPv4 address the internet sees through dialer.
+func publicIP(ctx context.Context, dialer *net.Dialer) (ip, country string) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, nordAPI+"/helpers/ips/insights", nil)
 	if err != nil {
 		return "", ""
 	}
-	resp, err := client.Do(req)
+	resp, err := publicIPClient(dialer).Do(req)
 	if err != nil {
 		return "", ""
 	}

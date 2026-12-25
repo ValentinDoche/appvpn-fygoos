@@ -229,7 +229,7 @@ func wantedRules6(fr firewallRules) []ipRule {
 // A rule with any other field, priority or table belongs to other software.
 func parseRules(family, out string) []ipRule {
 	var rules []ipRule
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if r, err := parseRule(family, line); err == nil {
 			rules = append(rules, r)
 		}

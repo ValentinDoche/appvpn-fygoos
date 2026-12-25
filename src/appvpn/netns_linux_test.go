@@ -1,6 +1,7 @@
 package appvpn
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/binary"
@@ -344,7 +345,7 @@ func (l lab) endClosedConnections() {
 		left = 0
 		for _, file := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
 			data, _ := os.ReadFile(file)
-			for _, line := range strings.Split(string(data), "\n") {
+			for line := range strings.SplitSeq(string(data), "\n") {
 				// The state (FIN_WAIT1, LAST_ACK or CLOSING), and no inode.
 				if f := strings.Fields(line); len(f) > 9 && f[9] == "0" && (f[3] == "04" || f[3] == "09" || f[3] == "0B") {
 					left++
@@ -671,7 +672,7 @@ func lostDuringAReconnection(t *testing.T, port uint16, lose string) {
 		return stripCounters(l.sh("ip -4 rule; ip -6 rule; ip -4 route show table all; ip -6 route show table all; ip -o link; iptables-save | grep -v '^#'; ip6tables-save | grep -v '^#'"))
 	}
 	answer := make(chan error, 1)
-	go func() { answer <- m.Reconnect() }()
+	go func() { answer <- m.Reconnect(context.Background()) }()
 	for ; ; time.Sleep(10 * time.Millisecond) { // the attempt has started
 		m.mu.Lock()
 		started := m.cancelAttempt != nil
@@ -737,12 +738,12 @@ func TestNetnsNoPacketLeavesByTheHomeConnectionWhateverHappensToTheTunnel(t *tes
 		connecting("interface down and up during the wait")
 	})
 	step("reconnection during the wait", func() {
-		m.Reconnect()
+		m.Reconnect(context.Background())
 		connecting("reconnection during the wait")
 	})
 	step("good server", func() {
 		answer(good)
-		if err := m.SetLocation(Location{Country: "CH"}); err != nil {
+		if err := m.SetLocation(context.Background(), Location{Country: "CH"}); err != nil {
 			t.Fatal(err)
 		}
 		m.wg.Wait()

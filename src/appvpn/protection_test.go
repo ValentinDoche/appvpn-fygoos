@@ -53,7 +53,7 @@ func TestTheProtectionIsNeverSaidWithoutBeingCertain(t *testing.T) {
 			continue
 		}
 		app := func(change func(*AppView)) string {
-			a := AppView{App: App{UID: 21001, Running: true}, Selected: true}
+			a := AppView{UID: 21001, Running: true, Selected: true}
 			change(&a)
 			return c.facts.app(a)
 		}
@@ -82,11 +82,11 @@ func TestSignedOutNoAppIsSaidBlocked(t *testing.T) {
 		app  AppView
 		want string
 	}{
-		"running":   {AppView{App: App{UID: 21001, Running: true}, Selected: true}, protectionOff},
-		"stopped":   {AppView{App: App{UID: 21001}, Selected: true}, protectionOff},
-		"missing":   {AppView{App: App{Missing: true}, Selected: true}, protectionOff},
-		"recovered": {AppView{App: App{UID: 21001, Running: true}, Recovered: true}, protectionOff},
-		"Docker":    {AppView{App: App{UID: 21001, Docker: true}, Selected: true}, protectionUnsupported},
+		"running":   {AppView{UID: 21001, Running: true, Selected: true}, protectionOff},
+		"stopped":   {AppView{UID: 21001, Selected: true}, protectionOff},
+		"missing":   {AppView{Missing: true, Selected: true}, protectionOff},
+		"recovered": {AppView{UID: 21001, Running: true, Recovered: true}, protectionOff},
+		"Docker":    {AppView{UID: 21001, Docker: true, Selected: true}, protectionUnsupported},
 	} {
 		if got := f.app(c.app); got != c.want {
 			t.Errorf("%s: %s, want %s", kind, got, c.want)

@@ -143,7 +143,7 @@ func jumpsOf(cmd, table string) map[string][]string {
 func jumpMoves(parent string, names []string, listing string) string {
 	var ours []string
 	others, low := false, false
-	for _, line := range strings.Split(listing, "\n") {
+	for line := range strings.SplitSeq(listing, "\n") {
 		rule, ok := strings.CutPrefix(line, "-A "+parent+" ")
 		if !ok {
 			continue // the policy
@@ -312,13 +312,18 @@ func (fr firewallRules) chainRules() map[string][]string {
 	return rules
 }
 
+// placeholderDNS is where the apps' DNS is sent while there is no tunnel, whatever
+// the provider: the kill switch blocks it there. It is a public resolver of a VPN
+// provider, never the home one.
+const placeholderDNS = nordDNS
+
 // resolver returns where the apps' DNS is sent. Tunnel down: with the kill
 // switch, the queries must still not reach the home resolver (they are
 // rewritten, then blocked); without it, the apps use the home connection as if
 // App VPN was not there (invalid address: no rewrite).
 func (fr firewallRules) resolver() netip.Addr {
 	if !fr.dns.IsValid() && fr.killSwitch {
-		return netip.MustParseAddr(nordDNS)
+		return netip.MustParseAddr(placeholderDNS)
 	}
 	return fr.dns
 }

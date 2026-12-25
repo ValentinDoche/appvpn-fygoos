@@ -65,9 +65,7 @@ func (m *Manager) connectLocked() <-chan error {
 		m.leak = nil
 	}
 	gen, cfg, failed := m.gen, m.cfg, slices.Clone(m.failed)
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		defer cancel()
 		list, err := m.askProvider(ctx, cfg, failed)
 		if asked != nil {
@@ -89,16 +87,22 @@ func (m *Manager) connectLocked() <-chan error {
 			return
 		}
 		m.checkConnection(gen)
-	}()
+	})
 	return asked
 }
 
-// wait returns the answer of connectLocked, without mu held.
-func wait(asked <-chan error) error {
+// wait returns the answer of connectLocked, without mu held, or the error of ctx
+// when it ends first: nobody waits for the answer any more. The attempt goes on.
+func wait(ctx context.Context, asked <-chan error) error {
 	if asked == nil {
 		return nil
 	}
-	return <-asked
+	select {
+	case err := <-asked:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // keepsTunnelLocked reports whether the tunnel in place still serves the apps;

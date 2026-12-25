@@ -232,7 +232,7 @@ func readWireGuard(text string) (tc TunnelConfig, endpoint string, servers []net
 // length.
 func allIPv4(list string) []netip.Addr {
 	var res []netip.Addr
-	for _, s := range strings.Split(list, ",") {
+	for s := range strings.SplitSeq(list, ",") {
 		s = strings.TrimSpace(s)
 		if p, err := netip.ParsePrefix(s); err == nil && p.Addr().Is4() {
 			res = append(res, p.Addr())

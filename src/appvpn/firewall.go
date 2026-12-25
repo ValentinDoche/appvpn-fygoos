@@ -164,6 +164,8 @@ func unguardAddress() {
 	for _, c := range []firewallChain{sourceChain, destinationChain} {
 		remove(c.cmd, "-t", c.table, "-F", c.name)
 	}
+	// Its error is ignored, as those above: the tunnel is removed all the same, and a
+	// rule that stays opens nothing. The next tunnel or the next apply removes it.
 	updateSourceRule(netip.Addr{})
 }
 
@@ -259,7 +261,7 @@ func localPrefixes6() ([]string, error) {
 	}
 	seen := map[string]bool{}
 	var res []string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 4 || f[1] == tunnelIf || f[1] == "lo" {
 			continue
