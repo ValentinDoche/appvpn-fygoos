@@ -1,10 +1,10 @@
 // The window with made-up states, without a NAS: node tests/ui/serve.mjs, then
 // http://127.0.0.1:8180/app/appvpn/. Pick the state with /state/<name>: see
-// states.mjs, "down" (no answer), "slow" (12 s) or "forbidden" (not an admin).
+// states.mjs ("many" and "long-names" also have 90 countries), "down" (no answer), "slow" (12 s) or "forbidden" (not an admin).
 // Changes are accepted and do nothing; /fail/<code> makes them fail, /fail/ not.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { readState } from "./states.mjs";
+import { longCountries, readState } from "./states.mjs";
 
 const PREFIX = "/app/appvpn/";
 const UI = new URL("../../src/appvpn/ui/", import.meta.url);
@@ -40,7 +40,8 @@ createServer(async (req, res) => {
     if (current === "down") return req.socket.destroy();
     if (current === "forbidden") return send(403, { error: "Open App VPN from the FygoOS desktop, as an admin.", code: "not_admin" });
     if (current === "slow") await wait(12000);
-    if (path === "api/countries") return send(200, ["pia", "surfshark"].includes(readState(current).provider) ? UNCOUNTED : COUNTRIES);
+    if (path === "api/countries" && ["many", "long-names"].includes(current)) return send(200, longCountries());
+      if (path === "api/countries") return send(200, ["pia", "surfshark"].includes(readState(current).provider) ? UNCOUNTED : COUNTRIES);
     if (req.method === "POST") {
       await wait(400);
       if (fail) return send(400, { error: "The change failed (" + fail + ").", code: fail });
