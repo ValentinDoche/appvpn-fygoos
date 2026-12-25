@@ -1,13 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.8.0-1
+
+Window version: App VPN fits a phone, a tablet and full screen.
 
 ### Features
 
 - The window fits a phone, a tablet and a small window: one column, a page that scrolls, and a navigation bar at the bottom on a phone and an upright tablet. ([97d9ebb](https://github.com/ValentinDoche/appvpn-fygoos/commit/97d9ebb)) ([d8ebf1c](https://github.com/ValentinDoche/appvpn-fygoos/commit/d8ebf1c))
 - Touch: on a narrow screen, buttons and lists are at least 44 px high, and what was only in a tooltip is written on the page. ([f4db6c3](https://github.com/ValentinDoche/appvpn-fygoos/commit/f4db6c3))
 - Large window and full screen: the content grows with the window, up to 1600 px wide, and stays centred. The default window does not change. ([06c55a7](https://github.com/ValentinDoche/appvpn-fygoos/commit/06c55a7))
-- In the FygoOS mobile app, changing page does not reload the window, and the back button leaves App VPN instead of going through the pages. ([c1085d9](https://github.com/ValentinDoche/appvpn-fygoos/commit/c1085d9)) ([8744406](https://github.com/ValentinDoche/appvpn-fygoos/commit/8744406))
+- In the FygoOS mobile app, changing page does not reload the window. It adds no step to the history either. ([c1085d9](https://github.com/ValentinDoche/appvpn-fygoos/commit/c1085d9)) ([8744406](https://github.com/ValentinDoche/appvpn-fygoos/commit/8744406))
 
 ### Fixes
 
