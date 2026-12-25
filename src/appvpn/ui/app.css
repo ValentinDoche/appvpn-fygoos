@@ -371,6 +371,7 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
   .banner .say, .notice > p { flex: 1 1 180px; }
   /* In sight wherever the page is: the switch that failed may be far under it. Opaque: --bad-soft is not. */
   .alerts.in[data-region="problem"] { position: sticky; top: 72px; z-index: 5; border-radius: var(--r-m); background: var(--bg); }
+  .main:has(.alerts.in[data-region="problem"] > *) { scroll-padding-top: calc(144px + env(safe-area-inset-top)); }
   .cols > .card > .list, .cols > .card > .options { flex: 0 1 auto; max-height: 336px; }
   .stack > .card.table { flex: none; overflow: visible; }
   thead th { position: static; }
@@ -454,6 +455,9 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 
 /* Phone. */
 @media (max-width: 559.98px) {
+  /* Forms: the field on the whole width, its buttons under it. */
+  .setcard .line > .input, .setcard .qbt .line > .input { flex-basis: 100%; }
+  .setcard .field > .line > .btn { flex: 1 1 auto; }
   /* Text, as above. The error of a change stays under the taller header. */
   .top > .provider, .top > [data-region="current"] { order: 1; flex: 1 1 100%; }
   .main:has(> .top > .provider, > .top > [data-region="current"]:not(:empty)) .alerts.in[data-region="problem"] { top: calc(84px + env(safe-area-inset-top)); }
@@ -478,13 +482,13 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
   .about .line { row-gap: 20px; }
   /* Apps: each row on two levels, the name and the switch, then the status and the address. */
   table, tbody { display: block; }
+  table { --cell: 12px; }
   thead { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tr { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 4px var(--g-s); padding: 10px 14px; border-bottom: 1px solid var(--line); }
   tbody:last-child tr:last-child { border-bottom: 0; }
   tbody th, tbody th:first-child, td, td.r, th.group, tbody .tip td { height: auto; padding: 0; border: 0; }
   tr > th:first-child { grid-area: 1 / 1 / auto / span 2; }
   tr > td:nth-child(2) { grid-area: 2 / 1; }
-  table { --cell: 12px; }
   tr > td:nth-child(3):not(.r) { grid-area: 2 / 2; }
   tr > td[colspan] { grid-column: 1 / span 2; }
   tr > td.r { grid-area: 1 / 3 / span 2; }
@@ -520,7 +524,11 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
 @media (max-width: 1099.98px) and (max-height: 480px) {
   .main { scroll-padding-top: 0; }
   .top { position: static; }
-  .alerts.in[data-region="problem"], .main:has(> .top) .alerts.in[data-region="problem"] { top: 8px; }
+  /* As small as it can be, and against the edge: a zoomed window may have 240 px for the page. The selector is the one of Phone. */
+  .alerts.in[data-region="problem"], .main:has(> .top > .provider, > .top > [data-region="current"]:not(:empty)) .alerts.in[data-region="problem"] { top: 0; }
+  .alerts.in[data-region="problem"] .notice { min-height: 0; padding: 6px 12px; line-height: 20px; }
+  /* The keyboard focus stops under it, not behind. */
+  .main:has(.alerts.in[data-region="problem"] > *) { scroll-padding-top: 44px; }
 }
 @media (max-width: 559.98px) and (max-height: 480px) { .side .dot { display: none; } }
 /* Landscape. */
