@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/netip"
 	"path/filepath"
 	"sync"
@@ -34,9 +33,6 @@ type Manager struct {
 	providers map[string]Provider
 	net       network
 	publicIP  func(context.Context) string // of the tunnel, "" when unknown
-	listeners func() ([]listener, error)   // on the NAS
-	networks  func() (ownNetworks, error)  // of the NAS
-	portDial  *net.Dialer                  // to ask for a port
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -60,10 +56,10 @@ type Manager struct {
 	leaks      leakTester  // it uses mu
 	last       *LastTunnel // of this account
 	speed      speedMeter
-	open       openPort // in the rules in place
-	qbt        *qbtSync // nil: nothing to give to qBittorrent
-	checkErr   error    // the last check of the tunnel failed
-	gen        int      // connection attempt, to drop stale results
+	open       openPort   // in the rules in place
+	ports      portKeeper // it uses mu
+	checkErr   error      // the last check of the tunnel failed
+	gen        int        // connection attempt, to drop stale results
 	// cancelAttempt ends the attempt that is running, nil when there is none.
 	// Until then the tunnel is in its hands.
 	cancelAttempt context.CancelFunc
@@ -84,12 +80,10 @@ func New(opts Options) (*Manager, error) {
 		providers: newProviders(),
 		net:       newKernel(),
 		publicIP:  tunnelIP,
-		listeners: readListeners,
-		networks:  readOwnNetworks,
-		portDial:  portDialer(),
 		status:    Status{State: StateDisconnected},
 	}
 	m.mu.publish = m.publishLocked
+	m.ports = portKeeper{mu: &m.mu, host: m, listeners: readListeners, networks: readOwnNetworks, dial: portDialer()}
 	m.leaks = newLeakTester(&m.mu, m.leakSettingLocked, leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver})
 	removeStaleTemps(opts.StateDir, configFile)
 	none := hasNoConfig(opts.StateDir)
@@ -242,7 +236,7 @@ func (m *Manager) applyRulesLocked() error {
 	} else if m.cfg.signedIn() {
 		m.uids = m.cfg.uidList()
 		fr := m.cfg.rules(m.tunnelDNSLocked())
-		m.open = m.openPortLocked()
+		m.open = m.ports.openLocked()
 		fr.open = m.open
 		err = m.net.apply(fr)
 	} else {

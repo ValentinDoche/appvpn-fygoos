@@ -133,7 +133,7 @@ func (m *Manager) Diagnostics(run commandRunner) string {
 	if m.leaks.result != nil && m.leaks.result.HomeIP {
 		homeIP = m.leaks.result.IP
 	}
-	port := m.portViewLocked()
+	port := m.ports.viewLocked()
 	atBoot := m.boot.text(m.opts.BootBlock)
 	m.mu.Unlock()
 

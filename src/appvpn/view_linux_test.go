@@ -53,8 +53,8 @@ func liveViewLocked(m *Manager) View {
 	}
 	v.Status.Reconnecting = m.status.State == StateConnecting && m.last != nil
 	v.Apps = appViews(m.cfg, apps, facts)
-	v.PortForward = m.portViewLocked()
-	if use := m.portUseShownLocked(); v.PortForward != nil && v.PortForward.State == portActive && use.uid != 0 {
+	v.PortForward = livePortViewLocked(m)
+	if use := m.ports.useShownLocked(); v.PortForward != nil && v.PortForward.State == portActive && use.uid != 0 {
 		v.PortForward.App = titleOfUser(v.Apps, use.uid)
 	}
 	for _, s := range m.speed.samples {
@@ -62,6 +62,41 @@ func liveViewLocked(m *Manager) View {
 	}
 	if m.status.State == StateConnected {
 		v.TotalDown, v.TotalUp = m.speed.rx-m.speed.rx0, m.speed.tx-m.speed.tx0
+	}
+	return v
+}
+
+// livePortViewLocked is the part of liveViewLocked about the port, as it was too.
+func livePortViewLocked(m *Manager) *PortView {
+	if !m.cfg.signedIn() || m.portForwarderLocked() == nil {
+		return nil
+	}
+	v := &PortView{On: m.cfg.PortForward, QBittorrent: QBittorrentView{On: m.cfg.QBittorrent, Address: m.cfg.qbittorrentAddress()}}
+	t := m.tunnel
+	switch {
+	case !v.On:
+		v.State = portOff
+	case t == nil || !t.routed || t.lost || m.status.State != StateConnected:
+		v.State = portWaiting
+	case t.port.port != 0:
+		v.State, v.Port, v.Taken = portActive, t.port.port, t.port.use.foreign
+	case !t.PortVia.IsValid():
+		v.State = portUnavailable
+	case t.port.err != nil:
+		v.State, v.Code, v.Error = portFailed, errorCode(t.port.err), portMessage(t.port.err, m.cfg)
+	default:
+		v.State = portAsking
+	}
+	web, webErr := parseQBittorrentAddress(v.QBittorrent.Address)
+	switch {
+	case !v.QBittorrent.On:
+		v.QBittorrent.State = qbtOff
+	case v.State != portActive, webErr == nil && web.Port() == v.Port:
+		v.QBittorrent.State = qbtWaiting
+	case m.ports.qbt == nil:
+		v.QBittorrent.State = qbtSetting
+	default:
+		v.QBittorrent.State = m.ports.qbt.state
 	}
 	return v
 }
@@ -165,7 +200,7 @@ func randomState(r *rand.Rand, m *Manager) {
 		m.speed.samples = append(m.speed.samples, Sample{r.Float64() * 1e8, r.Float64() * 1e6})
 	}
 
-	m.tunnel, m.qbt = nil, nil
+	m.tunnel, m.ports.qbt = nil, nil
 	if r.IntN(4) > 0 {
 		m.tunnel = &liveTunnel{TunnelConfig: TunnelConfig{Server: "one"}, routed: r.IntN(4) > 0, lost: r.IntN(4) == 0}
 		if r.IntN(4) > 0 {
@@ -177,7 +212,7 @@ func randomState(r *rand.Rand, m *Manager) {
 		}
 	}
 	if yes() {
-		m.qbt = &qbtSync{state: one(qbtSetting, qbtSet, qbtNoAnswer)}
+		m.ports.qbt = &qbtSync{state: one(qbtSetting, qbtSet, qbtNoAnswer)}
 	}
 }
 

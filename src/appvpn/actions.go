@@ -48,7 +48,7 @@ func (m *Manager) useCredentials(provider string, c Credentials) error {
 	}
 	if m.tunnel != nil && other {
 		m.tunnel.lost = true // it belongs to the old account
-		m.endPortLocked()
+		m.ports.endLocked()
 	}
 	if other {
 		m.last = nil
@@ -87,7 +87,7 @@ func (m *Manager) SignOut() error {
 		return err
 	}
 	m.endAttemptLocked()
-	m.endPortLocked() // before the token is forgotten: its request could bring it back
+	m.ports.endLocked() // before the token is forgotten: its request could bring it back
 	m.forgetSessionsLocked()
 	m.startOverLocked()
 	m.failed = nil
@@ -214,7 +214,7 @@ func (m *Manager) changeOptions(killSwitch, blockIPv6, portForward *bool) error 
 		return err
 	}
 	if !cfg.PortForward {
-		m.endPortLocked()
+		m.ports.endLocked()
 	}
 	if killSwitch == nil && blockIPv6 == nil {
 		// The port alone: the tests of the apps stay valid. On, it is asked at the

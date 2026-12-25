@@ -364,3 +364,19 @@ func TestATestMadeWhileBlockedIsNotShownOnceConnected(t *testing.T) {
 		t.Errorf("after the test: leak %+v, running %v", v.Leak, v.LeakRunning)
 	}
 }
+
+func TestAProvenLeakGoesWithItsTunnelButNotWithAnAttemptThatHadNone(t *testing.T) {
+	m, net := connected(t, oneApp())
+	locked(m, func() { m.leaks.proven = true })
+	expectProtection(t, "proven", m, protectionExposed)
+	net.change(func() { net.state = tunnelState{} })
+	m.tick(time.Now(), false)
+	expectState(t, "tunnel lost at once", m, StateError)
+	expectProtection(t, "its tunnel is gone", m, protectionBlocked)
+
+	locked(m, func() {
+		m.leaks.proven = true // by a test made while blocked
+		m.retryLaterLocked(time.Now(), ErrProviderDown)
+	})
+	expectProtection(t, "no tunnel was there", m, protectionExposed)
+}

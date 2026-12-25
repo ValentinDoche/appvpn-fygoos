@@ -87,7 +87,7 @@ func (m *Manager) publishLocked() {
 		}
 	}
 	v.Status.Reconnecting = m.status.State == StateConnecting && m.last != nil
-	v.PortForward = m.portViewLocked()
+	v.PortForward = m.ports.viewLocked()
 	for _, s := range m.speed.samples {
 		v.Speed = append(v.Speed, [2]int64{int64(s.Down), int64(s.Up)})
 	}
@@ -95,7 +95,7 @@ func (m *Manager) publishLocked() {
 		v.TotalDown, v.TotalUp = m.speed.rx-m.speed.rx0, m.speed.tx-m.speed.tx0
 	}
 	m.shown.Store(&shownState{
-		view: v, facts: facts, portUser: m.portUseShownLocked().uid,
+		view: v, facts: facts, portUser: m.ports.useShownLocked().uid,
 		chosen: Config{Apps: slices.Clone(m.cfg.Apps), AppUIDs: maps.Clone(m.cfg.AppUIDs), RecoveredUIDs: slices.Clone(m.cfg.RecoveredUIDs)},
 	})
 }

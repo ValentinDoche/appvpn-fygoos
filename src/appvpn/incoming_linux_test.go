@@ -457,7 +457,7 @@ func TestNetnsTheSecretsOfThePortNeverUseTheHomeConnection(t *testing.T) {
 	}
 	l.sh("ip link del appvpn0")
 	before := f.count("/bindPort")
-	if err := ask(m.portDial); err == nil || l.atHome() != 0 || f.count("/bindPort") != before {
+	if err := ask(m.ports.dial); err == nil || l.atHome() != 0 || f.count("/bindPort") != before {
 		t.Errorf("%v, %d packets by the home link", err, l.atHome())
 	}
 	if ask(tunnelDialer()); l.atHome() == 0 {

@@ -81,8 +81,8 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if m.raiseJumps {
 		m.raiseJumpsLocked()
 	}
-	m.checkPortLocked(now)
-	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids) || m.openPortLocked() != m.open) {
+	m.ports.checkLocked(now)
+	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids) || m.ports.openLocked() != m.open) {
 		if err := m.applyRulesLocked(); err == nil && failed && signedIn {
 			m.leaks.dropLocked() // of a test made meanwhile
 			m.retestLocked()

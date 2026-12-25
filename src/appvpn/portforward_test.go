@@ -108,12 +108,12 @@ func newPortLab(t *testing.T, change func(*Config)) *portLab {
 	l := &portLab{t: t, Manager: m, net: network, provider: &forwardingProvider{fakeProvider: fakeProvider{network}}}
 	network.servers = []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1"), PortVia: netip.MustParseAddr("10.2.0.1")}}
 	locked(m, func() { m.providers = map[string]Provider{ProviderNordVPN: l.provider} })
-	m.listeners = func() ([]listener, error) {
+	m.ports.listeners = func() ([]listener, error) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		return l.sockets, nil
 	}
-	m.networks = func() (ownNetworks, error) { return piaHome, nil }
+	m.ports.networks = func() (ownNetworks, error) { return piaHome, nil }
 	return l
 }
 
@@ -398,7 +398,7 @@ func TestAPortUsedByTheNASOrByTheWebInterfaceIsNotTaken(t *testing.T) {
 func TestThePortStaysClosedWhenTheSocketsCannotBeRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := newPortLab(t, func(c *Config) { c.setClaim(canaryClaim) })
-		l.listeners = func() ([]listener, error) { return listenersOf(t, theApp), errors.New("unreadable") }
+		l.ports.listeners = func() ([]listener, error) { return listenersOf(t, theApp), errors.New("unreadable") }
 		l.connected()
 		l.samples(10 * time.Second)
 		l.expect("unreadable", portActive, blocked, "ask provider", "tunnel up one", "route", inPlace, inPlace)
@@ -441,7 +441,7 @@ func TestQBittorrentGetsThePortWhenItIsActiveAndKeepsItAfter(t *testing.T) {
 	f.answer = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }
 	f.mu.Unlock()
 	sample("it wants a password", qbtRetry+time.Second, qbtLoginNeeded, qbtRead)
-	l.networks = func() (ownNetworks, error) { return nil, nil }
+	l.ports.networks = func() (ownNetworks, error) { return nil, nil }
 	sample("loopback is always ours", qbtRetry+time.Second, qbtLoginNeeded, qbtRead)
 
 	if err := l.SetQBittorrent(false, nil); err != nil {
@@ -642,7 +642,7 @@ func TestTheWebInterfaceOfQBittorrentIsNeverOpened(t *testing.T) {
 			t.Fatal(err)
 		}
 		l.samples(sampleEvery)
-		if v := l.expect("set after the port", portActive, inPlace); !v.Taken || v.App != "" || v.QBittorrent.State != qbtWaiting || l.qbt != nil {
+		if v := l.expect("set after the port", portActive, inPlace); !v.Taken || v.App != "" || v.QBittorrent.State != qbtWaiting || l.ports.qbt != nil {
 			t.Errorf("set after the port: %+v", v)
 		}
 	})
