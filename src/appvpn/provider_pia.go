@@ -479,23 +479,35 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 	if len(regions) == 0 {
 		return nil, fmt.Errorf("PIA: %w", ErrNoServer)
 	}
-	var servers []TunnelConfig // the endpoint is where the server accepts keys
-	for _, r := range p.nearest(ctx, regions, list.port) {
+	servers := orderCandidates(p.candidates(ctx, regions, list.port), failed)
+	return p.registerSome(ctx, c, servers[:min(len(servers), piaTries)], token, renewed)
+}
+
+// candidates are the servers of these regions, the nearest region first. Their
+// endpoint is where they accept keys.
+func (p *pia) candidates(ctx context.Context, regions []piaRegion, port uint16) []TunnelConfig {
+	var servers []TunnelConfig
+	for _, r := range p.nearest(ctx, regions, port) {
 		for _, s := range r.Servers.WG {
 			tc := TunnelConfig{Server: s.CN, Country: r.country, City: r.city,
-				Endpoint: netip.AddrPortFrom(netip.MustParseAddr(s.IP), list.port)}
+				Endpoint: netip.AddrPortFrom(netip.MustParseAddr(s.IP), port)}
 			if r.Forward {
 				tc.PortVia = tc.Endpoint.Addr() // unless the server gives its own
 			}
 			servers = append(servers, tc)
 		}
 	}
-	servers = orderCandidates(servers, failed)
+	return servers
+}
 
+// registerSome asks these servers in turn, until piaCandidates have accepted a
+// key. renewed: the token was just given, a server that refuses it has another
+// reason.
+func (p *pia) registerSome(ctx context.Context, c Credentials, servers []TunnelConfig, token string, renewed bool) ([]TunnelConfig, error) {
 	var res []TunnelConfig
-	var refused, limited, own, last error
+	var refusals piaRefusals
 	limit := p.keyTimeout
-	for _, s := range servers[:min(len(servers), piaTries)] {
+	for _, s := range servers {
 		tc, err := p.register(ctx, s, token, limit)
 		if errors.Is(err, errKeyRefused) && !renewed && len(res) == 0 {
 			// The token may have ended sooner than expected: once, a new one.
@@ -506,17 +518,10 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 			}
 			tc, err = p.register(ctx, s, token, limit)
 		}
-		switch {
-		case err == nil:
+		if err == nil {
 			res, limit = append(res, tc), p.spareTimeout
-		case errors.Is(err, errKeyRefused):
-			refused = err
-		case errors.Is(err, ErrRateLimited):
-			limited = err
-		case errors.Is(err, errOwnNetwork):
-			own = err
-		default:
-			last = err
+		} else {
+			refusals.add(err)
 		}
 		if len(res) == piaCandidates || ctx.Err() != nil {
 			break
@@ -525,61 +530,113 @@ func (p *pia) Tunnels(ctx context.Context, c Credentials, loc Location, failed [
 	switch {
 	case len(res) > 0:
 		return res, nil
-	case limited != nil:
-		return nil, limited
-	case refused != nil:
+	case refusals.limited != nil:
+		return nil, refusals.limited
+	case refusals.key != nil:
 		p.dropToken(token)
-		return nil, refused
+		return nil, refusals.key
 	}
 	p.noneAnswered()
-	if last == nil { // they all gave such an address
-		last = own
+	return nil, fmt.Errorf("no server accepts a key, the last one: %w", refusals.last())
+}
+
+// piaRefusals has the last error of each kind that the servers gave.
+type piaRefusals struct{ key, limited, ownNetwork, other error }
+
+func (r *piaRefusals) add(err error) {
+	switch {
+	case errors.Is(err, errKeyRefused):
+		r.key = err
+	case errors.Is(err, ErrRateLimited):
+		r.limited = err
+	case errors.Is(err, errOwnNetwork):
+		r.ownNetwork = err
+	default:
+		r.other = err
 	}
-	return nil, fmt.Errorf("no server accepts a key, the last one: %w", last)
+}
+
+// last is errOwnNetwork only when they all gave such an address.
+func (r *piaRefusals) last() error {
+	if r.other != nil {
+		return r.other
+	}
+	return r.ownNetwork
 }
 
 // register gives a new key to a server and returns the tunnel it allows.
 func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit time.Duration) (TunnelConfig, error) {
-	fail := func(what string, class error) (TunnelConfig, error) {
-		return TunnelConfig{}, fmt.Errorf("PIA server: %s: %w", what, class)
-	}
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		return TunnelConfig{}, err
 	}
+	body, err := p.sendKey(ctx, s, token, key.PublicKey().Bytes(), limit)
+	if err != nil {
+		return TunnelConfig{}, err
+	}
+	got, err := readPIAKeyAnswer(body)
+	if err != nil {
+		return TunnelConfig{}, err
+	}
+	s.PrivateKey = key.Bytes()
+	return p.tunnel(s, got)
+}
+
+// piaServerError never holds the URL of the request: the token is in it.
+func piaServerError(what string, class error) error {
+	return fmt.Errorf("PIA server: %s: %w", what, class)
+}
+
+// sendKey asks a server to accept a public key, and returns its answer.
+func (p *pia) sendKey(ctx context.Context, s TunnelConfig, token string, key []byte, limit time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	u := url.URL{Scheme: "https", Host: net.JoinHostPort(s.Server, strconv.Itoa(int(s.Endpoint.Port()))), Path: "/addKey",
-		RawQuery: url.Values{"pt": {token}, "pubkey": {base64.StdEncoding.EncodeToString(key.PublicKey().Bytes())}}.Encode()}
+		RawQuery: url.Values{"pt": {token}, "pubkey": {base64.StdEncoding.EncodeToString(key)}}.Encode()}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return fail("bad name", ErrProviderDown) // the error quotes the URL
+		return nil, piaServerError("bad name", ErrProviderDown) // the error quotes the URL
 	}
 	resp, body, err := fetch(directClient(p.roots, s.Server, s.Endpoint), req, piaMaxAnswer, p.now)
 	if err != nil {
-		return fail("key", err)
+		return nil, piaServerError("key", err)
 	}
 	switch resp.StatusCode {
 	case http.StatusOK:
+		return body, nil
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fail("HTTP "+strconv.Itoa(resp.StatusCode), errKeyRefused)
-	default:
-		return fail("HTTP "+strconv.Itoa(resp.StatusCode), ErrProviderDown)
+		return nil, piaServerError("HTTP "+strconv.Itoa(resp.StatusCode), errKeyRefused)
 	}
-	var got struct {
-		Status string   `json:"status"`
-		Key    string   `json:"server_key"`
-		Port   uint16   `json:"server_port"`
-		IP     string   `json:"peer_ip"`
-		Via    string   `json:"server_vip"`
-		DNS    []string `json:"dns_servers"`
-	}
-	err = json.Unmarshal(body, &got)
+	return nil, piaServerError("HTTP "+strconv.Itoa(resp.StatusCode), ErrProviderDown)
+}
+
+// piaKeyAnswer is what a server that accepts a key gives.
+type piaKeyAnswer struct {
+	Status string   `json:"status"`
+	Key    string   `json:"server_key"`
+	Port   uint16   `json:"server_port"`
+	IP     string   `json:"peer_ip"`
+	Via    string   `json:"server_vip"`
+	DNS    []string `json:"dns_servers"`
+}
+
+func readPIAKeyAnswer(body []byte) (piaKeyAnswer, error) {
+	var got piaKeyAnswer
+	err := json.Unmarshal(body, &got)
 	if got.Status != "" && got.Status != "OK" { // whatever the other fields are
-		return fail("status", errKeyRefused)
+		return got, piaServerError("status", errKeyRefused)
 	}
 	if err != nil || got.Status == "" {
-		return fail("unreadable answer", ErrProviderDown)
+		return got, piaServerError("unreadable answer", ErrProviderDown)
+	}
+	return got, nil
+}
+
+// tunnel is s with what the server gave, once checked: it must not reach into the
+// networks of the NAS.
+func (p *pia) tunnel(s TunnelConfig, got piaKeyAnswer) (TunnelConfig, error) {
+	fail := func(what string, class error) (TunnelConfig, error) {
+		return TunnelConfig{}, piaServerError(what, class)
 	}
 	peer, err := decodeKey(got.Key)
 	if err != nil || got.Port == 0 {
@@ -600,7 +657,7 @@ func (p *pia) register(ctx context.Context, s TunnelConfig, token string, limit 
 	if via := parseAddr(got.Via); s.PortVia.IsValid() && via.Is4() && checkHost(via) == nil && !own.delivers(via, addr) {
 		s.PortVia = via
 	}
-	s.PrivateKey, s.PeerKey = key.Bytes(), peer
+	s.PeerKey = peer
 	s.Endpoint = netip.AddrPortFrom(s.Endpoint.Addr(), got.Port)
 	s.Address = netip.PrefixFrom(addr, addr.BitLen()) // alone: a wider one would route the home network into the tunnel
 	var servers []netip.Addr
