@@ -25,21 +25,24 @@ const (
 	// Recommendations are NordVPN's own ranking of working servers. The full
 	// server list also has idle servers (load 0) that never answer.
 	recommendations = 10
+
+	nordTimeout   = 20 * time.Second // per request
+	nordMaxAnswer = 4 << 20          // more than any of its answers
 )
 
 // nordVPN signs in with an access token (Nord Account › NordVPN › Set up
 // NordVPN manually › Access token) and uses NordLynx (WireGuard).
 type nordVPN struct {
-	api    string
-	client *http.Client
+	api string
+	web *http.Client
 
-	mu        sync.Mutex
+	mu        sync.Mutex // for the fields below, never held during a request
 	countries []nordCountry
 	fetched   time.Time
 }
 
-func newNordVPN(client *http.Client) *nordVPN {
-	return &nordVPN{api: nordAPI, client: client}
+func newNordVPN() *nordVPN {
+	return &nordVPN{api: nordAPI, web: directClient(nil, "", netip.AddrPort{})}
 }
 
 // errNoAccountKey: the token is good, but the account has no WireGuard key.
@@ -105,6 +108,8 @@ func (n *nordVPN) get(ctx context.Context, path string, query url.Values, token 
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
+	ctx, cancel := context.WithTimeout(ctx, nordTimeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return err
@@ -112,24 +117,20 @@ func (n *nordVPN) get(ctx context.Context, path string, query url.Values, token 
 	if token != "" {
 		req.SetBasicAuth("token", token)
 	}
-	resp, err := n.client.Do(req)
+	resp, body, err := fetch(n.web, req, nordMaxAnswer, time.Now)
 	if err != nil {
-		return fmt.Errorf("NordVPN: %w", ErrProviderDown)
+		return fmt.Errorf("NordVPN %s: %w", path, err)
 	}
-	defer resp.Body.Close()
 	// Without a token, a 401 or 403 says nothing about the credentials.
 	refused := resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden
 	switch {
 	case resp.StatusCode == http.StatusOK:
 	case refused && token != "":
 		return fmt.Errorf("NordVPN: %w", ErrBadCredentials)
-	case resp.StatusCode == http.StatusTooManyRequests:
-		after := parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
-		return fmt.Errorf("NordVPN %s: %w", path, &rateLimitError{after})
 	default:
 		return fmt.Errorf("NordVPN %s: HTTP %d: %w", path, resp.StatusCode, ErrProviderDown)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+	if json.Unmarshal(body, v) != nil {
 		// Not the decoder's error: it can quote the answer, which holds the key.
 		return fmt.Errorf("NordVPN %s: unreadable answer: %w", path, ErrProviderDown)
 	}
@@ -158,15 +159,18 @@ func (n *nordVPN) Verify(ctx context.Context, c Credentials) error {
 
 func (n *nordVPN) nordCountries(ctx context.Context) ([]nordCountry, error) {
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	if len(n.countries) > 0 && time.Since(n.fetched) < countriesTTL {
-		return n.countries, nil
+	last, fetched := n.countries, n.fetched
+	n.mu.Unlock()
+	if len(last) > 0 && time.Since(fetched) < countriesTTL {
+		return last, nil
 	}
 	var list []nordCountry
 	if err := n.get(ctx, "/servers/countries", nil, "", &list); err != nil {
 		return nil, err
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	n.countries, n.fetched = list, time.Now()
 	return list, nil
 }

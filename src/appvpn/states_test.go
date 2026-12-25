@@ -5,7 +5,6 @@ package appvpn
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,7 +40,7 @@ func TestTheSampleStatesHaveTheShapeOfTheAPI(t *testing.T) {
 			if v.SignedIn {
 				name = findProvider(v.Provider).name
 			} else {
-				choices = providerChoices(newProviders(http.DefaultClient))
+				choices = providerChoices(newProviders())
 			}
 			if v.ProviderName != name || !slices.Equal(v.Providers, choices) {
 				t.Errorf("provider %q, choices %+v, the code says %q and %+v", v.ProviderName, v.Providers, name, choices)

@@ -905,7 +905,7 @@ func TestAListThatFailsAfterASignOutNamesTheProviderThatWasAsked(t *testing.T) {
 
 func TestAProviderThatDoesNotWorkYetIsRefusedLikeAnUnknownOne(t *testing.T) {
 	m, net := fakeManager(t, oneApp().withoutCredentials())
-	m.providers = newProviders(http.DefaultClient)
+	m.providers = newProviders()
 	srv := managerServer(t, m)
 	ids := []string{"unknown", ""}
 	for _, p := range registry {

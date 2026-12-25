@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"log"
 	"net"
-	"net/http"
 	"net/netip"
 	"path/filepath"
 	"strconv"
@@ -121,7 +120,7 @@ func New(opts Options) (*Manager, error) {
 	m := &Manager{
 		opts:      opts,
 		version:   unquote(iniValue(filepath.Join(opts.AppsDir, opts.AppName, "manifest"), "", "version")),
-		providers: newProviders(&http.Client{Timeout: 20 * time.Second}),
+		providers: newProviders(),
 		net:       newKernel(),
 		publicIP:  tunnelIP,
 		leakSlot:  make(chan struct{}, 1),
