@@ -1,5 +1,7 @@
 // Dark or light: as FygoOS (same origin through the gateway), else as the browser.
-export function followTheme() {
+// Not a module: index.html runs it before anything is painted. A module runs
+// later, and a dark window would open with a white flash.
+{
   const media = matchMedia("(prefers-color-scheme: dark)");
   let desktop = null;
   try {

@@ -234,6 +234,9 @@ func TestEveryScriptOfThePageIsServedAsJavaScript(t *testing.T) {
 	}
 	imports := regexp.MustCompile(`(?m)^import\b[^"]*"([^"]+)";$`)
 	found := []string{entry[1]}
+	for _, m := range regexp.MustCompile(`<script src="([^"]+)"></script>`).FindAllStringSubmatch(page, -1) {
+		found = append(found, m[1]) // not a module: theme.js
+	}
 	for i := 0; i < len(found); i++ {
 		code, kind := get(found[i])
 		if !strings.HasPrefix(kind, "text/javascript") {
@@ -254,7 +257,7 @@ func TestEveryScriptOfThePageIsServedAsJavaScript(t *testing.T) {
 	}
 	for _, f := range files {
 		if strings.HasSuffix(f.Name(), ".js") && !slices.Contains(found, f.Name()) {
-			t.Errorf("%s is never imported", f.Name())
+			t.Errorf("%s is neither in the page nor imported", f.Name())
 		}
 	}
 }

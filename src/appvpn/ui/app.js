@@ -4,7 +4,6 @@ import { createStore } from "./core.js";
 import { createDialog } from "./dialog.js";
 import { PAGES, frameHTML, mainHTML, pageID, visit } from "./frame.js";
 import { patch, reach, settle, speak, tick } from "./render.js";
-import { followTheme } from "./theme.js";
 
 const app = document.getElementById("app");
 const store = createStore({ fetch: (...args) => fetch(...args), changed: draw });
@@ -72,6 +71,5 @@ window.addEventListener("hashchange", store.show); // an address typed, or chang
 window.addEventListener("resize", () => reach(app));
 setInterval(() => tick(app), 1000);
 
-followTheme();
 store.show();
 store.start();

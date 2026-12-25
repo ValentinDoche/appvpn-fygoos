@@ -162,6 +162,30 @@ test("a page opens at its top, and changing page is neither a navigation nor a s
   }
 });
 
+test("the theme is known before the first paint, and the modules are asked for at once", () => {
+  const page = readFileSync(new URL("index.html", UI), "utf8"), head = page.slice(0, page.indexOf("</head>"));
+  assert.ok(head.includes('<script src="theme.js"></script>'), "neither a module, nor async, nor defer: these run after the first paint");
+  assert.ok(head.indexOf("theme.js") < head.indexOf("app.css"), "after the style sheet, it would wait for it");
+  const theme = readFileSync(new URL("theme.js", UI), "utf8");
+  assert.doesNotMatch(theme, /^\s*(import|export)\b/m);
+  const run = (parentTheme, browserDark) => {
+    let dark = null;
+    const window = {}, body = { getAttribute: () => parentTheme };
+    const parent = parentTheme === null ? window : { document: { body } };
+    new Function("window", "parent", "document", "matchMedia", "MutationObserver", theme)(window, parent,
+      { documentElement: { classList: { toggle: (name, on) => { assert.equal(name, "dark"); dark = on; } } } },
+      () => ({ matches: browserDark, addEventListener() {} }), class { observe() {} });
+    return dark;
+  };
+  assert.deepEqual([run("dark", false), run("light", true), run(null, true), run(null, false)], [true, false, true, false]);
+
+  const found = new Set(), walk = (file) => {
+    for (const [, name] of readFileSync(new URL(file, UI), "utf8").matchAll(/^import\b[^"]*"\.\/([^"]+)";$/gm)) if (!found.has(name)) { found.add(name); walk(name); }
+  };
+  walk("app.js");
+  assert.deepEqual([...head.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]).sort(), [...found].sort());
+});
+
 test("a list is a stop of the keyboard only while it scrolls", () => {
   const list = (scrollHeight, overflowY, stop) => ({ scrollHeight, clientHeight: 100, overflowY, stop,
     setAttribute(name, v) { assert.deepEqual([name, v], ["tabindex", "0"]); this.stop = true; }, removeAttribute(name) { assert.equal(name, "tabindex"); this.stop = false; } });
