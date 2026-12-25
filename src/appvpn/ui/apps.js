@@ -27,29 +27,32 @@ function address(app, state, ui) {
 }
 
 function toggle(app, ui, described = "") {
-  return `<td class="r"><button type="button" class="switch" role="switch" aria-checked="${app.selected}" aria-label="${esc(app.title)} uses the VPN" ` +
+  return `<td role="cell" class="r"><button type="button" class="switch" role="switch" aria-checked="${app.selected}" aria-label="${esc(app.title)} uses the VPN" ` +
     `data-action="app" data-name="${esc(app.name)}" data-key="app-${esc(app.name)}"${described}${off(ui)}></button></td>`;
 }
 
 function row(app, state, ui) {
   const text = help(app), id = esc("help-" + app.name);
-  return `<tr><th scope="row">${esc(app.title)}</th><td${text ? ` title="${esc(text)}"` : ""}>${appChip(app, ui)}</td>` +
-    `<td class="num">${address(app, state, ui)}</td>${toggle(app, ui, text ? ` aria-describedby="${id}"` : "")}</tr>` +
-    // The tooltip of the chip is for the mouse: this row is for the keyboard.
-    (text ? `<tr class="tip"><td colspan="4" class="muted small" id="${id}">${esc(text)}</td></tr>` : "");
+  return `<tr role="row"><th role="rowheader" scope="row">${esc(app.title)}</th><td role="cell"${text ? ` title="${esc(text)}"` : ""}>${appChip(app, ui)}</td>` +
+    `<td role="cell" class="num">${address(app, state, ui)}</td>${toggle(app, ui, text ? ` aria-describedby="${id}"` : "")}</tr>` +
+    // The tooltip of the chip is for the mouse. In the default window this row is
+    // for the keyboard; at the other sizes it is always there (app.css).
+    (text ? `<tr role="row" class="tip"><td role="cell" colspan="4" class="muted small" id="${id}">${esc(text)}</td></tr>` : "");
 }
 
 // dockerRow has a switch only to turn off an app chosen before it used Docker.
 function dockerRow(app, ui) {
-  return `<tr><th scope="row">${esc(app.title)}</th><td colspan="${app.selected ? 2 : 3}">${appChip(app, ui)}</td>${app.selected ? toggle(app, ui) : ""}</tr>`;
+  return `<tr role="row"><th role="rowheader" scope="row">${esc(app.title)}</th><td role="cell" colspan="${app.selected ? 2 : 3}">${appChip(app, ui)}</td>${app.selected ? toggle(app, ui) : ""}</tr>`;
 }
 
+// The roles are those that the tags have already: the rows are grids on a phone,
+// and a browser may then forget that this is a table.
 function table(state, ui) {
   const docker = state.apps.filter((a) => a.docker);
-  return '<section class="card table" data-scroll="apps" data-key="apps" tabindex="0" aria-label="Apps"><table><thead><tr><th scope="col" class="c-app">App</th>' +
-    '<th scope="col" class="c-status">Status</th><th scope="col" class="c-ip">IP address</th><th scope="col" class="c-use r">Use VPN</th></tr></thead>' +
-    `<tbody data-region="apps">${state.apps.filter((a) => !a.docker).map((a) => row(a, state, ui)).join("")}</tbody>` +
-    (docker.length ? `<tbody data-region="docker"><tr><th scope="rowgroup" colspan="4" class="group">Docker apps</th></tr>${docker.map((a) => dockerRow(a, ui)).join("")}</tbody>` : "") +
+  return '<section class="card table" data-scroll="apps" data-key="apps" tabindex="0" aria-label="Apps"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col" class="c-app">App</th>' +
+    '<th role="columnheader" scope="col" class="c-status">Status</th><th role="columnheader" scope="col" class="c-ip">IP address</th><th role="columnheader" scope="col" class="c-use r">Use VPN</th></tr></thead>' +
+    `<tbody role="rowgroup" data-region="apps">${state.apps.filter((a) => !a.docker).map((a) => row(a, state, ui)).join("")}</tbody>` +
+    (docker.length ? `<tbody role="rowgroup" data-region="docker"><tr role="row"><th role="rowheader" scope="rowgroup" colspan="4" class="group">Docker apps</th></tr>${docker.map((a) => dockerRow(a, ui)).join("")}</tbody>` : "") +
     "</table></section>" +
     '<p class="muted small">The kill switch and IPv6 options are in <a class="link" href="#settings" data-key="options">Settings</a>.</p>';
 }

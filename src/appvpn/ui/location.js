@@ -64,9 +64,14 @@ export async function countryNames(ctx) {
   } catch { /* asked again when a page opens */ }
 }
 
-// reveal scrolls the lists to what is chosen.
+// reveal scrolls the lists to what is chosen. Never scrollIntoView: it also
+// scrolls the page, whose top would be hidden on a phone.
 function reveal() {
-  for (const el of document.querySelectorAll(".item:has(:checked), .option:has(:checked)")) el.scrollIntoView({ block: "nearest" });
+  for (const el of document.querySelectorAll(".item:has(:checked), .option:has(:checked)")) {
+    const list = el.parentElement, row = el.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (row.top < box.top) list.scrollTop -= box.top - row.top;
+    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
+  }
 }
 
 // ---------- HTML ----------

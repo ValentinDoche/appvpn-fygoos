@@ -274,9 +274,11 @@ test("a private key that gets no answer: the sentence of the server, and Update 
 
 test("in a narrow window the header fits and the button of the banner goes under its sentence", () => {
   const css = readFileSync(new URL("../../src/appvpn/ui/app.css", import.meta.url), "utf8");
-  const narrow = [...css.matchAll(/@media \(max-width: 519px\) \{(.*?)\n\}/gs)].map((m) => m[1]).join("");
-  assert.match(narrow, /^  \.top \{ gap: var\(--g-s\); padding: 0 24px; \}$/m);
-  assert.match(narrow, /^  \.banner \{ flex-wrap: wrap; \}$/m);
+  const block = (query) => css.match(new RegExp("@media \\(" + query + "\\) \\{(.*?)\\n\\}", "s"))[1];
+  assert.match(block("max-width: 1099.98px"), /^  \.banner, \.notice \{ flex-wrap: wrap; \}$/m);
+  assert.match(block("max-width: 820.98px"), /^  \.top, \.top\.brand \{ height: auto; min-height: 52px; flex-wrap: wrap; /m);
+  assert.match(block("max-width: 559.98px"), /^  \.top > \.provider, .* \{ order: 1; flex: 1 1 100%; \}$/m);
+  assert.match(block("max-width: 559.98px"), /^  \.banner > \.btn, \.notice > \.btn \{ flex: 1 1 100%; \}$/m);
 });
 
 test("the list of apps can be scrolled with the keyboard", () => {

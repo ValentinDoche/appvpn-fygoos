@@ -290,5 +290,5 @@ test("a state of the port that this window does not know draws the card without 
 
 test("in one column the cards of Overview keep the height of their content", () => {
   const css = readFileSync(new URL("../../src/appvpn/ui/app.css", import.meta.url), "utf8");
-  assert.match(css.slice(css.indexOf("@media (max-width: 900px)")), /^ {2}\.content\.fit > \.grid2 \{ flex: none; min-height: 0; \}$/m);
+  assert.match(css.match(/@media \(max-width: 1099\.98px\) \{(.*?)\n\}/s)[1], /^ {2}\.content\.fit > \.grid2, \.content\.fit > \.cols \{ flex: none; min-height: 0; \}$/m);
 });

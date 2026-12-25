@@ -30,6 +30,7 @@ function draw() {
   patch(app, frame);
   const main = document.getElementById("main");
   patch(main, html);
+  if (opens) main.scrollTop = 0; // patch keeps the scroll, which is the one of the page before
   speak(app);
   if (dialog.isOpen()) {
     tick(app);

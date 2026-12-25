@@ -12,7 +12,7 @@ const text = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 const view = (state, ui = newUI()) => apps.render(state, ui);
 const words = (html) => text(html.match(/<p class="say">.*?<\/p>/)?.[0] || "").replaceAll("&#39;", "'").trim();
 const button = (html) => html.match(/<section class="banner.*?<\/section>/)?.[0].match(/class="btn[^>]*>([^<]*)/)?.[1];
-const rowOf = (html, title) => html.match(new RegExp(`<tr><th scope="row">${title}</th>.*?</tr>`))[0];
+const rowOf = (html, title) => html.match(new RegExp(`<tr role="row"><th role="rowheader" scope="row">${title}</th>.*?</tr>`))[0];
 
 const app = (title, change) => ({ name: title.toLowerCase(), title, running: true, docker: false, selected: true, protection: "protected", ...change });
 // down has the VPN off, with one chosen app that runs.
@@ -126,7 +126,7 @@ test("without any app the page says how to get one", () => {
 
 test("apps to choose again and missing apps keep their place, with help for everyone", () => {
   const state = readState("recovered"), html = view(state);
-  const shown = [...html.matchAll(/<tr><th scope="row">([^<]*)/g)].map((m) => m[1]);
+  const shown = [...html.matchAll(/<tr role="row"><th role="rowheader" scope="row">([^<]*)/g)].map((m) => m[1]);
   assert.deepEqual(shown, [...state.apps.filter((a) => !a.docker), ...state.apps.filter((a) => a.docker)].map((a) => a.title));
   for (const [title, name, word, help] of [["Jellyfin", "jellyfin", "Choose again", "Your choice for this app was lost. Turn its switch on to use the VPN. To stop using it, turn the switch on, then off."],
     ["gone", "gone", "Not found", "App VPN can't find this app now. Its protection stays in place. Turn its switch off if you uninstalled it."]]) {
