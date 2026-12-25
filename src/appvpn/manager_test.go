@@ -25,7 +25,8 @@ func TestWithoutItsSettingsAppVPNOnlyAcceptsASignIn(t *testing.T) {
 	}
 	cfg := m.cfg
 	cfg.Provider, cfg.Token = ProviderNordVPN, "secret"
-	if err := m.saveLocked(cfg); err != nil || m.lost {
+	locked(m, func() { err = m.saveLocked(cfg) })
+	if err != nil || m.lost {
 		t.Errorf("sign-in: lost %v, err %v", m.lost, err)
 	}
 }

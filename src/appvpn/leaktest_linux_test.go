@@ -49,7 +49,7 @@ func TestAPublicDNSSharedWithHomeIsALeakUnlessItComesFromAFile(t *testing.T) {
 		cfg := oneApp()
 		cfg.Provider = c.provider
 		m := connectedManager(t, cfg)
-		m.status.DNS = c.dns
+		locked(m, func() { m.status.DNS = c.dns })
 		probes := goodProbes()
 		probes.app = func(context.Context, App, bool) (ProbeResult, error) {
 			return ProbeResult{IP: testVPN, DNS: true, Resolver: testHomeResolver}, nil
@@ -138,7 +138,7 @@ func TestOnlyATestMadeWhileConnectedIsRemembered(t *testing.T) {
 func TestATestWithTheVPNDownAndTheKillSwitchOnSaysBlocked(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
 	last := &LastLeak{App: "Mine", Verdict: verdictNoLeak}
-	m.leaks.last = last
+	locked(m, func() { m.leaks.last = last })
 	probes := goodProbes()
 	probes.expected = func(context.Context, netip.Addr) netip.Addr {
 		t.Error("the tunnel was asked while down")
@@ -239,7 +239,7 @@ func TestNothingIsAskedAndNoLeakReportedWithoutTunnelNorKillSwitch(t *testing.T)
 		cfg := oneApp()
 		cfg.KillSwitch = false
 		m := connectedManager(t, cfg)
-		m.status.State = state
+		locked(m, func() { m.status.State = state })
 		probes := goodProbes()
 		probes.home = func(context.Context, bool) ProbeResult {
 			t.Errorf("%s: the home connection was asked", state)
@@ -261,7 +261,7 @@ func TestALeakTestFollowsEachConnectionAndEachRepair(t *testing.T) {
 	if m.leaks.result == nil {
 		t.Error("no test after the connection")
 	}
-	m.leaks.result = nil
+	locked(m, func() { m.leaks.result = nil })
 	net.change(func() { net.state.up = false })
 	m.tick(time.Now(), false)
 	m.wg.Wait()
@@ -302,7 +302,7 @@ func TestAtMostOneLeakTestWaitsForTheRunningOne(t *testing.T) {
 func TestATestCutByTheClosedWindowKeepsTheLastResult(t *testing.T) {
 	m := connectedManager(t, oneApp())
 	last := &LeakResult{App: "Mine", NoLeak: true}
-	m.leaks.result = last
+	locked(m, func() { m.leaks.result = last })
 	for _, killed := range []bool{false, true} {
 		ctx, cancel := context.WithCancel(context.Background())
 		probes := goodProbes()

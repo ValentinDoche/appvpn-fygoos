@@ -186,7 +186,7 @@ func TestTheBootBlockFollowsEveryChangeOfTheSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.net = net
-	m.providers = nil
+	locked(m, func() { m.providers = nil })
 	m.Start(context.Background())
 	m.Stop()
 	expectBlockFile(t, "start with the kill switch off and an old file", stale)
@@ -216,9 +216,9 @@ func TestABootBlockThatCannotBeSavedIsTriedAgainAndDoesNotUndoTheChange(t *testi
 func TestTheBootBlockFollowsAnAppWhoseNewUserCannotBeSavedInTheSettings(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
 	m.opts.BootBlock = blockFile(t, 21009) // the user before
-	m.cfg.AppUIDs = map[string]int{"mine": 21001, "removed": 21009}
+	locked(m, func() { m.cfg.AppUIDs = map[string]int{"mine": 21001, "removed": 21009} })
 	m.opts.StateDir = filepath.Join(t.TempDir(), "missing")
-	m.resolveAppsLocked()
+	locked(m, func() { m.resolveAppsLocked() })
 	expectBlockFile(t, "settings that can't be saved", m.opts.BootBlock, 21001)
 }
 
@@ -325,7 +325,7 @@ func TestACleanupRemovesTheBootBlockToo(t *testing.T) {
 func TestOurJumpsAreRaisedAgainUntilItWorks(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
 	net.fail = errors.New("locked")
-	m.raiseJumpsLocked()
+	locked(m, func() { m.raiseJumpsLocked() })
 	net.fail = nil
 	net.take()
 	m.tick(time.Now(), false)

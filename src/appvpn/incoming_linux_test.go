@@ -237,7 +237,7 @@ func portForwardingLab(t *testing.T, change func(*Config)) (lab, *Manager, *fake
 	}
 	m, _ := fakeManager(t, cfg)
 	m.net = newKernel()
-	m.providers[ProviderPIA] = p
+	locked(m, func() { m.providers[ProviderPIA] = p })
 	// What must never happen, counted: the port or its secrets by the home link.
 	l.sh("iptables -w 5 -t mangle -N LAB; iptables -w 5 -t mangle -I POSTROUTING -o home0 -j LAB; " +
 		"for p in tcp udp; do for o in --sport --dport; do for n in 19999 47047 47048; do iptables -w 5 -t mangle -A LAB -p $p $o $n; done; done; done")

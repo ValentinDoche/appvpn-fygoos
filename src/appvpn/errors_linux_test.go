@@ -57,7 +57,7 @@ func TestTheSentencesOfTheListOfCountriesAreThoseOfTheDesign(t *testing.T) {
 	m := connectedManager(t, nord)
 	countries := func(err error, _ Config) string { return m.countriesMessage(err) }
 	checkSentences(t, "countries, connected", "{provider}", []designSentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not send the list. Your current connection is not affected."}}, countries)
-	m.status.State = StateError
+	locked(m, func() { m.status.State = StateError })
 	checkSentences(t, "countries, down", "{provider}", []designSentence{{ErrProviderDown, nord, "provider_down", "NordVPN did not send the list. Check the internet connection of your NAS, or try again later."}}, countries)
 }
 
@@ -140,8 +140,8 @@ func managerServer(t *testing.T, m *Manager) *httptest.Server {
 
 func TestTheAnswerToARefusedActionHasACodeAndADelay(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
-	m.providers[ProviderNordVPN] = refusingProvider{&rateLimitError{90 * time.Second}}
-	m.providers[ProviderWireGuard] = wireGuardFile{}
+	locked(m, func() { m.providers[ProviderNordVPN] = refusingProvider{&rateLimitError{90 * time.Second}} })
+	locked(m, func() { m.providers[ProviderWireGuard] = wireGuardFile{} })
 	srv := managerServer(t, m)
 	big, err := json.Marshal(map[string]string{"provider": "wireguard", "conf": strings.Repeat("a", maxConf+1)})
 	if err != nil {
@@ -215,7 +215,7 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 		tc := canaryTunnel()
 		tc.Server = "one"
 		net.change(func() { net.servers = []TunnelConfig{tc} })
-		m.providers[provider] = m.providers[ProviderNordVPN]
+		locked(m, func() { m.providers[provider] = m.providers[ProviderNordVPN] })
 		srv := managerServer(t, m)
 		check := func(what, body string) {
 			t.Helper()
@@ -272,12 +272,12 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 		net.change(func() { net.fail = nil })
 
 		// Refused: by the provider, for its content, for its shape.
-		m.providers[provider] = refusingProvider{ErrBadCredentials}
+		locked(m, func() { m.providers[provider] = refusingProvider{ErrBadCredentials} })
 		act("signin", signIn, http.StatusBadRequest)
-		m.providers[ProviderWireGuard] = wireGuardFile{}
+		locked(m, func() { m.providers[ProviderWireGuard] = wireGuardFile{} })
 		act("signin", `{"provider":"wireguard","conf":`+quote(conf+"[Peer]\nPublicKey="+canaryKey('k'))+`}`, http.StatusBadRequest)
 		act("signin", `{"provider":"wireguard","conf":`+quote(strings.Replace(conf, canaryHost+":51820", canaryPrivate, 1))+`}`, http.StatusBadRequest)
-		m.providers[ProviderOpenVPN] = openVPNFile{}
+		locked(m, func() { m.providers[ProviderOpenVPN] = openVPNFile{} })
 		act("signin", `{"provider":"openvpn","file":`+quote(ovpn+canaryPassword)+`}`, http.StatusBadRequest)
 		act("signin", `{"provider":"openvpn","file":`+quote(ovpn)+`,"password":`+quote(canaryPassword)+`}`, http.StatusBadRequest)
 		act("signin", `{"provider":"wireguard","conf":[`+quote(conf)+`,`+quote(token)+`]}`, http.StatusBadRequest)
@@ -300,7 +300,7 @@ func TestNoAnswerOfTheAPIHoldsACredential(t *testing.T) {
 func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
 	for _, id := range append(slices.Concat(fileProviders, openVPNProviders), ProviderSurfshark) {
-		m.providers[id] = m.providers[ProviderNordVPN]
+		locked(m, func() { m.providers[id] = m.providers[ProviderNordVPN] })
 	}
 	for _, c := range []struct{ provider, want string }{{ProviderWireGuard, "fr.conf"}, {ProviderNordVPN, ""}, {ProviderProton, "fr.conf"},
 		{ProviderSurfshark, ""}, {ProviderIPVanish, "fr.conf"}} {
@@ -316,7 +316,7 @@ func TestTheNameOfTheFileGoesWithItsProvider(t *testing.T) {
 
 func TestTheNameOfTheFileIsCleanedAtSignIn(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
-	m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN]
+	locked(m, func() { m.providers[ProviderWireGuard] = m.providers[ProviderNordVPN] })
 	if err := m.SignIn(context.Background(), ProviderWireGuard, Credentials{Conf: "c", ConfName: "C:\\Users\\me\\fr\u202e.conf"}); err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func sameFileUnderAnotherName(t *testing.T, provider string) {
 	cfg.Provider, cfg.Credentials = provider, Credentials{Conf: "same", ConfName: "old.conf"}
 	for conf, kept := range map[string]bool{"same": true, "other": false} {
 		m, net := fakeManager(t, cfg)
-		m.providers[provider] = m.providers[ProviderNordVPN]
+		locked(m, func() { m.providers[provider] = m.providers[ProviderNordVPN] })
 		m.connect()
 		m.wg.Wait()
 		locked(m, func() { m.leaks.last = &LastLeak{} })
@@ -354,7 +354,7 @@ func sameFileUnderAnotherName(t *testing.T, provider string) {
 
 func TestARefusedSignInWithAPasswordSpeaksOfThePassword(t *testing.T) {
 	m, _ := fakeManager(t, oneApp()) // still signed in to NordVPN
-	m.providers[ProviderPIA] = refusingProvider{errLoginRefused}
+	locked(m, func() { m.providers[ProviderPIA] = refusingProvider{errLoginRefused} })
 	srv := managerServer(t, m)
 	code, body := post(t, srv, "signin", `{"provider":"pia","username":"p1","password":"x"}`)
 	if want := `{"error":"Private Internet Access did not accept this username or password. Check both, then try again.","code":"bad_credentials"}`; code != http.StatusBadRequest || strings.TrimSpace(body) != want {
@@ -376,7 +376,7 @@ func TestAPrivateKeyIsCheckedCleanedAndSavedAndCanBeUpdatedWhileSignedIn(t *test
 	defer log.SetOutput(os.Stderr)
 	m, _ := fakeManager(t, oneApp())
 	f, s := newFakeSurfshark(t)
-	m.providers[ProviderSurfshark] = s
+	locked(m, func() { m.providers[ProviderSurfshark] = s })
 	srv := managerServer(t, m)
 	signIn := func(key, want string) {
 		t.Helper()
@@ -428,7 +428,7 @@ func TestAKeyLostByAnOlderVersionIsAskedAgainWithoutAnyRequest(t *testing.T) {
 	cfg.Provider, cfg.Token = ProviderSurfshark, ""
 	m, _ := fakeManager(t, cfg)
 	f, s := newFakeSurfshark(t)
-	m.providers[ProviderSurfshark] = s
+	locked(m, func() { m.providers[ProviderSurfshark] = s })
 	m.connect()
 	m.wg.Wait()
 	v := m.View()
@@ -445,7 +445,7 @@ func TestTheServerOfAFileIsNotInWhatIsKnownOfTheLastTunnel(t *testing.T) {
 		cfg := oneApp()
 		cfg.Provider = p.id
 		m, _ := fakeManager(t, cfg)
-		m.providers[p.id] = m.providers[ProviderNordVPN]
+		locked(m, func() { m.providers[p.id] = m.providers[ProviderNordVPN] })
 		m.connect()
 		m.wg.Wait()
 		if last := m.View().Last; last == nil || (last.Server == "") != (p.sign == signFile || p.sign == signFileLogin) {
@@ -458,7 +458,7 @@ func TestTheTokenOfPIAIsForgottenWithItsCredentials(t *testing.T) {
 	signedIn := func() (*Manager, *pia) {
 		_, p := newFakePIA(t)
 		m, _ := fakeManager(t, oneApp())
-		m.providers[ProviderPIA] = p
+		locked(m, func() { m.providers[ProviderPIA] = p })
 		if err := m.SignIn(context.Background(), ProviderPIA, piaUser); err != nil {
 			t.Fatal(err)
 		}
@@ -493,7 +493,7 @@ func TestThePasswordIsKeptAsItWasTypedAndCanBeUpdatedWhileSignedIn(t *testing.T)
 	cfg.Username, cfg.Password = "p1", "old"
 	m, net := fakeManager(t, cfg)
 	var asked Credentials
-	m.providers[ProviderPIA] = keepingProvider{fakeProvider{net}, &asked}
+	locked(m, func() { m.providers[ProviderPIA] = keepingProvider{fakeProvider{net}, &asked} })
 	if err := m.SignIn(context.Background(), ProviderPIA, Credentials{Username: " p1\n", Password: "  new ", Token: "x", Conf: "x"}); err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +512,7 @@ func TestTheCredentialsArriveTrimmedAtTheProvider(t *testing.T) {
 	for provider, given := range map[string]Credentials{ProviderNordVPN: {Token: "\tabc \n"}, ProviderSurfshark: {Key: "\tabc \n"}} {
 		m, net := fakeManager(t, oneApp().withoutCredentials())
 		var asked Credentials
-		m.providers[provider] = keepingProvider{fakeProvider{net}, &asked}
+		locked(m, func() { m.providers[provider] = keepingProvider{fakeProvider{net}, &asked} })
 		if err := m.SignIn(context.Background(), provider, given); err != nil {
 			t.Fatal(err)
 		}
@@ -538,7 +538,7 @@ func TestAReconnectionToACityTriesEachOfItsAddresses(t *testing.T) {
 			}
 			return list, nil
 		}
-		m.providers[ProviderSurfshark] = s
+		locked(m, func() { m.providers[ProviderSurfshark] = s })
 		at := func() string { return m.tunnel.Endpoint.Addr().String() }
 		round(m)
 		first := at()
@@ -552,7 +552,7 @@ func TestAReconnectionToACityTriesEachOfItsAddresses(t *testing.T) {
 
 		// Silent: three at each attempt, until all have been tried.
 		net.change(func() { net.silent = map[string]bool{paris: true} })
-		m.failed = nil
+		locked(m, func() { m.failed = nil })
 		for want := 3; want <= 7; want += 3 {
 			round(m)
 			if len(m.failed) != want {
@@ -611,7 +611,7 @@ func TestARefusedSignInNamesTheProviderThatWasAsked(t *testing.T) {
 	other.Provider = ProviderWireGuard
 	for name, cfg := range map[string]Config{"signed out": signedOut, "signed in with a file": other} {
 		m, _ := fakeManager(t, cfg)
-		m.providers[ProviderNordVPN] = refusingProvider{ErrBadCredentials}
+		locked(m, func() { m.providers[ProviderNordVPN] = refusingProvider{ErrBadCredentials} })
 		code, body := post(t, managerServer(t, m), "signin", `{"provider":"nordvpn","token":"x"}`)
 		if want := `{"error":"NordVPN did not accept this token. Check it or create a new one.","code":"bad_credentials"}`; code != http.StatusBadRequest || strings.TrimSpace(body) != want {
 			t.Errorf("%s: %d %s", name, code, body)
@@ -631,7 +631,7 @@ func (p leavingProvider) Countries(context.Context) ([]Country, error) {
 
 func TestAListThatFailsAfterASignOutNamesTheProviderThatWasAsked(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
-	m.providers[ProviderNordVPN] = leavingProvider{leave: m.SignOut}
+	locked(m, func() { m.providers[ProviderNordVPN] = leavingProvider{leave: m.SignOut} })
 	resp := request(t, http.MethodGet, managerServer(t, m).URL+"/api/countries", "true")
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -645,7 +645,7 @@ func TestAListThatFailsAfterASignOutNamesTheProviderThatWasAsked(t *testing.T) {
 
 func TestAProviderThatDoesNotWorkYetIsRefusedLikeAnUnknownOne(t *testing.T) {
 	m, net := fakeManager(t, oneApp().withoutCredentials())
-	m.providers = newProviders()
+	locked(m, func() { m.providers = newProviders() })
 	srv := managerServer(t, m)
 	ids := []string{"unknown", ""}
 	for _, p := range registry {
@@ -704,7 +704,7 @@ func TestASignInWithAnotherProviderForgetsTheLocation(t *testing.T) {
 	cfg := oneApp()
 	cfg.Country, cfg.City = "FR", "Paris"
 	m, _ := fakeManager(t, cfg)
-	m.providers["surfshark"] = m.providers[ProviderNordVPN]
+	locked(m, func() { m.providers["surfshark"] = m.providers[ProviderNordVPN] })
 	for _, c := range []struct{ provider, country string }{{ProviderNordVPN, "FR"}, {"surfshark", ""}} {
 		if err := m.SignIn(context.Background(), c.provider, Credentials{Token: "new"}); err != nil {
 			t.Fatal(err)

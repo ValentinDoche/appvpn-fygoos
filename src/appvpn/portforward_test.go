@@ -479,7 +479,7 @@ func TestThePortSettingsAreCheckedByTheAPI(t *testing.T) {
 		t.Error("still on")
 	}
 
-	l.providers[ProviderNordVPN] = fakeProvider{l.net}
+	locked(l.Manager, func() { l.providers[ProviderNordVPN] = fakeProvider{l.net} })
 	act("options", `{"portForward":true}`, bad, `"code":"bad_request"`)
 	act("qbittorrent", `{"on":true}`, bad, `"code":"bad_request"`)
 	if l.View().PortForward != nil {

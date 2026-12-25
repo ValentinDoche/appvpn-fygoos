@@ -667,7 +667,7 @@ func lostDuringAReconnection(t *testing.T, port uint16, lose string) {
 	m.wg.Wait()
 	expectState(t, "connect", m, StateConnected)
 	release := make(chan struct{})
-	m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+	locked(m, func() { m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release} })
 	network := func() string {
 		return stripCounters(l.sh("ip -4 rule; ip -6 rule; ip -4 route show table all; ip -6 route show table all; ip -o link; iptables-save | grep -v '^#'; ip6tables-save | grep -v '^#'"))
 	}

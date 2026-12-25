@@ -182,7 +182,7 @@ func openVPNManager(t *testing.T, cfg Config) *Manager {
 	t.Helper()
 	m, _ := fakeManager(t, cfg)
 	m.net = newKernel()
-	m.providers[ProviderOpenVPN] = openVPNFile{}
+	locked(m, func() { m.providers[ProviderOpenVPN] = openVPNFile{} })
 	return m
 }
 

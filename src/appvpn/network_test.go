@@ -208,7 +208,7 @@ func TestSigningInAgainAfterASignOutBlocksTheAppsFirst(t *testing.T) {
 
 func TestAReconnectionDoesNotApplyRulesAlreadyInPlace(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
-	m.applyRulesLocked()
+	locked(m, func() { m.applyRulesLocked() })
 	net.take()
 	m.connect()
 	m.wg.Wait()
@@ -363,11 +363,11 @@ func TestTheRulesKeepTheDNSOfTheTunnelInPlaceDuringAReconnection(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
 	m.connect()
 	m.wg.Wait()
-	m.status = Status{State: StateConnecting} // the old tunnel is still there
+	locked(m, func() { m.status = Status{State: StateConnecting} }) // the old tunnel is still there
 	net.take()
 	m.tick(time.Now(), true)
 	expectCalls(t, "30 s check", net.take(), inPlace)
-	m.tunnelDownLocked()
+	locked(m, func() { m.tunnelDownLocked() })
 	net.take()
 	m.tick(time.Now(), true)
 	expectCalls(t, "30 s check without a tunnel", net.take(), blocked)
@@ -615,7 +615,7 @@ func TestAClosedWindowEndsTheWaitButNotTheAttempt(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			m, net := connected(t, oneApp())
 			release := make(chan struct{})
-			m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+			locked(m, func() { m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release} })
 			ctx, closeWindow := context.WithCancel(context.Background())
 			answered := make(chan struct{})
 			go func() {
@@ -677,7 +677,7 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 						cfg.KillSwitch = killSwitch
 						m, net := connected(t, cfg)
 						release := make(chan struct{})
-						m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+						locked(m, func() { m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release} })
 						answer := make(chan error, 1)
 						go func() { answer <- m.Reconnect(context.Background()) }()
 						synctest.Wait()

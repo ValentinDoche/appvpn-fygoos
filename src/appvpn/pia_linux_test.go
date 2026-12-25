@@ -56,7 +56,7 @@ func TestNetnsPIAConnectsWithAKeyOfItsOwnAndRegistersAnotherOneWhenTheTunnelIsLo
 	cfg.Username, cfg.Password = piaUser.Username, piaUser.Password
 	m, _ := fakeManager(t, cfg)
 	m.net = newKernel()
-	m.providers[ProviderPIA] = p
+	locked(m, func() { m.providers[ProviderPIA] = p })
 	expect := func(when, web string) {
 		t.Helper()
 		l.expect(when, appUID, "tcp4", "1.1.1.1:80", web)
@@ -153,7 +153,7 @@ func TestNetnsPIATakesNoAddressNorDNSOfTheHomeNetwork(t *testing.T) {
 	cfg.Username, cfg.Password = piaUser.Username, piaUser.Password
 	m, _ := fakeManager(t, cfg)
 	m.net = newKernel()
-	m.providers[ProviderPIA] = p
+	locked(m, func() { m.providers[ProviderPIA] = p })
 	m.connect()
 	m.wg.Wait()
 	expectState(t, "an address of the home network", m, StateError)
