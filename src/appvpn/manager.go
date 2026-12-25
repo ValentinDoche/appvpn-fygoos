@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
-	"strconv"
 	"sync"
 )
 
@@ -222,10 +221,6 @@ func (m *Manager) selectedApps(cfg Config) []App {
 		}
 	}
 	return res
-}
-
-func missingApp(name string, uid int) App {
-	return App{Name: name, Title: name, User: strconv.Itoa(uid), UID: uid, Missing: true}
 }
 
 // applyRulesLocked sets the routing and firewall rules for the selected apps,

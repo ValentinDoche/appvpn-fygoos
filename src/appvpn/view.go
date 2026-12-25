@@ -1,6 +1,10 @@
 package appvpn
 
-import "time"
+import (
+	"slices"
+	"sort"
+	"time"
+)
 
 // AppView is an app in the UI.
 type AppView struct {
@@ -77,6 +81,50 @@ type View struct {
 	RulesFailed bool `json:"rulesFailed"`
 	// PortForward, only while signed in with a provider that can forward a port.
 	PortForward *PortView `json:"portForward,omitempty"`
+}
+
+// appViews are the installed apps, and those that are selected but cannot be
+// read. Protected apps first, Docker apps (not supported) last.
+func appViews(cfg Config, installed []App, facts protectionFacts) []AppView {
+	views := []AppView{}
+	listed := map[string]bool{}
+	for _, a := range installed {
+		listed[a.Name] = true
+		views = append(views, AppView{App: a, Selected: cfg.hasApp(a.Name),
+			Recovered: slices.Contains(cfg.RecoveredUIDs, a.UID)})
+	}
+	// A selected app that cannot be read is still blocked: show it, so that it
+	// can be turned off (it may have been uninstalled).
+	for _, name := range cfg.Apps {
+		if !listed[name] {
+			views = append(views, AppView{App: missingApp(name, cfg.AppUIDs[name]), Selected: true})
+		}
+	}
+	for i := range views {
+		views[i].Protection = facts.app(views[i])
+	}
+	rank := func(a AppView) int {
+		switch {
+		case a.Selected, a.Recovered:
+			return 0
+		case a.Docker:
+			return 2
+		}
+		return 1
+	}
+	sort.SliceStable(views, func(i, j int) bool { return rank(views[i]) < rank(views[j]) })
+	return views
+}
+
+// titleOfUser is the title of the chosen app with this user, "" when there is
+// none.
+func titleOfUser(views []AppView, uid int) string {
+	for _, a := range views {
+		if a.UID == uid && (a.Selected || a.Recovered) {
+			return a.Title
+		}
+	}
+	return ""
 }
 
 // Connection states shown in the UI.

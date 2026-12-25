@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -82,4 +83,8 @@ func unquote(s string) string {
 		return s[1 : len(s)-1]
 	}
 	return s
+}
+
+func missingApp(name string, uid int) App {
+	return App{Name: name, Title: name, User: strconv.Itoa(uid), UID: uid, Missing: true}
 }
