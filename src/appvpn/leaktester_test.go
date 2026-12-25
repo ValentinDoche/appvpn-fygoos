@@ -157,9 +157,11 @@ func TestOneTestRunsAndOneWaitsAtMost(t *testing.T) {
 			l.locked(func() { l.retestLocked(t.Context(), wg.Go) })
 			synctest.Wait()
 		}
-		if !l.running() || !l.waiting {
-			t.Errorf("running %v, waiting %v", l.running(), l.waiting)
-		}
+		l.locked(func() {
+			if !l.running() || !l.waiting {
+				t.Errorf("running %v, waiting %v", l.running(), l.waiting)
+			}
+		})
 		wg.Wait()
 		if runs != 2 || l.running() || l.waiting || l.result == nil {
 			t.Errorf("%d tests, running %v, waiting %v, result %+v", runs, l.running(), l.waiting, l.result)
