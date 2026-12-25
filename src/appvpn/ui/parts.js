@@ -1,4 +1,5 @@
-// Pieces shared by the pages. Everything here is pure: values in, HTML out.
+// Pieces shared by the pages. Everything here is pure: values in, HTML out. The
+// banner is in banner.js, what depends on the provider in providers.js.
 //
 // A page is an object:
 //
@@ -32,6 +33,7 @@
 // Every text and attribute from outside goes through esc.
 
 import { mark } from "./logos.js";
+import { FILES, signKind } from "./providers.js";
 
 const ICONS = {
   shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM9 12l2 2 4-4",
@@ -70,8 +72,6 @@ export function icon(name, size) {
     `<path d="${ICONS[name]}"></path></svg>`;
 }
 
-// ---------- Providers ----------
-
 // logo is the mark of a provider, beside its name. One without a mark, such as
 // a provider of a newer version, has the first letters of its name.
 export function logo(id, name, size) {
@@ -81,120 +81,6 @@ export function logo(id, name, size) {
     const letters = String(name ?? "").trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
     return `<span class="mono" aria-hidden="true">${esc(letters)}</span>`;
   }
-}
-
-// providerName is the name to show. Without one, the id: the server does the same
-// for a provider it does not know.
-export function providerName(state) { return state.providerName || state.provider || ""; }
-
-const own = (table, id, other = "") => Object.hasOwn(table, id) ? table[id] : other;
-
-// The help of each provider, by its id: where to find what it gives, only as its
-// own site says it. "" for a provider without one.
-const TOKEN_HELP = { nordvpn: "Where to find it: Nord Account › NordVPN › Set up NordVPN manually › Access token." };
-const KEY_HELP = {
-  surfshark: "Where to create it: your Surfshark account › VPN › Manual setup › Desktop or mobile › WireGuard › I don't have a key pair. " +
-    "Surfshark shows it only once. Paste the private key, not the public one."
-};
-const USERNAME_HELP = {
-  pia: "It looks like p1234567, not your email address. Where to find it: the welcome email from Private Internet Access.",
-  expressvpn: "Not the ones of your ExpressVPN account. They are on the same page as the file.",
-  cyberghost: "Enter the username and password that CyberGhost gives for this file.",
-  openvpn: "Only if your VPN provider gave you a username and password for this file."
-};
-export function usernameHelp(id) { return own(USERNAME_HELP, id); }
-
-// A file of any provider has a help.
-const FILE_HELP = {
-  protonvpn: "Where to create it: account.protonvpn.com › Downloads › WireGuard configuration. It stays on your NAS.",
-  ipvanish: "IPVanish gives you this file. It stays on your NAS.",
-  expressvpn: "Where to find it: the setup page of ExpressVPN › Advanced setup › Manual configuration. Each file is for one location. It stays on your NAS.",
-  cyberghost: "CyberGhost gives you this file. If the download is a ZIP file, extract it first, then add all its files together. They stay on your NAS.",
-  openvpn: "Your VPN provider gives you this file. If other files came with it, add them all together. They stay on your NAS."
-};
-export function fileHelp(id) { return own(FILE_HELP, id, "Your VPN provider gives you this file. It stays on your NAS."); }
-
-// FILES are the kinds of sign-in with a file. word: what it is called. large:
-// when it has more than max bytes, as in Go. body: how it is sent. others: how
-// many files may come with it, the certificates and keys that it names.
-export const FILES = {
-  file: { word: "WireGuard file", type: ".conf", accept: ".conf,text/plain", others: 0, empty: "Choose a WireGuard file.",
-    max: 32 << 10, large: "This file is too large for a WireGuard file. Choose another one.", body: (conf, confName) => ({ conf, confName }) },
-  file_login: { word: "OpenVPN file", type: ".ovpn", accept: ".ovpn,.crt,.cer,.pem,.key", others: 4, empty: "Choose an OpenVPN file.",
-    max: 64 << 10, large: "This file is too large for an OpenVPN file. Choose another one.", body: (file, fileName, extra) => ({ file, fileName, ...extra.length && { extra } }) }
-};
-
-// SECRETS are the kinds of sign-in with one secret field, by the name of the
-// field in the request, which is the kind itself.
-export const SECRETS = {
-  token: { label: "Access token", again: "New access token", empty: "Paste your access token.", help: (id) => own(TOKEN_HELP, id) },
-  key: { label: "Private key", again: "New private key", empty: "Paste your private key.", help: (id) => own(KEY_HELP, id) }
-};
-
-// readSecret is what to send, or what is missing.
-export function readSecret(kind, typed) {
-  const value = typed.trim();
-  return value ? { body: { [kind]: value } } : { error: SECRETS[kind].empty };
-}
-
-// FILE_ERRORS are the codes about the file itself: only another file helps.
-export const FILE_ERRORS = ["invalid_file", "file_too_large", "file_no_endpoint", "file_many_peers"];
-
-// badSecret: the error is about what the user signed in with, or typed.
-export function badSecret(code) { return code === "bad_credentials" || code === "invalid_key"; }
-
-// The words that depend on what the user signed in with (account.sign). A file
-// alone has its own, see isFile.
-const SIGN_WORDS = {
-  token: {
-    saved: ({ tokenEnd }) => tokenEnd ? "Token ending in " + tokenEnd : "Token saved",
-    update: "Update token", deleted: "Your token is deleted from the NAS",
-    kept: "Your current token is still in use.", checking: "Checking the new token"
-  },
-  key: {
-    // Never "accepted" nor "revoked": the provider is not asked about a key.
-    saved: () => "Signed in with a private key",
-    update: "Update key", deleted: "Your private key is deleted from the NAS",
-    kept: "Your current key is still in use.", checking: "Checking the new key"
-  },
-  login: {
-    // 0.5.0 drops both when it saves the settings: none after going back to it.
-    saved: ({ username }) => username ? "Signed in as " + username : "Username and password missing",
-    update: "Update password", deleted: "Your username and password are deleted from the NAS",
-    kept: "Your current password is still in use.", checking: "Checking your username and password"
-  },
-  file_login: {
-    // Never "Signed in as": nothing is asked to the provider when it is saved.
-    // A file of the "OpenVPN file" choice may need none.
-    saved: ({ username }, brand) => username ? "Username: " + username : brand ? "Username and password missing" : "",
-    update: "Update password", deleted: "Your file, username and password are deleted from the NAS",
-    kept: "Your current password is still in use.", checking: "Checking your username and password"
-  }
-};
-
-// signKind is guessed for a state of 0.5.0, which has no account.sign.
-export function signKind(state) { return state.account?.sign || (state.provider === "wireguard" ? "file" : "token"); }
-
-// isFile: a WireGuard or an OpenVPN file, whatever the provider. isBrand: the
-// file of a provider that has a name, not of the choices of a file.
-export function isFile(state) { return Object.hasOwn(FILES, signKind(state)); }
-export function isBrand(state) { return isFile(state) && !isPlainFile(state.provider); }
-export function isPlainFile(id) { return id === "wireguard" || id === "openvpn"; }
-
-// hasLogin: signed in with a username and a password, with a file or not.
-export function hasLogin(state) { return ["login", "file_login"].includes(signKind(state)); }
-
-// fileWord is "WireGuard file" or "OpenVPN file", for a state that isFile.
-export function fileWord(state) { return FILES[signKind(state)].word; }
-
-// protocol is a name to show. A server before OpenVPN does not send it.
-export function protocol(state) { return state.status.protocol || "WireGuard"; }
-
-// signWords is undefined for a file alone, and for a kind that this window has
-// no form for: nothing can be updated then.
-export function signWords(state) {
-  const kind = signKind(state);
-  return Object.hasOwn(SIGN_WORDS, kind) ? SIGN_WORDS[kind] : undefined;
 }
 
 // ---------- Fields of a token, a key or a login ----------
@@ -236,24 +122,7 @@ export function readLogin(typedName, password) {
   return { body: { username, password } };
 }
 
-// ---------- Status ----------
-
-// The protection word comes from the server, never from here (design/COPY.md, 2).
-const STATUS = {
-  protected: { tone: "ok", icon: "shield", title: "Protected" },
-  blocked: { tone: "warn", icon: "lock", title: "Apps blocked" },
-  exposed: { tone: "bad", icon: "warning", title: "Apps exposed" },
-  none: { tone: "", icon: "apps", title: "No app uses the VPN" },
-  unknown: { tone: "", icon: "question", title: "Status unknown" },
-  loading: { tone: "", icon: "spinner", title: "Loading" }
-};
-STATUS.connecting = STATUS.blocked; // sent only with the kill switch on
-
-// status is what the dot, the banner and the chips say: { tone, icon, title }.
-export function status(state, ui) {
-  if (!state) return STATUS.loading;
-  return !ui.stale && Object.hasOwn(STATUS, state.protection) ? STATUS[state.protection] : STATUS.unknown;
-}
+// ---------- Chips ----------
 
 // tone: "" (neutral), ok, warn, bad or now.
 export function chip(tone, iconName, word) {
@@ -275,133 +144,17 @@ export function appChip(app, ui) {
   return !ui.stale && Object.hasOwn(APP_CHIPS, app.protection) ? chip(...APP_CHIPS[app.protection]) : chip("", "question", "Unknown");
 }
 
-// banner. status: from status(). text is escaped. next: a countdown(), not read
-// by screen readers. action: HTML of one button (.primary, except on red).
-// spinning: a connection is in progress. slim: one line.
-export function banner({ status: s, text = "", next = "", action = "", spinning = false, slim = false }) {
-  const tone = s.tone === "bad" ? "alarm" : s.tone;
-  return `<section class="banner${tone ? " " + tone : ""}${slim ? " slim" : ""}"><span class="sign">${icon(spinning ? "spinner" : s.icon, slim ? 16 : 22)}</span>` +
-    `<p class="say"><span data-live="polite"><b>${esc(s.title)}</b>${text ? ` <span>${esc(text)}</span>` : ""}</span>${next ? ` <span class="next">${next}</span>` : ""}</p>${action}</section>`;
-}
-
-// ---------- Banner of the VPN, on Overview and Apps (design/COPY.md, 3.3) ----------
+// ---------- Notices, headers, controls ----------
 
 // off is for the controls that send a change.
 export function off(ui) { return ui.busy || ui.stale ? " disabled" : ""; }
 
-function bannerButton(action, label, ui, tone = " primary") {
-  return `<button type="button" class="btn${tone}" data-action="${action}" data-key="${action}"${off(ui)}>${label}</button>`;
-}
-
-// The key is not the one of the same link in a card.
-function bannerLink(page, label) { return `<a class="btn primary" href="#${page}" data-key="banner-${page}">${label}</a>`; }
-
-// bannerClicks are the actions of these buttons, for the "on.click" of a page.
-export const bannerClicks = {
-  reconnect(el, ctx) { ctx.change("reconnect"); },
-  killon(el, ctx) { ctx.change("options", { killSwitch: true }); }
-};
-
-// chosenPlace is "France, Paris" before the VPN is connected. The state has only
-// the code of the chosen country: "" when its name is not known.
-export function chosenPlace(state, ui) {
-  if (state.status.country) return place(state.status);
-  const country = (ui.location.countries || []).find((c) => c.code === state.country);
-  return country ? place({ country: country.name, city: state.city }) : "";
-}
-
-// about ends a sentence with the chosen apps that run, those to choose again
-// included: one or many of them, or none.
-function about(state, one, many, none) {
-  const n = state.apps.filter((a) => a.running && (a.selected || a.recovered)).length;
-  return n ? count(n, "app") + " " + (n === 1 ? one : many) : none;
-}
-const NO_ACCESS = "Your chosen apps will have no internet access if they start now.";
-const AT_HOME = "Your chosen apps will use your home connection if they start now.";
-
-function leakFound({ status: { state }, leak, ipv6Blocked }) {
-  const found = "The leak test found that ";
-  if (leak && !leak.error) {
-    if (leak.homeIP) return `${found}${leak.app} shows your home IP address.`;
-    if (leak.dnsLeak) return `${found}the DNS requests of ${leak.app} use your home connection.`;
-    if (leak.ipv6 && ipv6Blocked) return `${found}${leak.app} can use IPv6 outside the VPN.`;
-  }
-  return "The last leak test found a leak. " + (state === "connected" ? "Run the test again." : "You can test again when the VPN is back.");
-}
-
-// whyDown is the sentence and what the user can do. usual: the VPN is down
-// without more to say.
-function whyDown(state, ui) {
-  const { code, error } = state.status, where = chosenPlace(state, ui);
-  const words = signWords(state), update = words ? bannerLink("settings", words.update) : "";
-  if (badSecret(code)) return { text: error, action: update };
-  // A server does not answer a key that its provider no longer knows.
-  if (code === "no_handshake" && signKind(state) === "key") return { text: error, action: update };
-  if (code === "no_server" && state.country) {
-    return { text: where ? `No server is available in ${where}. Choose another location.` : error, action: bannerLink("location", "Change location") };
-  }
-  if (FILE_ERRORS.includes(code)) {
-    return { text: error, action: bannerLink("settings", "Replace file") };
-  }
-  return { text: error || "", usual: !error || code === "no_handshake" && !isFile(state), action: bannerButton("reconnect", "Reconnect", ui) };
-}
-
-// say is the sentence and the button, for the word of the server.
-function say(state, ui, slim) {
-  const st = state.status, on = st.state === "connected", connecting = st.state === "connecting";
-  if (state.rulesFailed) {
-    return { text: "The protection could not be applied, your apps may be exposed. App VPN keeps trying. If it lasts, restart App VPN from the App Center." };
-  }
-  if (state.protection === "unknown") {
-    return { text: "App VPN can't protect your chosen apps now. Check that they are still installed.", action: slim ? "" : bannerLink("apps", "Choose apps") };
-  }
-  const why = on || connecting ? null : whyDown(state, ui);
-  if (state.protection === "none") {
-    return why && why.text ? why : { text: "Choose the apps that should use it.", action: bannerLink("apps", "Choose apps") };
-  }
-  if (state.protection === "exposed") {
-    if (on || state.killSwitch) return { text: leakFound(state) }; // only a leak exposes them then
-    // The kill switch comes first: it protects now, then the banner has the other button.
-    const action = bannerButton("killon", "Turn on the kill switch", ui, "");
-    if (connecting) {
-      return { text: "The VPN is connecting and the kill switch is off. " + about(state, "may use your home connection.", "may use your home connection.", AT_HOME), action };
-    }
-    return { text: (why.usual ? "The VPN is down and the kill switch is off." : why.text) + " " +
-      about(state, "uses your home connection.", "use your home connection.", AT_HOME), action };
-  }
-  if (on) {
-    const where = isFile(state) || !place(st) ? "." : ` in ${place(st)}.`;
-    return { text: about(state, "uses the VPN" + where, "use the VPN" + where, "None of your chosen apps is running.") };
-  }
-  const cut = (end) => about(state, "has no internet access " + end, "have no internet access " + end, NO_ACCESS);
-  if (connecting) {
-    const where = chosenPlace(state, ui);
-    const doing = st.reconnecting ? "Reconnecting." : isFile(state) ? `Connecting with your ${fileWord(state)}.` : where ? `Connecting to ${where}.` : "Connecting.";
-    return { text: doing + " " + cut("until the VPN is connected.") };
-  }
-  return why.usual ? { text: "The VPN is down. " + cut("until it is back."), action: why.action } : why;
-}
-
-// stale is said beside retryButton when App VPN does not answer. updated: HTML.
-export const stale = {
-  text: "App VPN is not responding.",
-  updated: (ui) => `The information below is from ${time("age", ui.updatedAt)}.`
-};
-// retryButton: app.js handles it, on every page.
-export const retryButton = '<button type="button" class="btn primary" data-action="retry" data-key="retry">Try again</button>';
-
-// vpnBanner is the status and what to do about it. slim: for Apps.
-export function vpnBanner(state, ui, { slim = false } = {}) {
-  const s = status(state, ui), { retryAt } = state.status;
-  if (ui.stale) return banner({ status: s, slim, text: stale.text, next: stale.updated(ui), action: retryButton });
-  return banner({ status: s, slim, ...say(state, ui, slim), spinning: state.status.state === "connecting" && s.tone === "warn", next: retryAt ? countdown(retryAt) : "" });
-}
-
-// ---------- Notices, headers, controls ----------
-
 // NO_APP is said when the list of apps is empty.
 export const NO_APP = { title: "No app can use the VPN yet",
   text: "Apps with full access to the NAS can't use it. Install another app from the App Center and it will appear here." };
+
+// retryButton: app.js handles it, on every page.
+export const retryButton = '<button type="button" class="btn primary" data-action="retry" data-key="retry">Try again</button>';
 
 // fileButton chooses a new file: see fileChosen in dialog.js.
 export function fileButton(state, ui) {
@@ -479,7 +232,7 @@ export function until(seconds) { return seconds <= 0 ? "Trying again…" : "Next
 
 // Times that go on by themselves: "3 h 12 min", "12 min ago", "Next try in
 // 30 s.". The text is filled in the window; t is what the API sends, or ms.
-const time = (name, t) => `<span class="num" data-${name}="${esc(t)}" data-quiet></span>`;
+export const time = (name, t) => `<span class="num" data-${name}="${esc(t)}" data-quiet></span>`;
 export function since(t) { return time("since", t); }
 export function agoTime(t) { return time("ago", t); }
 export function countdown(t) { return time("until", t); }

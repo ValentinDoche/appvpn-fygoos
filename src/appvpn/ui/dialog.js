@@ -21,7 +21,8 @@
 //   replaceFile(ctx, files)  asks, reads the files and sends them
 //   fileChosen               the same, for the "change" of a fileButton
 
-import { FILES, FILE_ERRORS, count, esc, fileWord, icon, isBrand, isFile, notice, providerName, signKind, signWords } from "./parts.js";
+import { count, esc, icon, notice } from "./parts.js";
+import { FILES, FILE_ERRORS, fileWord, isBrand, isFile, providerName, signKind, signWords } from "./providers.js";
 import { focusLater, patch, settle } from "./render.js";
 
 // ---------- The dialogs (design/COPY.md, 3.9) ----------

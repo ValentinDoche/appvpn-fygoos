@@ -1,7 +1,8 @@
 // Location: country and city. Choosing changes nothing until Connect.
 import { fileChosen } from "./dialog.js";
 import { noPorts } from "./port.js";
-import { NONE, changeError, count, esc, fileButton, fileWord, header, icon, isBrand, isFile, logo, off, place, providerName, signKind } from "./parts.js";
+import { NONE, changeError, count, esc, fileButton, header, icon, logo, off, place } from "./parts.js";
+import { fileWord, isBrand, isFile, providerName, signKind } from "./providers.js";
 
 const ANY = { country: "", city: "" }; // the provider chooses: a real choice, not a missing one
 const isOn = (state) => state.status.state === "connected";

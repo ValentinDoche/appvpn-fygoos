@@ -4,9 +4,8 @@
 // What is typed is only in its field, and the content of the file is read for
 // the request alone: neither is ever in ui nor in the HTML.
 import { readFiles, sortFiles, wrongFiles } from "./dialog.js";
-import {
-  FILES, FILE_ERRORS, SECRETS, badSecret, brand, count, esc, fieldError, fileHelp, icon, isPlainFile, loginInputs, logo, notice, readLogin, readSecret, retryButton, secretInput, usernameHelp
-} from "./parts.js";
+import { brand, count, esc, fieldError, icon, loginInputs, logo, notice, readLogin, retryButton, secretInput } from "./parts.js";
+import { FILES, FILE_ERRORS, SECRETS, badSecret, fileHelp, isPlainFile, readSecret, usernameHelp } from "./providers.js";
 import { focusLater } from "./render.js";
 
 // FORMS is step 2, by what the provider asks for (sign). The providers are in
