@@ -81,10 +81,10 @@ func (m *Manager) tick(now time.Time, check bool) bool {
 	if m.raiseJumps {
 		m.raiseJumpsLocked()
 	}
-	m.checkPortLocked(now)
-	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids) || m.openPortLocked() != m.open) {
+	m.ports.checkLocked(now)
+	if failed := m.rulesErr != nil; failed || signedIn && (check || !slices.Equal(m.cfg.uidList(), m.uids) || m.ports.openLocked() != m.open) {
 		if err := m.applyRulesLocked(); err == nil && failed && signedIn {
-			m.leak = nil // of a test made meanwhile
+			m.leaks.dropLocked() // of a test made meanwhile
 			m.retestLocked()
 		}
 	}
@@ -118,7 +118,7 @@ func (m *Manager) watchKeptTunnelLocked() {
 	}
 	log.Printf("tunnel: %s or its routes were lost during a reconnection", tunnelIf)
 	m.status.State = StateConnecting
-	m.leak = nil // no verdict without its tunnel
+	m.leaks.dropLocked() // no verdict without its tunnel
 }
 
 // routesLost reads the routes: false when they cannot be read.
@@ -170,7 +170,7 @@ func (m *Manager) checkTunnelLocked(now time.Time, routes bool) error {
 		// not connected until then.
 		if m.status.State != StateConnected && (routes || !m.routesLost()) {
 			m.status.State = StateConnected
-			m.leak = nil // of a test made meanwhile
+			m.leaks.dropLocked() // of a test made meanwhile
 			log.Printf("tunnel: %s answers again", t.Server)
 			m.retestLocked() // the result of a test cut by the repair was dropped
 		}
@@ -195,7 +195,7 @@ func (m *Manager) repairLocked(now time.Time, reason string) error {
 	err := m.net.repairTunnel(t.TunnelConfig)
 	m.netMu.Unlock()
 	m.status.State = StateConnecting
-	m.leak = nil
+	m.leaks.dropLocked()
 	if err != nil {
 		log.Printf("tunnel: %s, the repair failed: %v: reconnecting", reason, err)
 		return errTunnelLost

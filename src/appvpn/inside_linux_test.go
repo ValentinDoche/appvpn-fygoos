@@ -40,7 +40,7 @@ var serverTunnels = map[string]func(l lab, routes ...string) (link string, cfg C
 func tunnelManager(t *testing.T, cfg Config) *Manager {
 	t.Helper()
 	m := openVPNManager(t, cfg)
-	m.providers[ProviderWireGuard] = wireGuardFile{resolver: net.DefaultResolver}
+	locked(m, func() { m.providers[ProviderWireGuard] = wireGuardFile{resolver: net.DefaultResolver} })
 	return m
 }
 

@@ -55,7 +55,7 @@ func (m *Manager) connectLocked() <-chan error {
 		asked = make(chan error, 1)
 	} else {
 		m.status = Status{State: StateConnecting, Attempt: m.attempts}
-		m.leak = nil
+		m.leaks.dropLocked()
 	}
 	gen, cfg, failed := m.gen, m.cfg, slices.Clone(m.failed)
 	m.wg.Go(func() {
@@ -215,7 +215,7 @@ func (m *Manager) install(ctx context.Context, tc TunnelConfig, again bool, gen 
 		m.attempts++
 	}
 	m.status = Status{State: StateConnecting, Attempt: m.attempts, Server: tc.Server, Country: tc.Country, City: tc.City}
-	m.leak, m.leaking = nil, false
+	m.leaks.tunnelGoneLocked()
 	old := m.tunnel
 	old.endPort()
 	m.tunnel = &liveTunnel{TunnelConfig: tc}
@@ -283,7 +283,7 @@ func (m *Manager) route(ctx context.Context, st tunnelState, gen int) error {
 	m.applyRulesLocked()
 	m.status = Status{State: StateConnected, Server: t.Server, Country: t.Country, City: t.City,
 		DNS: t.DNS.String(), Since: now, Handshake: st.handshake}
-	m.leak = nil                                    // of a test made while connecting
+	m.leaks.dropLocked()                            // of a test made while connecting
 	m.cancelAttempt = nil                           // done
 	m.attempts, m.connectErr, m.failed = 0, "", nil // the backoff: once it has lasted
 	m.last = &LastTunnel{Server: t.Server, Country: t.Country, City: t.City}
@@ -319,9 +319,9 @@ func (m *Manager) retryLaterLocked(now time.Time, err error) {
 	if !errors.Is(err, ErrUnknownProvider) {
 		m.status.RetryAt = now.Add(m.backoff.next(err))
 	}
-	m.leak = nil // no verdict without its tunnel
+	m.leaks.dropLocked() // no verdict without its tunnel
 	if m.tunnel != nil {
-		m.leaking = false // it was about this one
+		m.leaks.tunnelGoneLocked() // a proven leak was about this one
 	}
 	m.tunnelDownLocked()
 	m.applyRulesLocked()
@@ -334,7 +334,7 @@ func (m *Manager) tunnelLostLocked(now time.Time, err error) bool {
 	if now.Sub(m.tunnel.since) >= stableAfter {
 		m.backoff.reset()
 		m.tunnel.lost = true
-		m.leak = nil
+		m.leaks.dropLocked()
 		return true
 	}
 	m.retryLaterLocked(now, err)

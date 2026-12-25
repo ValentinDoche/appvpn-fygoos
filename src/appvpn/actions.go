@@ -48,10 +48,11 @@ func (m *Manager) useCredentials(provider string, c Credentials) error {
 	}
 	if m.tunnel != nil && other {
 		m.tunnel.lost = true // it belongs to the old account
-		m.endPortLocked()
+		m.ports.endLocked()
 	}
 	if other {
-		m.last, m.lastLeak = nil, nil
+		m.last = nil
+		m.leaks.accountGoneLocked()
 	}
 	m.startOverLocked()
 	m.failed = nil
@@ -86,12 +87,13 @@ func (m *Manager) SignOut() error {
 		return err
 	}
 	m.endAttemptLocked()
-	m.endPortLocked() // before the token is forgotten: its request could bring it back
+	m.ports.endLocked() // before the token is forgotten: its request could bring it back
 	m.forgetSessionsLocked()
 	m.startOverLocked()
 	m.failed = nil
-	m.status, m.leak = Status{State: StateDisconnected}, nil
-	m.last, m.lastLeak, m.leaking = nil, nil, false
+	m.status, m.last = Status{State: StateDisconnected}, nil
+	m.leaks.tunnelGoneLocked()
+	m.leaks.accountGoneLocked()
 	err := m.applyRulesLocked()
 	m.tunnelDownLocked()
 	if err != nil {
@@ -212,7 +214,7 @@ func (m *Manager) changeOptions(killSwitch, blockIPv6, portForward *bool) error 
 		return err
 	}
 	if !cfg.PortForward {
-		m.endPortLocked()
+		m.ports.endLocked()
 	}
 	if killSwitch == nil && blockIPv6 == nil {
 		// The port alone: the tests of the apps stay valid. On, it is asked at the
@@ -234,32 +236,13 @@ func (m *Manager) rulesChangedLocked() error {
 	if !m.cfg.signedIn() {
 		return nil
 	}
-	m.leak = nil
+	m.leaks.dropLocked()
 	err := m.applyRulesLocked()
 	m.retestLocked()
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrRulesFailed, err)
 	}
 	return nil
-}
-
-// retestLocked runs the leak test again in the background, once the running one
-// is over; with mu held. One that waits already will see the latest state.
-func (m *Manager) retestLocked() {
-	if m.ctx == nil || m.retesting {
-		return // no context: not started (tests)
-	}
-	m.retesting = true
-	m.wg.Go(func() {
-		ready := m.takeLeakSlot(m.ctx)
-		m.mu.Lock()
-		m.retesting = false
-		m.mu.Unlock()
-		if ready {
-			defer m.freeLeakSlot()
-			m.runLeakTest(m.ctx, m.probes)
-		}
-	})
 }
 
 // Countries lists the current provider's locations (none for a file).

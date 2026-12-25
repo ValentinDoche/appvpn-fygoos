@@ -117,7 +117,7 @@ func TestTheFileOrTheLoginOfAnOpenVPNFileCanBeReplacedAlone(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
 	var asked Credentials
 	for _, id := range openVPNProviders {
-		m.providers[id] = keepingProvider{fakeProvider{net}, &asked}
+		locked(m, func() { m.providers[id] = keepingProvider{fakeProvider{net}, &asked} })
 	}
 	srv := managerServer(t, m)
 	for _, c := range []struct {
@@ -144,7 +144,7 @@ func TestTheFileOrTheLoginOfAnOpenVPNFileCanBeReplacedAlone(t *testing.T) {
 
 func TestAnOpenVPNSignInAnswersWithTheCodesOfTheWindow(t *testing.T) {
 	m, _ := fakeManager(t, oneApp())
-	m.providers[ProviderOpenVPN] = openVPNFile{}
+	locked(m, func() { m.providers[ProviderOpenVPN] = openVPNFile{} })
 	srv := managerServer(t, m)
 	quoted := strings.NewReplacer("\n", `\n`, `"`, `\"`)
 	text, files := besideIt(t)

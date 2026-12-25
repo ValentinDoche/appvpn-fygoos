@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
-	"sync"
 	"syscall"
 	"time"
 )
@@ -83,121 +82,21 @@ func probeAs(ctx context.Context, app App, askResolver bool) (ProbeResult, error
 // LeakTest compares what a selected app shows with the NAS's own IP and
 // resolver.
 func (m *Manager) LeakTest(ctx context.Context) {
-	m.leakTest(ctx, m.probes)
+	m.leaks.test(ctx, m.leaks.probes)
 }
 
-func (m *Manager) leakTest(ctx context.Context, probes leakProbes) {
-	if m.takeLeakSlot(ctx) {
-		defer m.freeLeakSlot()
-		m.runLeakTest(ctx, probes)
-	}
-}
-
-// takeLeakSlot waits for the running test, if any. False: ctx ended first.
-func (m *Manager) takeLeakSlot(ctx context.Context) bool {
-	select {
-	case m.leakSlot <- struct{}{}:
-		return true
-	case <-ctx.Done():
-		return false
+// leakSettingLocked is what a leak test needs to know; with mu held.
+func (m *Manager) leakSettingLocked() leakSetting {
+	return leakSetting{
+		leakConditions: leakConditions{gen: m.gen, connected: m.status.State == StateConnected,
+			killSwitch: m.cfg.KillSwitch, ipv6Blocked: m.cfg.ipv6Blocked()},
+		cfg: m.cfg, status: m.status, rulesFailed: m.rulesErr != nil,
 	}
 }
 
-func (m *Manager) freeLeakSlot() { <-m.leakSlot }
-
-// runLeakTest is one test, with the slot taken.
-func (m *Manager) runLeakTest(ctx context.Context, probes leakProbes) {
-	caller := ctx
-	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
-	defer cancel()
-	m.mu.Lock()
-	cfg, status, cond := m.cfg, m.status, m.leakConditionsLocked()
-	m.mu.Unlock()
-
-	res := LeakResult{At: time.Now()}
-	var app *App
-	for _, a := range probes.apps(cfg) {
-		if a.Missing {
-			continue // its user cannot be checked now
-		}
-		if app == nil || (a.Running && !app.Running) {
-			app = &a
-		}
-	}
-	if app == nil {
-		res.Error = "No app to test"
-		m.setLeak(cond, res)
-		return
-	}
-	res.App = app.Title
-	if !cond.connected && !cond.killSwitch {
-		// The apps use the home connection until the tunnel is routed: not a
-		// leak, and nothing to ask as the app. Another test follows.
-		res.Error = "You can test when the VPN is connected."
-		m.setLeak(cond, res)
-		return
-	}
-
-	// Not without the tunnel nor the kill switch, whatever runs above: the app's question would
-	// itself go out through the home connection.
-	askResolver := cond.connected || cond.killSwitch
-	seen := leakAnswers{leakConditions: cond, vpnIP: parseAddr(status.PublicIP)}
-	var wg sync.WaitGroup
-	if dns := parseAddr(status.DNS); cond.connected && dns.IsValid() {
-		seen.sharedDNS = cfg.asksFile() && isPublic(dns)
-		wg.Go(func() { seen.expected = probes.expected(ctx, dns) })
-	}
-	home := probes.home(ctx, askResolver) // root: the NAS's normal route
-	wg.Wait()
-	seen.homeIP, seen.homeResolver = parseAddr(home.IP), parseAddr(home.Resolver)
-	if !m.leakStillValid(cond) {
-		return // the tunnel may be gone: do not ask as the app
-	}
-	p, err := probes.app(ctx, *app, askResolver)
-	if caller.Err() != nil {
-		return // the window was closed, or App VPN stops: this says nothing
-	}
-	if err != nil {
-		res.Error = "The test could not run"
-		m.setLeak(cond, res)
-		return
-	}
-	res.IP, res.Country, res.DNS, res.IPv6 = p.IP, p.Country, p.DNS, p.IPv6
-	res.judge(seen, parseAddr(p.Resolver))
-	m.setLeak(cond, res)
-}
-
-func (m *Manager) leakConditionsLocked() leakConditions {
-	return leakConditions{gen: m.gen, connected: m.status.State == StateConnected,
-		killSwitch: m.cfg.KillSwitch, ipv6Blocked: m.cfg.ipv6Blocked()}
-}
-
-func (m *Manager) leakStillValid(c leakConditions) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return c == m.leakConditionsLocked()
-}
-
-// setLeak keeps the result, unless the connection or the options changed since
-// the test started, or it passed while the rules failed: another test follows.
-func (m *Manager) setLeak(c leakConditions, r LeakResult) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if c != m.leakConditionsLocked() || r.NoLeak && m.rulesErr != nil {
-		return
-	}
-	m.leak = &r
-	if r.Error != "" {
-		return
-	}
-	verdict := r.verdict()
-	if c.connected { // otherwise it says nothing about a VPN
-		m.lastLeak = &LastLeak{At: r.At, App: r.App, Verdict: verdict}
-	}
-	switch verdict {
-	case verdictLeak:
-		m.leaking = true
-	case verdictNoLeak, verdictBlocked:
-		m.leaking = false
+// retestLocked runs the leak test again in the background; with mu held.
+func (m *Manager) retestLocked() {
+	if m.ctx != nil { // nil: not started (tests)
+		m.leaks.retestLocked(m.ctx, m.wg.Go)
 	}
 }

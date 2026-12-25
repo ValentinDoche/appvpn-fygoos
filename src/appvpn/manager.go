@@ -10,10 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/netip"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 )
 
 // Options configure a Manager.
@@ -33,19 +33,15 @@ type Manager struct {
 	providers map[string]Provider
 	net       network
 	publicIP  func(context.Context) string // of the tunnel, "" when unknown
-	probes    leakProbes
-	listeners func() ([]listener, error)  // on the NAS
-	networks  func() (ownNetworks, error) // of the NAS
-	portDial  *net.Dialer                 // to ask for a port
-	leakSlot  chan struct{}               // held by the running leak test: one at a time
-	retesting bool                        // a leak test waits for the slot: no need for another
 
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 	netMu  sync.Mutex // one tunnel change at a time
 
-	mu       sync.Mutex
+	shown atomic.Pointer[shownState] // for View, which never takes mu
+
+	mu       stateLock // the one lock of all that follows
 	cfg      Config
 	lost     bool // the saved config is unreadable: the rules in place are not ours to remove
 	status   Status
@@ -57,15 +53,13 @@ type Manager struct {
 	boot     bootState
 	// raiseJumps: our jumps may be below the rules of other programs.
 	raiseJumps bool
-	leak       *LeakResult
-	lastLeak   *LastLeak   // the last verdict, kept once leak is cleared
-	leaking    bool        // a leak was proven, and no test passed nor was the tunnel replaced since
+	leaks      leakTester  // it uses mu
 	last       *LastTunnel // of this account
 	speed      speedMeter
-	open       openPort // in the rules in place
-	qbt        *qbtSync // nil: nothing to give to qBittorrent
-	checkErr   error    // the last check of the tunnel failed
-	gen        int      // connection attempt, to drop stale results
+	open       openPort   // in the rules in place
+	ports      portKeeper // it uses mu
+	checkErr   error      // the last check of the tunnel failed
+	gen        int        // connection attempt, to drop stale results
 	// cancelAttempt ends the attempt that is running, nil when there is none.
 	// Until then the tunnel is in its hands.
 	cancelAttempt context.CancelFunc
@@ -86,13 +80,11 @@ func New(opts Options) (*Manager, error) {
 		providers: newProviders(),
 		net:       newKernel(),
 		publicIP:  tunnelIP,
-		leakSlot:  make(chan struct{}, 1),
-		listeners: readListeners,
-		networks:  readOwnNetworks,
-		portDial:  portDialer(),
 		status:    Status{State: StateDisconnected},
 	}
-	m.probes = leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver}
+	m.mu.publish = m.publishLocked
+	m.ports = portKeeper{mu: &m.mu, host: m, listeners: readListeners, networks: readOwnNetworks, dial: portDialer()}
+	m.leaks = newLeakTester(&m.mu, m.leakSettingLocked, leakProbes{apps: m.selectedApps, home: probe, app: probeAs, expected: tunnelResolver})
 	removeStaleTemps(opts.StateDir, configFile)
 	none := hasNoConfig(opts.StateDir)
 	cfg, err := loadConfig(opts.StateDir)
@@ -102,6 +94,8 @@ func New(opts Options) (*Manager, error) {
 			err = checkGone(opts.BootBlock)
 		}
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.cfg = cfg
 	if err != nil {
 		m.lost = true
@@ -242,7 +236,7 @@ func (m *Manager) applyRulesLocked() error {
 	} else if m.cfg.signedIn() {
 		m.uids = m.cfg.uidList()
 		fr := m.cfg.rules(m.tunnelDNSLocked())
-		m.open = m.openPortLocked()
+		m.open = m.ports.openLocked()
 		fr.open = m.open
 		err = m.net.apply(fr)
 	} else {
@@ -256,7 +250,7 @@ func (m *Manager) applyRulesLocked() error {
 		log.Print("network rules: in place after a failure")
 	}
 	if err != nil && m.rulesErr == nil {
-		m.leak = nil // it was about the rules in place then
+		m.leaks.dropLocked() // it was about the rules in place then
 	}
 	m.applied, m.rulesErr = err == nil && m.cfg.signedIn(), err
 	return err

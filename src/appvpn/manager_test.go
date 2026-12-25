@@ -25,7 +25,8 @@ func TestWithoutItsSettingsAppVPNOnlyAcceptsASignIn(t *testing.T) {
 	}
 	cfg := m.cfg
 	cfg.Provider, cfg.Token = ProviderNordVPN, "secret"
-	if err := m.saveLocked(cfg); err != nil || m.lost {
+	locked(m, func() { err = m.saveLocked(cfg) })
+	if err != nil || m.lost {
 		t.Errorf("sign-in: lost %v, err %v", m.lost, err)
 	}
 }
@@ -43,12 +44,14 @@ func TestAnUpdatedAppKeepsItsUIDAndStaysInTheList(t *testing.T) {
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	m.cfg = m.cfg.withApp("mine", true)
-	m.resolveAppsLocked()
+	locked(m, func() {
+		m.cfg = m.cfg.withApp("mine", true)
+		m.resolveAppsLocked()
+	})
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	m.resolveAppsLocked()
+	locked(m, func() { m.resolveAppsLocked() })
 	list := m.selectedApps(m.cfg)
 	if len(list) != 1 || list[0].UID != os.Getuid() || !list[0].Missing || len(m.missing) != 1 {
 		t.Errorf("selected %+v, missing %v", list, m.missing)

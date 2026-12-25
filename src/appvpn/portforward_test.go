@@ -107,13 +107,13 @@ func newPortLab(t *testing.T, change func(*Config)) *portLab {
 	m, network := fakeManager(t, cfg)
 	l := &portLab{t: t, Manager: m, net: network, provider: &forwardingProvider{fakeProvider: fakeProvider{network}}}
 	network.servers = []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1"), PortVia: netip.MustParseAddr("10.2.0.1")}}
-	m.providers = map[string]Provider{ProviderNordVPN: l.provider}
-	m.listeners = func() ([]listener, error) {
+	locked(m, func() { m.providers = map[string]Provider{ProviderNordVPN: l.provider} })
+	m.ports.listeners = func() ([]listener, error) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		return l.sockets, nil
 	}
-	m.networks = func() (ownNetworks, error) { return piaHome, nil }
+	m.ports.networks = func() (ownNetworks, error) { return piaHome, nil }
 	return l
 }
 
@@ -337,14 +337,14 @@ func TestTheSwitchClosesThePortAtOnceAndForgetsIt(t *testing.T) {
 		l.samples(sampleEvery)
 		l.expect("given", portActive, portOpen)
 		l.mu.Lock()
-		leak := l.leak
+		leak := l.leaks.result
 		l.mu.Unlock()
 		if err := l.SetPortForward(false); err != nil {
 			t.Fatal(err)
 		}
 		l.expect("off again", portOff, inPlace)
-		if l.leak != leak || l.cfg.claim() != (portClaim{}) {
-			t.Errorf("leak test %v, claim %v", l.leak, l.cfg.claim())
+		if l.leaks.result != leak || l.cfg.claim() != (portClaim{}) {
+			t.Errorf("leak test %v, claim %v", l.leaks.result, l.cfg.claim())
 		}
 		if err := l.SetPortForward(true); err != nil {
 			t.Fatal(err)
@@ -398,7 +398,7 @@ func TestAPortUsedByTheNASOrByTheWebInterfaceIsNotTaken(t *testing.T) {
 func TestThePortStaysClosedWhenTheSocketsCannotBeRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := newPortLab(t, func(c *Config) { c.setClaim(canaryClaim) })
-		l.listeners = func() ([]listener, error) { return listenersOf(t, theApp), errors.New("unreadable") }
+		l.ports.listeners = func() ([]listener, error) { return listenersOf(t, theApp), errors.New("unreadable") }
 		l.connected()
 		l.samples(10 * time.Second)
 		l.expect("unreadable", portActive, blocked, "ask provider", "tunnel up one", "route", inPlace, inPlace)
@@ -441,7 +441,7 @@ func TestQBittorrentGetsThePortWhenItIsActiveAndKeepsItAfter(t *testing.T) {
 	f.answer = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }
 	f.mu.Unlock()
 	sample("it wants a password", qbtRetry+time.Second, qbtLoginNeeded, qbtRead)
-	l.networks = func() (ownNetworks, error) { return nil, nil }
+	l.ports.networks = func() (ownNetworks, error) { return nil, nil }
 	sample("loopback is always ours", qbtRetry+time.Second, qbtLoginNeeded, qbtRead)
 
 	if err := l.SetQBittorrent(false, nil); err != nil {
@@ -479,7 +479,7 @@ func TestThePortSettingsAreCheckedByTheAPI(t *testing.T) {
 		t.Error("still on")
 	}
 
-	l.providers[ProviderNordVPN] = fakeProvider{l.net}
+	locked(l.Manager, func() { l.providers[ProviderNordVPN] = fakeProvider{l.net} })
 	act("options", `{"portForward":true}`, bad, `"code":"bad_request"`)
 	act("qbittorrent", `{"on":true}`, bad, `"code":"bad_request"`)
 	if l.View().PortForward != nil {
@@ -559,11 +559,7 @@ func TestThePortIsAskedAgainAfterARepair(t *testing.T) {
 	})
 }
 
-func (l *portLab) locked(do func()) {
-	l.Manager.mu.Lock()
-	defer l.Manager.mu.Unlock()
-	do()
-}
+func (l *portLab) locked(do func()) { locked(l.Manager, do) }
 
 func TestARefusedPortIsClosedAtOnceAndHiddenInTheReport(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -646,7 +642,7 @@ func TestTheWebInterfaceOfQBittorrentIsNeverOpened(t *testing.T) {
 			t.Fatal(err)
 		}
 		l.samples(sampleEvery)
-		if v := l.expect("set after the port", portActive, inPlace); !v.Taken || v.App != "" || v.QBittorrent.State != qbtWaiting || l.qbt != nil {
+		if v := l.expect("set after the port", portActive, inPlace); !v.Taken || v.App != "" || v.QBittorrent.State != qbtWaiting || l.ports.qbt != nil {
 			t.Errorf("set after the port: %+v", v)
 		}
 	})

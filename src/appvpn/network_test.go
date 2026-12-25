@@ -159,10 +159,11 @@ func fakeManager(t *testing.T, cfg Config) (*Manager, *fakeNetwork) {
 
 func withFakes(t *testing.T, m *Manager) *fakeNetwork {
 	net := &fakeNetwork{servers: []TunnelConfig{{Server: "one", DNS: netip.MustParseAddr("10.2.0.1")}}}
-	m.net = net
 	m.publicIP = func(context.Context) string { return "203.0.113.7" }
-	m.probes = goodProbes()
-	m.providers = map[string]Provider{ProviderNordVPN: fakeProvider{net}}
+	m.leaks.probes = goodProbes()
+	locked(m, func() {
+		m.net, m.providers = net, map[string]Provider{ProviderNordVPN: fakeProvider{net}}
+	})
 	m.ctx, m.cancel = context.WithCancel(context.Background())
 	t.Cleanup(func() { m.cancel(); m.wg.Wait() })
 	return net
@@ -207,7 +208,7 @@ func TestSigningInAgainAfterASignOutBlocksTheAppsFirst(t *testing.T) {
 
 func TestAReconnectionDoesNotApplyRulesAlreadyInPlace(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
-	m.applyRulesLocked()
+	locked(m, func() { m.applyRulesLocked() })
 	net.take()
 	m.connect()
 	m.wg.Wait()
@@ -362,11 +363,11 @@ func TestTheRulesKeepTheDNSOfTheTunnelInPlaceDuringAReconnection(t *testing.T) {
 	m, net := fakeManager(t, oneApp())
 	m.connect()
 	m.wg.Wait()
-	m.status = Status{State: StateConnecting} // the old tunnel is still there
+	locked(m, func() { m.status = Status{State: StateConnecting} }) // the old tunnel is still there
 	net.take()
 	m.tick(time.Now(), true)
 	expectCalls(t, "30 s check", net.take(), inPlace)
-	m.tunnelDownLocked()
+	locked(m, func() { m.tunnelDownLocked() })
 	net.take()
 	m.tick(time.Now(), true)
 	expectCalls(t, "30 s check without a tunnel", net.take(), blocked)
@@ -576,8 +577,8 @@ func TestAWorkingTunnelIsKeptWhenNoOtherServerCanBeFound(t *testing.T) {
 		m.wg.Wait()
 		expectCalls(t, name, net.take(), "ask provider")
 		expectState(t, name, m, StateConnected)
-		if st := m.View().Status; st.Server != "one" || st.PublicIP == "" || m.leak == nil {
-			t.Errorf("%s: status = %+v, leak test %v", name, st, m.leak)
+		if st := m.View().Status; st.Server != "one" || st.PublicIP == "" || m.leaks.result == nil {
+			t.Errorf("%s: status = %+v, leak test %v", name, st, m.leaks.result)
 		}
 		net.change(func() { net.state.up = false })
 		m.tick(time.Now(), false)
@@ -614,7 +615,7 @@ func TestAClosedWindowEndsTheWaitButNotTheAttempt(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			m, net := connected(t, oneApp())
 			release := make(chan struct{})
-			m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+			locked(m, func() { m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release} })
 			ctx, closeWindow := context.WithCancel(context.Background())
 			answered := make(chan struct{})
 			go func() {
@@ -676,7 +677,7 @@ func TestATunnelLostWhileTheProviderIsSlowIsNotSaidConnected(t *testing.T) {
 						cfg.KillSwitch = killSwitch
 						m, net := connected(t, cfg)
 						release := make(chan struct{})
-						m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release}
+						locked(m, func() { m.providers[ProviderNordVPN] = slowProvider{fakeProvider{net}, release} })
 						answer := make(chan error, 1)
 						go func() { answer <- m.Reconnect(context.Background()) }()
 						synctest.Wait()
@@ -833,7 +834,7 @@ func TestAnActionThatPanicsReleasesTheLock(t *testing.T) {
 			}()
 			act(m)
 		}()
-		if !m.mu.TryLock() {
+		if !m.mu.mu.TryLock() {
 			t.Errorf("%s: the lock is still held", name)
 		}
 	}
