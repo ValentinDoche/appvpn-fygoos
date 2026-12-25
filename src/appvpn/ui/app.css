@@ -355,6 +355,8 @@ button.choice:active { border-color: var(--accent); background: var(--sel); }
   /* relative: what only screen readers read is placed in the page, not under the window. */
   .main { position: relative; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-top: 64px; overflow-wrap: anywhere; }
   .top { position: sticky; top: 0; z-index: 6; padding: 0 24px; background: var(--bg); }
+  /* A title keeps its words whole: what is beside it wraps. */
+  .top h1 { flex-shrink: 0; overflow-wrap: normal; }
   .content, .content.fit, .content.fit:has(> .grid2) { flex: 1 0 auto; overflow: visible; }
   .center, .center:has(.drop):has([type="password"]) { flex: 1 0 auto; overflow: visible; padding: 24px 24px 24px; }
   .content.fit > .grid2, .content.fit > .cols { flex: none; min-height: 0; }
